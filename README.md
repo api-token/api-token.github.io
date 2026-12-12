@@ -1,6 +1,26 @@
 # Optical Observatory
 
-Ryan Brown’s portfolio opens in a walkable optics lab. Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
+Ryan Brown’s portfolio opens in a 3D lens design studio. **Breadboard** opens a separate planar experiment for beam routing and polarization. **Walk lab** enters the room.
+
+## Design an objective
+
+Start with the air-spaced triplet. Orbit by dragging, zoom with the wheel or pinch, and pan with a right drag or two fingers. Toggle **Cells** to inspect the glass. Select an element in the 3D view, the assembly list or the optical section. On narrow screens, use the chart button to switch between 3D and analysis.
+
+**Add lens** inserts an element after the selection. Build up to 12 elements. Edit a number and press Enter or leave the field to apply it. Drag an element after the first in the optical section to change the preceding air gap. The arrow buttons reorder the stack. Flip exchanges the surfaces and reverses both signs.
+
+Lengths are in millimeters. Light travels from left to right. A positive radius puts the center of curvature on the right and a negative radius on the left. Zero denotes a plane. Thickness and air gaps are axial vertex distances. Set a zero air gap and matching adjacent radii for a cemented interface. The editor rejects intersecting surfaces and keeps the previous valid prescription.
+
+The app saves the current design in this browser. Export a JSON file to keep a design, then use the folder button to reopen it. The breadboard stores its own layout.
+
+## Lens model
+
+The studio traces an on-axis, collimated beam through spherical and planar surfaces using Snell’s law. Sellmeier coefficients for N-BK7, N-F2, N-SF11 and fused silica set the glass indices at the chosen wavelength between 400 and 700 nm. Effective focal length and back focus are paraxial. **Best focus** finds the forward plane of minimum geometric RMS spot radius. You can also enter an image distance from the last vertex. A message identifies the reference plane for a system with no forward focus.
+
+The solver samples 1,024 equal-area annuli. Each surviving annulus contributes a point to the spot diagram, distributed in azimuth for display. Pupil transmission is the fraction that clears every aperture and avoids total internal reflection. The rendered glass, cells, beam colors and glow illustrate the layout. The calculation omits diffraction, absorption, Fresnel losses, coatings and off-axis fields.
+
+## Walk through the lab
+
+Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
 
 Tap the optical table or press B to edit the experiment. The rear display is a separate wavefront study. Tap it or press Space to cycle through four patterns and their horizontal profiles.
 
@@ -12,7 +32,7 @@ Start with **Split & focus**. A 1 mW source sends half its power through a lens 
 
 The board center is (0, 0). Positive X points right and positive Y points up in the top view. Angles run counterclockwise from positive X. The gold arrow marks the surface normal or laser direction. Mirrors and detectors accept light only from their front. A mirror at 135° turns a rightward beam upward.
 
-## Physics and limits
+## Breadboard physics and limits
 
 The model traces a uniform collimated beam in one plane. It samples 1,025 positions across the beam and draws nine representative rays. A ray carries a complex Jones vector. Its squared magnitude gives power. P lies in the board plane and S points vertically. Laser polarization, polarizer pass axes and wave plate fast axes run from P toward S. The polarizing splitter transmits P and reflects S.
 
