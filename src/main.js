@@ -5,6 +5,7 @@ import { createInput } from './input.js';
 import { installOptics } from './optics.js';
 import './style.css';
 import { createStudio } from './design/studio.js';
+import { createMechanics } from './mechanics/workspace.js';
 import { createEditor } from './bench/editor.js';
 
 const canvas = document.querySelector('#world');
@@ -84,6 +85,8 @@ async function start() {
   const camera = new THREE.PerspectiveCamera(58, 1, 0.03, 80);
   camera.rotation.order = 'YXZ';
   const studio = createStudio(invalidate);
+  const mechanics = createMechanics(invalidate);
+  const fixture = document.getElementById('fixture');
   const viewport = document.querySelector('#viewport');
   const editor = createEditor(scene, invalidate, resize);
   const stage = document.querySelector('#stage');
@@ -92,18 +95,21 @@ async function start() {
     invalidate();
     const editing = editor.active();
     const designing = studio.active();
-    renderer.shadowMap.enabled = designing;
+    renderer.shadowMap.enabled = designing || mechanics.active();
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const { left, top, width, height } = designing
-      ? viewport.getBoundingClientRect()
-      : editing
-        ? stage.getBoundingClientRect()
-        : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    const { left, top, width, height } = mechanics.active()
+      ? fixture.getBoundingClientRect()
+      : designing
+        ? viewport.getBoundingClientRect()
+        : editing
+          ? stage.getBoundingClientRect()
+          : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     Object.assign(canvas.style, { left: left + 'px', top: top + 'px' });
     if (mirror) mirror.visible = !editing;
     renderer.clippingPlanes = editing ? cutaway : [];
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
     renderer.setSize(width, height);
+    if (mechanics.active()) return mechanics.resize(width, height);
     if (designing) return studio.resize(width, height);
     if (editing) return editor.fitCamera(width, height);
     camera.aspect = width / height;
@@ -122,6 +128,16 @@ async function start() {
     document.body.classList.toggle('editing', open);
     resize();
   }
+  function hardware(open) {
+    document.getElementById('studio').hidden = open;
+    document.getElementById('mechanics').hidden = !open;
+    resize();
+  }
+  document.getElementById('toMounts').onclick = () => hardware(true);
+  document.getElementById('closeMounts').onclick = () => hardware(false);
+  new ResizeObserver(() => {
+    if (mechanics.active()) resize();
+  }).observe(fixture);
   document.querySelector('#toLab').onclick = () => design(false);
   document.querySelector('#toBench').onclick = () => {
     design(false);
@@ -143,7 +159,7 @@ async function start() {
     helpButton.setAttribute('aria-expanded', !help.hidden);
   };
   window.addEventListener('keydown', (e) => {
-    if (editor.active() || studio.active()) return;
+    if (editor.active() || studio.active() || mechanics.active()) return;
     if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) reset();
     if (e.key === 'Escape' && !help.hidden) helpButton.click();
   });
@@ -177,6 +193,11 @@ async function start() {
     const dt = Math.min(0.06, (now - previous) / 1000);
     previous = now;
     const { forward, right, dx, dy, turn } = input();
+    if (mechanics.active()) {
+      if (dirty) renderer.render(mechanics.scene, mechanics.camera);
+      dirty = false;
+      return;
+    }
     if (studio.active()) {
       if (dirty) renderer.render(studio.scene, studio.camera);
       dirty = false;
@@ -204,6 +225,7 @@ async function start() {
   });
   status.hidden = true;
   design(true);
+  if (location.hash === '#hardware' || document.getElementById('local-models')) hardware(true);
 }
 
 start().catch((error) => {

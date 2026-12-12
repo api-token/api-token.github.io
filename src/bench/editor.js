@@ -449,7 +449,7 @@ export function createEditor(scene, invalidate, resize) {
   $('openBench').onclick = () => toggle(true);
   $('leave').onclick = () => toggle(false);
   window.addEventListener('keydown', (e) => {
-    if (!$('studio').hidden || $('guide').open || e.altKey) return;
+    if (!$('studio').hidden || !$('mechanics').hidden || $('guide').open || e.altKey) return;
     if (!active()) {
       if (e.code === 'KeyB' && !e.metaKey && !e.ctrlKey) toggle(true);
       return;

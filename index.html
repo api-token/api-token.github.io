@@ -114,11 +114,99 @@
           </p>
         </dialog>
       </section>
+      <section id="mechanics" hidden aria-label="Mechanical assembly">
+        <nav>
+          <button id="closeMounts">← Lens design</button>
+          <strong>Mechanical assembly</strong>
+          <button id="unboltUndo" disabled>Undo</button>
+          <button id="rackReset">Example</button>
+          <button id="rackClear">Clear</button>
+        </nav>
+        <div id="fixture">
+          <div id="rigView" aria-label="Orbit the hardware and select mounting points"></div>
+          <div class="rig-tools">
+            <button id="explode" aria-pressed="false">Explode</button>
+            <button id="rigFit">Fit</button>
+          </div>
+          <div id="rigCaption"></div>
+        </div>
+        <div id="mechanic">
+          <div id="jointPanel">
+            <h2>Start a new board</h2>
+            <select id="boardType" aria-label="New breadboard">
+              <option value="MB1015/M">MB1015/M · M6 · 25 mm pitch</option>
+              <option value="MB4">MB4 · ¼-20 · 1″ pitch</option>
+            </select>
+            <h2>Mounting point</h2>
+            <select id="seat" aria-label="Mounting point"></select>
+            <h2>Component</h2>
+            <select id="component" aria-label="Component"></select>
+            <div id="fastener"></div>
+            <div class="rig-row">
+              <label
+                >Rotation
+                <select id="clocking" aria-label="Rotation"></select
+              ></label>
+              <label id="depthRow"
+                >Insert mm <input type="number" min="10" step="0.1" id="depth"
+              /></label>
+            </div>
+            <button id="bolt"></button>
+            <output id="jointError" role="status"></output>
+          </div>
+          <details id="library">
+            <summary>Local STEP library</summary>
+            <p>Open the converted models folder. Files stay on this device.</p>
+            <button id="browseCad">Choose folder</button>
+            <input id="localCad" type="file" webkitdirectory multiple hidden />
+            <input
+              id="sku"
+              type="search"
+              placeholder="Search part number"
+              aria-label="Search part number"
+              hidden
+            />
+            <select id="matches" aria-label="Matching models" hidden></select>
+            <button id="inspectCad" hidden>Inspect model</button>
+          </details>
+          <div id="modelReview" hidden>
+            <h2 id="cadCode"></h2>
+            <p id="cadTitle"></p>
+            <p id="cadInfo"></p>
+            <a id="cadDrawing" target="_blank" rel="noopener noreferrer">Dimensioned drawing ↗</a>
+            <details>
+              <summary>STEP bodies · extents in mm</summary>
+              <ol id="bodyList"></ol>
+            </details>
+            <div id="candidates">
+              <h2>Bottom tap</h2>
+              <select id="cadEntry" aria-label="Bottom tap"></select>
+              <p id="tapInfo"></p>
+              <div id="registerCad">
+                <h2>Optional top tap</h2>
+                <select id="cadExit" aria-label="Top tap"></select>
+                <label
+                  ><input type="checkbox" id="confirmTap" /> I checked the thread pitches and usable
+                  depths against the drawing.</label
+                >
+                <button id="useCad" disabled>Add to components</button>
+              </div>
+            </div>
+            <button id="backRig">Return to assembly</button>
+          </div>
+          <h2 id="assemblyLabel">Assembly</h2>
+          <div id="bill"></div>
+          <p>
+            All dimensions in mm. Clearance checks use approximate envelopes. Check thread
+            engagement and access before building.
+          </p>
+        </div>
+      </section>
       <section id="studio" hidden aria-label="Optical design studio">
         <nav class="studio-nav">
           <div class="identity"><img src="/mark.svg" alt="" />Ryan Brown</div>
           <div class="workspace">
-            <strong>Lens design</strong><button id="toBench">Breadboard</button
+            <strong>Lens design</strong><button id="toMounts">Hardware</button><button id="toBench">Breadboard</button
             ><button id="toLab">Walk lab <span>↗</span></button>
           </div>
           <div class="files">

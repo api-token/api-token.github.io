@@ -2,6 +2,26 @@
 
 Ryan Brown’s portfolio opens in a 3D lens design studio. **Breadboard** opens a separate planar experiment for beam routing and polarization. **Walk lab** enters the room.
 
+## Bolt hardware together
+
+Open **Hardware** or use the `#hardware` URL fragment. Pick a ring in 3D or choose a part in the assembly list and select its mounting point. The orange preview follows the chosen part and rotation. **Explode** separates each joint to show the setscrews, studs and clamps. Removing a part removes its attached branch. **Undo** restores it.
+
+Try **Clear**, select a hole on the [MB1015/M](https://www.thorlabs.com/item/mb1015_m) board, bolt down a **PH30/M** holder, then clamp a **TR50/M** post. Thread an **MS1/M** translation stage onto its stud and fasten an **LMR1/M** to the center tap. Changing boards starts a fresh layout. The [MB4](https://www.thorlabs.com/item/mb4) uses ¼-20 threads on a 25.4 mm pitch. A clamp accepts either series of half-inch post. Studs and taps must match the thread.
+
+This is a separate mechanical layout. It checks occupied sockets, thread type, insertion and approximate rectangular clearances. It does not simulate torque, thread strength, tool access, stage travel or optical propagation. Rotations are placement choices. The built-in parts use dimensioned illustrations with measured mounting points. The browser remembers layouts made entirely of built-in parts. Custom components last for the session.
+
+### Local CAD
+
+**Local STEP library** reads a folder of converted `.optomech` files on the device. Matching part numbers replace the illustrations with local meshes. Inspect another model to see its bodies and possible mounting points. Choose a bottom tap and optionally a separate tap on the opposite face. Verify both against the drawing before enabling them. STEP can represent a tap using a pilot or nominal diameter and can omit threads, holes and individual parts. The detector considers straight cylindrical faces only. Automatic suggestions cover common M3, M4, M6, 4-40, 8-32 and ¼-20 sizes near the six outer faces. A candidate can also be a clearance hole or a shaft bore.
+
+The optional offline converter uses CMake, a C++17 compiler, Open CASCADE 7.9, nlohmann/json and Python 3. Run from the repository root with your own STEP files. Use the SKU as the filename, encoding a slash as `%2F`. Keep vendor CAD and generated meshes outside the site.
+
+```sh
+cmake -S tools/step -B /tmp/optics-step -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/optics-step
+python3 tools/step/convert.py --extractor /tmp/optics-step/extract --out ~/optics-models ~/CAD/*.step
+```
+
 ## Design an objective
 
 The first visit opens the **Alignment bench**. Choose **Air-spaced triplet** from the optical system menu for a centered design, or **Free design** to keep the current adjustments. Orbit by dragging, zoom with the wheel or pinch, and pan with a right drag or two fingers. Toggle **Mounts** to inspect the glass. Select an element in the 3D view, the assembly list or the optical section. On narrow screens, use the chart button to switch between 3D and analysis.

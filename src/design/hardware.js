@@ -61,7 +61,7 @@ function surface(w, h) {
   canvas.height = h;
   return canvas;
 }
-function softboxes() {
+export function softboxes() {
   const width = 512,
     height = 256;
   const data = new Float32Array(width * height * 4);
