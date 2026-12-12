@@ -4,7 +4,7 @@ Ryan Brown’s portfolio opens in a 3D lens design studio. **Breadboard** opens 
 
 ## Design an objective
 
-Start with the air-spaced triplet. Orbit by dragging, zoom with the wheel or pinch, and pan with a right drag or two fingers. Toggle **Cells** to inspect the glass. Select an element in the 3D view, the assembly list or the optical section. On narrow screens, use the chart button to switch between 3D and analysis.
+Start with the air-spaced triplet. Orbit by dragging, zoom with the wheel or pinch, and pan with a right drag or two fingers. Toggle **Mounts** to inspect the glass. Select an element in the 3D view, the assembly list or the optical section. On narrow screens, use the chart button to switch between 3D and analysis.
 
 **Add lens** inserts an element after the selection. Build up to 12 elements. Edit a number and press Enter or leave the field to apply it. Drag an element after the first in the optical section to change the preceding air gap. The arrow buttons reorder the stack. Flip exchanges the surfaces and reverses both signs.
 
@@ -12,11 +12,19 @@ Lengths are in millimeters. Light travels from left to right. A positive radius 
 
 The app saves the current design in this browser. Export a JSON file to keep a design, then use the folder button to reopen it. The breadboard stores its own layout.
 
+## Align the mounted optics
+
+Drag a post along the rail to change the air space ahead of that group. The source and first lens are stationary along the rail. Closely spaced lenses share a support, so use the optical section for individual gaps. Drag the reticle to set the image distance manually. **Best focus** resumes automatic placement. A distant image plane beyond the modeled rail is virtual.
+
+Choose **Alignment** on any lens to install or remove a four-axis stage. The air-spaced triplet starts with one on its first lens. Drag the silver micrometers vertically or enter values. The two translations move the lens vertically (Y) and laterally (Z) by up to ±5 mm. Tip aims +X toward +Y and tilt aims +X toward +Z, each up to ±5°. The pivot is halfway between the lens vertices. Cemented elements share one stage and rotate about the middle of the group. **Zero axes** keeps the stage installed. Removing it also clears its offsets.
+
+The parametric hardware draws on Standa’s [15 mm breadboard with 25 mm M6 spacing](https://www.standa.lt/products/catalog/optical_tables?item=642), [12 mm posts](https://www.standa.lt/products/catalog/mounts_accessories?item=155), [locking holders](https://www.standa.lt/products/catalog/mounts_accessories?item=156), [19 mm dovetail rail](https://www.standa.lt/products/catalog/brackets_rails?item=298), [carriers](https://www.standa.lt/products/catalog/brackets_rails?item=299), [round cells](https://www.standa.lt/products/catalog/optical_mounts?item=17), [four-axis mount](https://www.standa.lt/products/catalog/optical_positioners?item=682) and [compact laser heads](https://www.standa.lt/products/catalog/lasers_laser_accessories?item=419). The original meshes adapt to the prescription. Stage travel, source housing and clearances are illustrative. The simulator does not check hardware collisions or model backlash.
+
 ## Lens model
 
 The studio traces an on-axis, collimated beam through spherical and planar surfaces using Snell’s law. Sellmeier coefficients for N-BK7, N-F2, N-SF11 and fused silica set the glass indices at the chosen wavelength between 400 and 700 nm. Effective focal length and back focus are paraxial. **Best focus** finds the forward plane of minimum geometric RMS spot radius. You can also enter an image distance from the last vertex. A message identifies the reference plane for a system with no forward focus.
 
-The solver samples 1,024 equal-area annuli. Each surviving annulus contributes a point to the spot diagram, distributed in azimuth for display. Pupil transmission is the fraction that clears every aperture and avoids total internal reflection. The rendered glass, cells, beam colors and glow illustrate the layout. The calculation omits diffraction, absorption, Fresnel losses, coatings and off-axis fields.
+For centered lenses the solver samples 1,024 equal-area annuli. Each surviving annulus contributes a point to the spot diagram, distributed in azimuth for display. With alignment offsets, the solver traces individual rays in three dimensions. The section shows a vertical projection. The spot plot and RMS use the centroid, and the Y and Z readout gives its displacement from the axis. The focal lengths remain nominal values for the centered system. Pupil transmission is the fraction that clears every aperture and avoids total internal reflection. The rendered glass, cells, beam colors and glow illustrate the layout. The calculation omits diffraction, absorption, Fresnel losses, coatings and off-axis fields.
 
 ## Walk through the lab
 

@@ -2,6 +2,7 @@ import { analyze, glasses, indexAt } from './optics.js';
 import { createAssembly } from './assembly.js';
 import { check, designs, example, shape, shapes } from './prescriptions.js';
 import { section, spot, thumbnail } from './plots.js';
+import { stageAxes, hasStage, stageMembers } from './mounts.js';
 import './studio.css';
 
 const $ = (id) => document.getElementById(id);
@@ -39,7 +40,10 @@ const params = {
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storage));
-    if (!check(saved)) return saved;
+    if (!check(saved)) {
+      if (saved.name === 'Air-spaced triplet') saved.elements[0].stage ??= true;
+      return saved;
+    }
   } catch {}
   return example('Air-spaced triplet');
 }
@@ -48,9 +52,10 @@ export function createStudio(invalidate) {
   let design = load(),
     selected = 0,
     result;
+  let alignment = false;
   const history = [];
   const view = { cells: true, rays: true };
-  const scene = createAssembly($('orbit'), invalidate, select);
+  const scene = createAssembly($('orbit'), invalidate, select, beginSlide);
   const active = () => !$('studio').hidden;
   const message = (text) => ($('design-message').textContent = text);
   const designsMenu = $('designs');
@@ -78,14 +83,19 @@ export function createStudio(invalidate) {
   function report() {
     const { efl, bfl, rms, throughput } = result;
     const metrics = [
-      ['Effective focal length', format(efl), 'mm'],
-      ['Back focus', format(bfl), 'mm'],
+      [result.spots ? 'Nominal EFL' : 'Effective focal length', format(efl), 'mm'],
+      [result.spots ? 'Nominal back focus' : 'Back focus', format(bfl), 'mm'],
       ['RMS spot radius', format(rms === null ? null : rms * 1000, 1), 'µm'],
       ['Pupil transmission', format(throughput * 100, 1), '%'],
     ];
     $('keyfigures').innerHTML = metrics
       .map(([label, v, unit]) => `<div><span>${label}</span><b>${v}</b> ${unit}</div>`)
       .join('');
+    $('section-label').textContent = result.spots ? 'Vertical projection' : 'Optical section';
+    $('spot-label').textContent = result.spots ? 'Spot · centroid' : 'Spot diagram';
+    $('offset').textContent = result.centroid
+      ? 'Y ' + format(result.centroid[0], 3) + '  Z ' + format(result.centroid[1], 3) + ' mm'
+      : '';
     $('spotScale').textContent = spot($('spot'), result);
     $('source').textContent = design.wavelength + ' nm';
 
@@ -123,10 +133,26 @@ export function createStudio(invalidate) {
       list.scrollLeft = row.offsetLeft;
     const e = design.elements[selected];
     if (keepFields) {
-      $('element-fields').querySelector('.index-value b').textContent = format(
-        indexAt(e.glass, design.wavelength),
-        5,
-      );
+      if (!alignment)
+        $('element-fields').querySelector('.index-value b').textContent = format(
+          indexAt(e.glass, design.wavelength),
+          5,
+        );
+      return;
+    }
+    const toggle = `<button class="mode-switch" data-edit="align" aria-pressed="${alignment}">${alignment ? 'Lens settings' : 'Alignment'}</button>`;
+    if (alignment) {
+      const installed = stageMembers(design.elements, selected).some(hasStage);
+      $('element-fields').innerHTML =
+        `<div class="field-header"><h3>Element ${number(selected)}</h3>${toggle}</div>
+      <div class="stage-controls"><button data-edit="stage" aria-pressed="${installed}">${installed ? 'Remove' : 'Install'} 4-axis stage</button><button data-edit="zero">Zero axes</button></div>
+      <div class="inputs">${Object.entries(stageAxes)
+        .map(
+          ([key, label]) =>
+            `<label>${label}<span><input type="number" step=".01" data-param="${key}" min="-5" max="5" value="${e[key] ?? 0}">${key.startsWith('shift') ? 'mm' : '°'}</span></label>`,
+        )
+        .join('')}</div>
+      <div class="index-value">±5° rotation · ±5 mm travel</div>`;
       return;
     }
     const actions = [
@@ -137,7 +163,7 @@ export function createStudio(invalidate) {
       ['remove', 'Remove lens', design.elements.length === 1],
     ];
     $('element-fields').innerHTML = `<div class="field-header"><h3>Element ${number(selected)}</h3>
-      ${actions.map(([k, title, disabled]) => `<button data-edit="${k}" title="${title}" aria-label="${title}" ${disabled ? 'disabled' : ''}>${icon(k)}</button>`).join('')}</div>
+      ${toggle}${actions.map(([k, title, disabled]) => `<button data-edit="${k}" title="${title}" aria-label="${title}" ${disabled ? 'disabled' : ''}>${icon(k)}</button>`).join('')}</div>
       <div class="inputs">${Object.entries(params)
         .map(
           ([k, label]) =>
@@ -194,10 +220,17 @@ export function createStudio(invalidate) {
     const next = custom();
     const key = param || input.id;
     const obj = param ? next.elements[selected] : next;
-    const old = obj[key];
+    const stageEdit = Object.hasOwn(stageAxes, key);
+    const old = stageEdit ? (obj[key] ?? 0) : obj[key];
     obj[key] = param === 'glass' ? input.value : input.valueAsNumber;
     if (obj[key] === old) return;
-    if (!commit(next, selected, false, true)) {
+    if (stageEdit)
+      for (const member of stageMembers(next.elements, selected)) {
+        member.stage = true;
+        member[key] = obj[key];
+      }
+    const installing = stageEdit && !hasStage(design.elements[selected]);
+    if (!commit(next, selected, installing, !installing)) {
       input.value = old ?? format(result.plane);
       return;
     }
@@ -210,63 +243,98 @@ export function createStudio(invalidate) {
     const row = e.target.closest('[data-lens]');
     if (row) select(+row.dataset.lens);
   };
+  function beginSlide(e, target, displacement, axis) {
+    const surface = e.currentTarget;
+    if (document.activeElement.matches('input')) document.activeElement.blur();
+    const screen = target === 'screen';
+    if (axis) alignment = true;
+    if (!screen) select(target);
+    if (!target && !axis) return;
+    const original = design;
+    const read = (d) =>
+      axis ? (d.elements[target][axis] ?? 0) : screen ? d.sensor : d.elements[target - 1].gap;
+    const start = read(original) ?? result.plane;
+    surface.setPointerCapture(e.pointerId);
+    surface.style.cursor = axis ? 'ns-resize' : 'ew-resize';
+    function move(event) {
+      if (event.pointerId !== e.pointerId) return;
+      const delta = displacement(event);
+      if (!Number.isFinite(delta) || (design === original && Math.abs(delta) < (axis ? 0.01 : 0.05)))
+        return;
+      const value = axis
+        ? Math.max(-5, Math.min(5, Math.round((start + delta) * 100) / 100))
+        : Math.min(
+            screen ? 5000 : 500,
+            Math.max(screen ? 0.1 : 0, Math.round((start + delta) * 10) / 10),
+          );
+      if (read(design) === value) return;
+      const next = custom();
+      if (axis) {
+        for (const member of stageMembers(next.elements, target)) member[axis] = value;
+      } else if (screen) next.sensor = value;
+      else next.elements[target - 1].gap = value;
+      const error = check(next);
+      if (error) {
+        message(error);
+        return;
+      }
+      design = next;
+      refresh(false, true);
+      if (axis) {
+        $('element-fields').querySelector('[data-param="' + axis + '"]').value = value;
+        message(stageAxes[axis] + ' · ' + format(value, 2) + (axis.startsWith('shift') ? ' mm' : '°'));
+        return;
+      }
+      message(
+        (screen ? 'Image distance' : 'Air gap before element ' + number(target)) +
+          ' · ' +
+          format(value, 1) +
+          ' mm',
+      );
+    }
+    function finish(event) {
+      if (event.pointerId !== e.pointerId) return;
+      surface.removeEventListener('pointermove', move);
+      surface.removeEventListener('lostpointercapture', finish);
+      surface.style.cursor = '';
+      const next = design;
+      design = original;
+      if (read(next) !== read(original)) commit(next);
+      else {
+        message('');
+        refresh(false);
+      }
+    }
+    surface.addEventListener('pointermove', move);
+    surface.addEventListener('lostpointercapture', finish);
+  }
   const drawing = $('section');
-  let drag = null;
   drawing.onpointerdown = (e) => {
     const lens = e.target.closest('[data-lens]');
     if (!lens || !e.isPrimary || e.button !== 0) return;
-    const i = Number(lens.dataset.lens);
-    if (document.activeElement.matches('input')) document.activeElement.blur();
-    select(i);
-    if (!i) return;
-    drawing.setPointerCapture(e.pointerId);
-    drag = {
-      id: e.pointerId,
-      start: e.clientX,
-      scale: +drawing.dataset.scale,
-      original: design,
-      index: i - 1,
-    };
-  };
-  drawing.onpointermove = (e) => {
-    if (drag?.id !== e.pointerId) return;
-    const delta = (e.clientX - drag.start) / drag.scale;
-    const gap = Math.min(
-      500,
-      Math.max(0, Math.round((drag.original.elements[drag.index].gap + delta) * 10) / 10),
-    );
-    if (gap === design.elements[drag.index].gap) return;
-    const next = custom();
-    next.elements[drag.index].gap = gap;
-    const error = check(next);
-    if (error) {
-      message(error);
-      return;
-    }
-    design = next;
-    refresh(false, true);
-    message('Air gap before element ' + number(selected) + ' · ' + format(gap, 1) + ' mm');
-  };
-  drawing.onlostpointercapture = (e) => {
-    if (drag?.id !== e.pointerId) return;
-    const previous = drag.original,
-      next = design,
-      dragIndex = drag.index;
-    drag = null;
-    design = previous;
-    if (next.elements[dragIndex].gap !== previous.elements[dragIndex].gap) commit(next);
-    else {
-      message('');
-      refresh(false);
-    }
+    const scale = +drawing.dataset.scale;
+    beginSlide(e, +lens.dataset.lens, (event) => (event.clientX - e.clientX) / scale);
   };
   $('element-fields').onclick = (e) => {
     const action = e.target.closest('button')?.dataset.edit;
     if (!action) return;
+    if (action === 'align') {
+      alignment = !alignment;
+      stack();
+      return;
+    }
     const next = custom(),
       arr = next.elements,
       lens = arr[selected];
     let target = selected;
+    if (action === 'stage' || action === 'zero') {
+      const members = stageMembers(arr, selected);
+      const installed = members.some(hasStage);
+      for (const member of members) {
+        member.stage = action === 'stage' ? !installed : installed;
+        for (const key of Object.keys(stageAxes)) delete member[key];
+      }
+    }
     if (action === 'flip') [lens.r1, lens.r2] = [-lens.r2, -lens.r1];
     if (action === 'copy') {
       arr.splice(selected + 1, 0, { ...lens });
@@ -280,7 +348,7 @@ export function createStudio(invalidate) {
       target += action === 'up' ? -1 : 1;
       [arr[target], arr[selected]] = [arr[selected], arr[target]];
     }
-    commit(next, target, action === 'copy' || action === 'remove');
+    commit(next, target, action === 'copy' || action === 'remove' || action === 'stage');
   };
   $('lens-types').innerHTML = Object.entries(shapes)
     .map(([name, lens]) => `<button data-shape="${name}">${thumbnail(lens)}${name}</button>`)
@@ -348,7 +416,7 @@ export function createStudio(invalidate) {
     const key = id === 'cells' ? 'cells' : 'rays';
     $(id).onclick = () => {
       $(id).setAttribute('aria-pressed', (view[key] = !view[key]));
-      draw();
+      draw(id === 'cells');
     };
   }
   function resize(width, height) {

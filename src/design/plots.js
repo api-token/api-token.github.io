@@ -1,4 +1,4 @@
-import { sag } from './optics.js';
+import { pivots, sag } from './optics.js';
 import { positions } from './prescriptions.js';
 
 export function profile(e) {
@@ -26,9 +26,10 @@ export function section(svg, elements, result, selected) {
     height = svg.clientHeight;
   if (!width || !height) return;
   const x = positions(elements);
-  const diameter = Math.max(...elements.map((e) => e.diameter));
+  const centers = pivots(elements);
+  const diameter = Math.max(...elements.map((e) => e.diameter + 2 * Math.abs(e.shiftY ?? 0)));
   const first = Math.min(result.rays[0].points[0][0], -diameter * 0.45);
-  const last = Math.min(result.rays[0].points.at(-1)[0], result.length + diameter * 3);
+  const last = Math.min(result.length + result.plane, result.length + diameter * 3);
   const scale = Math.min((width - 40) / (last - first), (height - 20) / diameter);
   svg.dataset.scale = scale;
   const start = (width - (last - first) * scale) / 2 - first * scale;
@@ -42,15 +43,16 @@ export function section(svg, elements, result, selected) {
   }
   drawing += `<g transform="translate(${start} ${center}) scale(${scale})">`;
   for (const [i, e] of elements.entries()) {
-    drawing += `<polygon transform="translate(${x[i]} 0)" class="outline ${selected === i ? 'chosen' : ''}" data-lens="${i}" points="${profile(e).join(' ')}"/>`;
+    const pivot = centers[i] - x[i];
+    drawing += `<polygon transform="translate(${x[i] + pivot} ${e.shiftY ?? 0}) rotate(${e.tip ?? 0}) scale(${Math.cos(((e.tilt ?? 0) * Math.PI) / 180)} 1) translate(${-pivot} 0)"  class="outline ${selected === i ? 'chosen' : ''}" data-lens="${i}" points="${profile(e).join(' ')}"/>`;
   }
   for (const [k, ray] of result.rays.entries()) {
-    if (k % 2) continue;
-    for (const sign of k === 0 ? [1] : [1, -1]) {
+    if (result.spots ? Math.abs(ray.points[0][2]) > 1e-6 : k % 2) continue;
+    for (const sign of result.spots || k === 0 ? [1] : [1, -1]) {
       drawing += `<polyline class="trace" points="${ray.points.map(([x, y]) => [x, sign * y]).join(' ')}"/>`;
     }
   }
-  const plane = result.rays[0].points.at(-1)[0];
+  const plane = result.length + result.plane;
   drawing += line(plane, -diameter * 0.32, plane, diameter * 0.32, 'image-plane') + '</g>';
   const unit = interval * scale > 30 ? interval : interval * 5;
   drawing += line(8, height - 8, 8 + unit * scale, height - 8, 'image-plane');
@@ -59,20 +61,21 @@ export function section(svg, elements, result, selected) {
 }
 
 export function spot(svg, result) {
-  const radii = result.spotRadii.map((r) => Math.abs(r) * 1000);
+  const points = result.spots
+    ? result.spots.map(([y, z]) => [1000 * (z - result.centroid[1]), 1000 * (result.centroid[0] - y)])
+    : result.spotRadii.map((r, i) => [
+        1000 * r * Math.cos(i * 2.399963),
+        1000 * r * Math.sin(i * 2.399963),
+      ]);
+  const radii = points.map(([x, y]) => Math.hypot(x, y));
   const maximum = Math.max(1, ...radii);
   const unit = 10 ** Math.floor(Math.log10(maximum));
   const limit = Math.ceil(maximum / unit) * unit;
   let marks =
     '<path d="M-55 0H55M0 -55V55" class="axis"/><circle r="50" class="ring"/><circle r="25" class="ring"/>';
-  let points = '';
-  for (const [i, rho] of radii.entries()) {
-    const r = (rho / limit) * 50;
-    const a = i * Math.PI * (3 - Math.sqrt(5));
-    points += `M${(Math.cos(a) * r).toFixed(2)},${(Math.sin(a) * r).toFixed(2)}h.01`;
-  }
+  const dots = points.map(([x, y]) => 'M' + (45 * x) / limit + ' ' + (45 * y) / limit + 'h.01').join('');
   svg.innerHTML =
     marks +
-    `<path d="${points}" stroke="var(--laser)" stroke-width="1.4" stroke-linecap="round" opacity=".87"/>`;
+    `<path d="${dots}" stroke="var(--laser)" stroke-width="1.4" stroke-linecap="round" opacity=".87"/>`;
   return radii.length ? (limit >= 1000 ? limit / 1000 + ' mm' : limit + ' µm') : 'No rays';
 }

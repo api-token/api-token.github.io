@@ -155,7 +155,9 @@
           </div>
           <div class="view-actions">
             <button id="show-rays" data-icon="rays" aria-pressed="true">Rays</button>
-            <button id="cells" data-icon="cell" aria-pressed="true">Cells</button>
+            <button id="cells" data-icon="cell" title="Show or hide optomechanics" aria-pressed="true">
+              Mounts
+            </button>
             <button
               id="charts"
               title="Optical analysis"
@@ -167,7 +169,7 @@
           </div>
           <div id="navigation">
             <span data-icon="orbit"></span> Drag to orbit <i></i> Scroll to zoom <i></i> Right-drag to
-            pan
+            pan <span id="slide-hint">· Drag posts or screen to slide</span>
           </div>
           <div id="source"></div>
         </div>
@@ -175,17 +177,17 @@
           <div id="keyfigures"></div>
           <div class="plots">
             <div class="drawing">
-              <div class="caption">Optical section</div>
+              <div class="caption" id="section-label">Optical section</div>
               <svg id="section" aria-label="Meridional ray diagram"></svg>
             </div>
             <div class="spot">
-              <div class="caption">Spot diagram</div>
+              <div class="caption" id="spot-label">Spot diagram</div>
               <svg
                 id="spot"
                 viewBox="-57 -57 114 114"
                 aria-label="Geometric spot at the image plane"
               ></svg
-              ><span id="spotScale"></span>
+              ><span id="spotScale"></span><span id="offset"></span>
             </div>
           </div>
         </div>
@@ -223,9 +225,21 @@
           <h2>Designing a lens assembly</h2>
           <p>
             Light travels from left to right. Pick a lens in the assembly list, the 3D view or the
-            optical section. Add lenses after the selected element. Drag any lens after the first in the
-            optical section to adjust its preceding air gap. Use the arrows to change their order or flip
-            a lens to reverse its orientation.
+            optical section. Add lenses after the selected element. Drag a post along the rail to change
+            the air gap before its group. The first lens stays fixed. To change spacing within a shared
+            mount, drag the individual lens in the optical section.
+          </p>
+          <h3>Alignment</h3>
+          <p>
+            Choose Alignment to install a four-axis stage. Drag a silver micrometer up or down or enter a
+            value. Tip aims the lens toward vertical Y and tilt toward lateral Z. Translate the lens
+            along either axis in millimeters. Zero axes restores the centered position. Hide Mounts to
+            inspect the glass.
+          </p>
+          <p>
+            For a shifted or rotated lens, the diagram shows a vertical projection. The spot is centered
+            on its centroid, with Y and Z offsets from the optical axis. Focal lengths describe the
+            centered prescription.
           </p>
           <h3>Surface prescription</h3>
           <p>
@@ -236,16 +250,16 @@
           </p>
           <h3>Evaluating the design</h3>
           <p>
-            Adjust beam diameter and wavelength. Best focus minimizes the geometric RMS spot radius.
-            Enter an image distance measured from the last vertex to check defocus. EFL and back focus
-            are paraxial. The spot diagram samples rays at the image plane and labels the outer scale
-            radius.
+            Adjust beam diameter and wavelength. Best focus minimizes the geometric RMS spot radius. Drag
+            the screen or enter an image distance from the last nominal vertex to check defocus. EFL and
+            back focus are paraxial. The spot diagram samples rays at the image plane and labels the
+            outer scale radius.
           </p>
           <p>
             The model traces a collimated on-axis beam through spherical surfaces with Snell’s law and
             wavelength-dependent glass indices. Pupil transmission measures clipping and total internal
             reflection. It excludes coatings, absorption, diffraction and off-axis fields. The rendered
-            cells and reflections are illustrative.
+            mounts and reflections are illustrative.
           </p>
           <p>
             Designs save locally. Export a JSON prescription to keep a copy or open it on another device.

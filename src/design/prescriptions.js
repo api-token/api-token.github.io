@@ -1,4 +1,4 @@
-import { glasses, sag, validate } from './optics.js';
+import { glasses, imageClearance, validate } from './optics.js';
 
 const element = (r1, r2, thickness, diameter, gap, glass = 'N-BK7') => ({
   r1,
@@ -27,7 +27,7 @@ export function shape({ r1, r2 }) {
 
 export const designs = {
   'Air-spaced triplet': [
-    element(38, -70, 8, 34, 19),
+    { ...element(38, -70, 8, 34, 19), stage: true },
     element(-42, 49, 4, 27, 18, 'N-F2'),
     element(65, -36, 8, 32, 12),
   ],
@@ -57,6 +57,7 @@ export function check(data) {
   for (const e of data.elements) {
     if (!e || typeof e.glass !== 'string' || !Object.hasOwn(glasses, e.glass))
       return 'Select a catalog glass.';
+    if (e.stage !== undefined && typeof e.stage !== 'boolean') return 'Use a fixed or four-axis mount.';
     if (!within(e.thickness, 0.1, 100) || !within(e.diameter, 1, 120))
       return 'Use thickness 0.1–100 mm and diameter 1–120 mm.';
     if (!within(e.gap, 0, 500)) return 'Air gaps must be between 0 and 500 mm.';
@@ -65,9 +66,8 @@ export function check(data) {
   }
   const problem = validate(data.elements);
   if (problem) return problem;
-  const last = data.elements.at(-1);
-  if (data.sensor !== null && data.sensor < sag(last.r2, last.diameter / 2))
-    return 'Move the image plane past the rear rim of the last lens.';
+  if (data.sensor !== null && data.sensor + 1e-9 < imageClearance(data.elements))
+    return 'Move the image plane past the rear surface of the last lens.';
   return null;
 }
 

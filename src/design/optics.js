@@ -1,13 +1,26 @@
-// Meridional optics for a rotationally symmetric lens prescription.
+// Geometric optics for assemblies of spherical and planar elements.
 // The optical axis is +x in mm with x = 0 at the first vertex. Light travels left to right.
 // A radius is signed: positive when the centre of curvature lies to the right of its vertex,
 // 0 for a plane. Elements are ordered left to right as {r1, r2, thickness, diameter, gap, glass},
 // where gap is the air space to the next vertex and the last element's gap is ignored.
+//
+// An element may also carry tip and tilt in degrees and shiftY and shiftZ in mm, all optional.
+// They pose it as a rigid body while the beam stays on +x: local vectors turn by
+// Rz(tip) * Ry(-tilt) about a pivot on the axis at mid thickness, so positive tip points the lens
+// axis toward +y and positive tilt toward +z, and the pivot then moves by [0, shiftY, shiftZ].
+// Cemented elements share one pose about the middle of their group.
 
 const EPS = 1e-9;
 const SAMPLES = 1024;
 const RENDER_RAYS = 11;
 const FALLBACK_THROW = 50;
+const POSE = { tip: 'degrees', tilt: 'degrees', shiftY: 'mm', shiftZ: 'mm' };
+const POSE_LIMIT = 5;
+const RINGS = 4;
+const SPOKES = 16;
+const CLEARANCE_SPOKES = 24;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+const TURN = 2 * Math.PI;
 
 // Sellmeier coefficients, C in µm². Schott catalogue for the N- glasses, Malitson for fused silica.
 export const glasses = {
@@ -45,6 +58,85 @@ export function sag(radius, height) {
 
 const mm = (value) => `${+value.toFixed(3)} mm`;
 
+const cementedTo = (element, next) => Boolean(next) && element.gap === 0 && element.r2 === next.r1;
+
+// Rigid pose of every element. m is the row-major rotation, or null for an element left on the axis.
+function framesOf(elements) {
+  const frames = [];
+  let x = 0;
+  let front = 0;
+  elements.forEach((element, i) => {
+    x += element.thickness;
+    const next = elements[i + 1];
+    if (!cementedTo(element, next)) {
+      const { tip = 0, tilt = 0, shiftY = 0, shiftZ = 0 } = element;
+      const [ca, sa] = [Math.cos((tip * Math.PI) / 180), Math.sin((tip * Math.PI) / 180)];
+      const [cb, sb] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
+      const frame = {
+        pivot: (front + x) / 2,
+        shiftY,
+        shiftZ,
+        m:
+          tip || tilt || shiftY || shiftZ
+            ? [ca * cb, -sa, -ca * sb, sa * cb, ca, -sa * sb, sb, 0, cb]
+            : null,
+      };
+      while (frames.length <= i) frames.push(frame);
+      if (next) front = x + element.gap;
+    }
+    if (next) x += element.gap;
+  });
+  return frames;
+}
+
+// Axial position each element turns about: mid thickness, or the middle of its cemented group.
+export function pivots(elements) {
+  return framesOf(elements).map((frame) => frame.pivot);
+}
+
+const rotate = (m, [x, y, z]) => [
+  m[0] * x + m[1] * y + m[2] * z,
+  m[3] * x + m[4] * y + m[5] * z,
+  m[6] * x + m[7] * y + m[8] * z,
+];
+
+const unrotate = (m, [x, y, z]) => [
+  m[0] * x + m[3] * y + m[6] * z,
+  m[1] * x + m[4] * y + m[7] * z,
+  m[2] * x + m[5] * y + m[8] * z,
+];
+
+function toWorld({ pivot, shiftY, shiftZ, m }, point) {
+  if (!m) return point;
+  const [x, y, z] = rotate(m, [point[0] - pivot, point[1], point[2]]);
+  return [x + pivot, y + shiftY, z + shiftZ];
+}
+
+function toLocal({ pivot, shiftY, shiftZ, m }, point) {
+  if (!m) return point;
+  const [x, y, z] = unrotate(m, [point[0] - pivot, point[1] - shiftY, point[2] - shiftZ]);
+  return [x + pivot, y, z];
+}
+
+// Whether a posed surface dips through the surface facing it on the neighbouring lens. sign is +1
+// for a back surface meeting the next front, -1 for the reverse. Sampled on the vertex and on
+// rings out to the rim, where two spheres come closest.
+function dips({ radius, vertex, semi, frame }, other, sign) {
+  for (let ring = 0; ring <= RINGS; ring++) {
+    const height = (semi * ring) / RINGS;
+    for (let spoke = 0; spoke < (ring ? CLEARANCE_SPOKES : 1); spoke++) {
+      const angle = (TURN * spoke) / CLEARANCE_SPOKES;
+      const point = [vertex + sag(radius, height), height * Math.cos(angle), height * Math.sin(angle)];
+      const [x, y, z] = toLocal(other.frame, toWorld(frame, point));
+      const reach = Math.hypot(y, z);
+      if (reach <= other.semi && sign * (x - other.vertex - sag(other.radius, reach)) > EPS) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function validate(elements) {
   if (!Array.isArray(elements) || elements.length === 0) return 'Add at least one lens element.';
   const final = elements.length - 1;
@@ -54,6 +146,12 @@ export function validate(elements) {
     const numbers = ['r1', 'r2', 'thickness', 'diameter', ...(i < final ? ['gap'] : [])];
     for (const key of numbers) {
       if (!Number.isFinite(element[key])) return `${name}: ${key} must be a finite number.`;
+    }
+    for (const [key, unit] of Object.entries(POSE)) {
+      const value = element[key];
+      if (value !== undefined && !(Number.isFinite(value) && Math.abs(value) <= POSE_LIMIT)) {
+        return `${name}: ${key} must be a number from -${POSE_LIMIT} to ${POSE_LIMIT} ${unit}.`;
+      }
     }
     const { r1, r2, thickness, diameter, gap, glass } = element;
     if (!Object.hasOwn(glasses, glass)) {
@@ -85,6 +183,27 @@ export function validate(elements) {
     if (clearance < -EPS) {
       return `Elements ${i + 1} and ${i + 2} overlap by ${mm(-clearance)} at the rim. Increase the gap or match the facing radii.`;
     }
+    if (
+      cementedTo(element, next) &&
+      Object.keys(POSE).some((key) => (element[key] ?? 0) !== (next[key] ?? 0))
+    ) {
+      return `Elements ${i + 1} and ${i + 2} are cemented and must share the same ${Object.keys(POSE).join(', ')}.`;
+    }
+  }
+  const frames = framesOf(elements);
+  if (!frames.some((frame) => frame.m)) return null;
+  let front = 0;
+  for (let i = 0; i < final; i++) {
+    const element = elements[i];
+    const next = elements[i + 1];
+    const back = front + element.thickness;
+    front = back + element.gap;
+    if (cementedTo(element, next)) continue;
+    const rear = { radius: element.r2, vertex: back, semi: element.diameter / 2, frame: frames[i] };
+    const face = { radius: next.r1, vertex: front, semi: next.diameter / 2, frame: frames[i + 1] };
+    if (dips(rear, face, 1) || dips(face, rear, -1)) {
+      return `Elements ${i + 1} and ${i + 2} collide once misaligned. Increase the gap or reduce the tip, tilt and shift.`;
+    }
   }
   return null;
 }
@@ -101,6 +220,7 @@ function surfacesOf(elements, wavelength) {
     const semi = diameter / 2;
     const surface = (radius, at, n1, n2) => ({
       x: at,
+      radius,
       curvature: radius === 0 ? 0 : 1 / radius,
       semi,
       rim: at + sag(radius, semi),
@@ -110,7 +230,7 @@ function surfacesOf(elements, wavelength) {
     surfaces.push(surface(r1, x, cemented ? index : 1, index));
     x += thickness;
     const next = elements[i + 1];
-    cemented = Boolean(next) && gap === 0 && r2 === next.r1;
+    cemented = cementedTo(element, next);
     surfaces.push(surface(r2, x, index, cemented ? indexAt(next.glass, wavelength) : 1));
     if (next) x += gap;
   });
@@ -127,6 +247,15 @@ function paraxial(surfaces) {
   return { efl: -1 / reducedAngle, bfl: -height / reducedAngle };
 }
 
+// Distance along a ray to the vertex side of a surface, from the quadratic
+// curvature t^2 - 2 b t + c = 0, taking whichever form of the root does not cancel.
+// b is negative once the ray starts beyond the centre of curvature, as inside a ball lens.
+function toSurface(b, c, curvature) {
+  const root = Math.sqrt(b * b - curvature * c);
+  if (b < 0) return curvature === 0 ? NaN : (b - root) / curvature;
+  return b + root > 0 ? c / (b + root) : NaN;
+}
+
 // Exact Snell trace of one ray entering parallel to the axis at the given height.
 function trace(surfaces, height, startX) {
   let x = startX;
@@ -138,8 +267,7 @@ function trace(surfaces, height, startX) {
     const px = x - vertex;
     const b = dx - curvature * (px * dx + y * dy);
     const c = curvature * (px * px + y * y) - 2 * px;
-    const root = Math.sqrt(b * b - curvature * c);
-    const distance = b + root > 0 ? c / (b + root) : NaN;
+    const distance = toSurface(b, c, curvature);
     const hitX = x + distance * dx;
     const hitY = y + distance * dy;
     if (!(distance >= -EPS) || Math.abs(hitY) > semi) {
@@ -164,6 +292,140 @@ function trace(surfaces, height, startX) {
   return { points, blocked: false, x, y, slope: dy / dx };
 }
 
+// Exact Snell trace in three dimensions of one ray entering along +x at [y, z]. Each surface is
+// met in the frame of its own lens, where it is the same sphere or plane the meridional trace uses.
+function trace3(surfaces, y, z, startX) {
+  let origin = [startX, y, z];
+  let direction = [1, 0, 0];
+  const points = [origin];
+  for (const { x: vertex, curvature, semi, rim, n1, n2, frame } of surfaces) {
+    const [x, py, pz] = toLocal(frame, origin);
+    const [dx, dy, dz] = frame.m ? unrotate(frame.m, direction) : direction;
+    const px = x - vertex;
+    const b = dx - curvature * (px * dx + py * dy + pz * dz);
+    const c = curvature * (px * px + py * py + pz * pz) - 2 * px;
+    const distance = toSurface(b, c, curvature);
+    const hit = [x + distance * dx, py + distance * dy, pz + distance * dz];
+    const normal = [1 - curvature * (hit[0] - vertex), -curvature * hit[1], -curvature * hit[2]];
+    // A negative normal[0] is the far half of the sphere, which is not part of the lens.
+    if (!(distance >= -EPS) || Math.hypot(hit[1], hit[2]) > semi || normal[0] < 0) {
+      const toRim = dx > 0 ? Math.max(0, (rim - x) / dx) : 0;
+      points.push(toWorld(frame, [x + toRim * dx, py + toRim * dy, pz + toRim * dz]));
+      return { points, blocked: true };
+    }
+    origin = toWorld(frame, hit);
+    points.push(origin);
+    const cosIncident = dx * normal[0] + dy * normal[1] + dz * normal[2];
+    const ratio = n1 / n2;
+    const cosSquared = 1 - ratio * ratio * (1 - cosIncident * cosIncident);
+    if (cosSquared < 0) return { points, blocked: true };
+    const along = Math.sqrt(cosSquared) - ratio * cosIncident;
+    const refracted = [
+      ratio * dx + along * normal[0],
+      ratio * dy + along * normal[1],
+      ratio * dz + along * normal[2],
+    ];
+    direction = frame.m ? rotate(frame.m, refracted) : refracted;
+    if (direction[0] <= EPS) return { points, blocked: true };
+  }
+  return { points, blocked: false, origin, direction };
+}
+
+// A tilted spherical cap can extend furthest at a tangent point inside its rim.
+function reach({ x, radius, semi, frame }, sign) {
+  const c = frame.m?.[0] ?? 1;
+  const s = Math.sqrt(Math.max(0, 1 - c * c));
+  const h = sign * radius < 0 ? Math.min(semi, Math.abs(radius) * s) : semi;
+  return x + (x - frame.pivot) * (c - 1) + sag(radius, h) * c + sign * h * s;
+}
+
+export function imageClearance(elements) {
+  const last = elements.at(-1);
+  const x = elements.reduce(
+    (total, e, i) => total + e.thickness + (i < elements.length - 1 ? e.gap : 0),
+    0,
+  );
+  const surface = { x, radius: last.r2, semi: last.diameter / 2, frame: framesOf(elements).at(-1) };
+  return reach(surface, 1) - x;
+}
+
+// Spot statistics and drawable rays for a design with at least one posed element.
+function misaligned(surfaces, edge, sensor) {
+  const length = surfaces.at(-1).x;
+  const startX = Math.min(0, reach(surfaces[0], -1)) - Math.max(10, length / 4);
+
+  // A sunflower spiral of equal-area samples, each paired with its mirror image through the axis
+  // so the pupil itself has no centroid. Survivors are reduced to [y, z, dy/dx, dz/dx] at x = length.
+  const survivors = [];
+  for (let i = 0; i < SAMPLES / 2; i++) {
+    const radius = edge * Math.sqrt((i + 0.5) / (SAMPLES / 2));
+    const y = radius * Math.cos(i * GOLDEN_ANGLE);
+    const z = radius * Math.sin(i * GOLDEN_ANGLE);
+    for (const side of [1, -1]) {
+      const ray = trace3(surfaces, side * y, side * z, startX);
+      if (ray.blocked) continue;
+      const [x, hy, hz] = ray.origin;
+      const slopeY = ray.direction[1] / ray.direction[0];
+      const slopeZ = ray.direction[2] / ray.direction[0];
+      survivors.push([hy - (x - length) * slopeY, hz - (x - length) * slopeZ, slopeY, slopeZ]);
+    }
+  }
+  const count = survivors.length;
+  const mean = [0, 0, 0, 0];
+  for (const survivor of survivors) survivor.forEach((value, k) => (mean[k] += value / count));
+  let cross = 0;
+  let spread = 0;
+  for (const [y, z, slopeY, slopeZ] of survivors) {
+    cross += (y - mean[0]) * (slopeY - mean[2]) + (z - mean[1]) * (slopeZ - mean[3]);
+    spread += (slopeY - mean[2]) ** 2 + (slopeZ - mean[3]) ** 2;
+  }
+  // Rotating a collimated beam in and out of a lens frame leaves slopes near 1e-16, not zero.
+  const focus = spread > count * 1e-24 ? -cross / spread : NaN;
+  const lastRim = Math.max(0, reach(surfaces.at(-1), 1) - length);
+  const bestFocus = Number.isFinite(focus) && focus > lastRim ? focus : null;
+  const plane = sensor ?? bestFocus ?? Math.max(length, FALLBACK_THROW, lastRim);
+  const spots = survivors.map(([y, z, slopeY, slopeZ]) => [y + slopeY * plane, z + slopeZ * plane]);
+  const centroid = count ? [mean[0] + mean[2] * plane, mean[1] + mean[3] * plane] : null;
+  const spotRadii = spots.map(([y, z]) => Math.hypot(y - centroid[0], z - centroid[1]));
+  const squares = spotRadii.reduce((sum, r) => sum + r * r, 0);
+
+  // The centre, then rings from the inside out. Each ring starts one step past +y and turns toward
+  // +z, so the bottom meridian is its eighth ray and the top meridian closes it.
+  const starts = [[0, 0]];
+  for (let ring = 1; ring <= RINGS; ring++) {
+    for (let spoke = 1; spoke <= SPOKES; spoke++) {
+      const quarter = ((spoke % SPOKES) * 4) / SPOKES;
+      const angle = (quarter * Math.PI) / 2;
+      const radius = (edge * ring) / RINGS;
+      starts.push([
+        Number.isInteger(quarter) ? radius * [1, 0, -1, 0][quarter] : radius * Math.cos(angle),
+        Number.isInteger(quarter) ? radius * [0, 1, 0, -1][quarter] : radius * Math.sin(angle),
+      ]);
+    }
+  }
+  const rays = starts.map(([y, z]) => {
+    const { points, blocked, origin, direction } = trace3(surfaces, y, z, startX);
+    if (!blocked) {
+      const along = (length + plane - origin[0]) / direction[0];
+      points.push([length + plane, origin[1] + along * direction[1], origin[2] + along * direction[2]]);
+    }
+    return { points, blocked };
+  });
+
+  return {
+    bestFocus,
+    rms: count ? finite(Math.sqrt(squares / count)) : null,
+    plane,
+    spotRadii,
+    spots,
+    centroid,
+    throughput: count / SAMPLES,
+    rays,
+    length,
+    aligned: false,
+  };
+}
+
 const finite = (value) => (Number.isFinite(value) ? value : null);
 
 export function analyze(elements, { aperture, wavelength, sensor = null }) {
@@ -182,6 +444,12 @@ export function analyze(elements, { aperture, wavelength, sensor = null }) {
   const surfaces = surfacesOf(elements, wavelength);
   const length = surfaces.at(-1).x;
   const edge = aperture / 2;
+  const frames = framesOf(elements);
+  if (frames.some((frame) => frame.m)) {
+    const { efl, bfl } = paraxial(surfaces);
+    surfaces.forEach((surface, i) => (surface.frame = frames[i >> 1]));
+    return { efl: finite(efl), bfl: finite(bfl), ...misaligned(surfaces, edge, sensor) };
+  }
   const startX = Math.min(0, surfaces[0].rim) - Math.max(10, length / 4);
   const { efl, bfl } = paraxial(surfaces);
 
@@ -222,5 +490,6 @@ export function analyze(elements, { aperture, wavelength, sensor = null }) {
     throughput: survivors.length / SAMPLES,
     rays,
     length,
+    aligned: true,
   };
 }

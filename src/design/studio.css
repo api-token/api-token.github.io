@@ -124,6 +124,17 @@
   min-width: 0;
   overflow: hidden;
 }
+#viewport::before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: linear-gradient(to top, #04070bc7, transparent 14%, transparent 84%, #07090d55);
+  pointer-events: none;
+}
+#navigation,
+#source {
+  text-shadow: 0 1px 5px #000;
+}
 #orbit {
   position: absolute;
   inset: 0;
@@ -195,7 +206,7 @@
   font-size: 12px;
   bottom: 18px;
   gap: 9px;
-  color: #939eab;
+  color: #d3d9de;
   pointer-events: none;
 }
 #navigation {
@@ -299,9 +310,6 @@
 }
 .field-header {
   margin-bottom: 14px;
-}
-.field-header h3 {
-  margin-right: auto;
 }
 #studio .field-header button {
   height: 26px;
@@ -864,5 +872,72 @@
   }
   #studio .files button {
     padding: 0 3px;
+  }
+}
+#studio .field-header .mode-switch,
+#studio .stage-controls button {
+  width: auto;
+  padding: 0 7px;
+  font-size: 12px;
+  border-color: #37414a;
+  color: #dbe2ea;
+}
+#studio .field-header .mode-switch {
+  margin: 0 auto 0 9px;
+}
+
+#studio .field-header button:not(.mode-switch) {
+  width: clamp(22px, 1.75vw, 26px);
+}
+#studio .stage-controls {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#studio .stage-controls button {
+  height: 31px;
+}
+#studio .mode-switch[aria-pressed='true'],
+#studio .stage-controls [aria-pressed='true'] {
+  color: #ff947e;
+  border-color: #714337;
+  background: #292124;
+}
+#offset {
+  position: absolute;
+  left: 10px;
+  bottom: 9px;
+  font: 10px var(--mono);
+  color: #aab7c2;
+  white-space: pre;
+}
+#viewport:has(#cells[aria-pressed='false']) #slide-hint {
+  display: none;
+}
+@media (max-width: 1100px) {
+  #studio .field-header h3 {
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+  #studio .field-header .mode-switch {
+    padding: 0 3px;
+    font-size: 11px;
+  }
+}
+
+.spot:has(#offset:not(:empty)) #spot {
+  height: calc(100% - 50px);
+}
+@media (max-width: 1100px) {
+  #offset {
+    font-size: 9px;
+    left: 6px;
+  }
+  #spotScale {
+    right: 6px;
+    font-size: 9px;
+  }
+  #navigation #slide-hint {
+    display: none;
   }
 }

@@ -92,6 +92,8 @@ async function start() {
     invalidate();
     const editing = editor.active();
     const designing = studio.active();
+    renderer.shadowMap.enabled = designing;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const { left, top, width, height } = designing
       ? viewport.getBoundingClientRect()
       : editing
