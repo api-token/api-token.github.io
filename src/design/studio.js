@@ -2,7 +2,17 @@ import { analyze, glasses, indexAt } from './optics.js';
 import { createAssembly } from './assembly.js';
 import { check, designs, example, shape, shapes } from './prescriptions.js';
 import { section, spot, thumbnail } from './plots.js';
-import { stageAxes, hasStage, stageMembers } from './mounts.js';
+import {
+  modules,
+  installed,
+  available,
+  members,
+  toggle,
+  dial,
+  adjust,
+  exercise,
+  alignmentReport,
+} from './stages.js';
 import './studio.css';
 
 const $ = (id) => document.getElementById(id);
@@ -40,31 +50,47 @@ const params = {
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storage));
-    if (!check(saved)) {
-      if (saved.name === 'Air-spaced triplet') saved.elements[0].stage ??= true;
-      return saved;
-    }
+    if (!check(saved)) return saved;
   } catch {}
-  return example('Air-spaced triplet');
+  return example(exercise);
 }
 
 export function createStudio(invalidate) {
   let design = load(),
     selected = 0,
     result;
-  let alignment = false;
+  let alignment = !!design.practice,
+    terminal = null;
+  const target = () => terminal ?? selected;
   const history = [];
   const view = { cells: true, rays: true };
   const scene = createAssembly($('orbit'), invalidate, select, beginSlide);
+  $('reseat').onclick = () => {
+    const next = example(exercise);
+    const lens = next.elements[0];
+    for (const key of Object.keys(lens.seat)) {
+      const amount = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 1.4);
+      lens[key] = lens.seat[key] = +amount.toFixed(2);
+    }
+    next.sensor = +(25 + Math.random() * 4).toFixed(1);
+    commit(next, 0, true, false, { alignment: true, terminal: null });
+  };
   const active = () => !$('studio').hidden;
   const message = (text) => ($('design-message').textContent = text);
   const designsMenu = $('designs');
   for (const node of document.querySelectorAll('[data-icon]'))
     node.insertAdjacentHTML('afterbegin', icon(node.dataset.icon));
-  for (const name of ['Custom assembly', ...Object.keys(designs)])
+  for (const name of ['Custom assembly', exercise, ...Object.keys(designs)])
     designsMenu.add(new Option(name, name));
   designsMenu.options[0].disabled = true;
-  designsMenu.onchange = () => commit(example(designsMenu.value), 0, true);
+  function loadExample(name) {
+    commit(example(name), 0, true, false, { alignment: name === exercise, terminal: null });
+  }
+  designsMenu.onchange = () => loadExample(designsMenu.value);
+  $('practice').onclick = () => {
+    if (!design.practice) return loadExample(exercise);
+    commit({ ...custom(), practice: false });
+  };
 
   function draw(reset = false) {
     const { elements, wavelength } = design;
@@ -74,29 +100,52 @@ export function createStudio(invalidate) {
       elements,
       result,
       elements.map((e) => indexAt(e.glass, wavelength)),
-      selected,
-      view,
+      target(),
+      { ...view, design },
       reset,
     );
-    section($('section'), elements, result, selected);
+    section($('section'), elements, result, selected, design.screen);
   }
   function report() {
     const { efl, bfl, rms, throughput } = result;
-    const metrics = [
-      [result.spots ? 'Nominal EFL' : 'Effective focal length', format(efl), 'mm'],
-      [result.spots ? 'Nominal back focus' : 'Back focus', format(bfl), 'mm'],
-      ['RMS spot radius', format(rms === null ? null : rms * 1000, 1), 'µm'],
-      ['Pupil transmission', format(throughput * 100, 1), '%'],
-    ];
+    const progress = design.practice ? alignmentReport(design, result) : null;
+    $('task-guide').hidden = !progress;
+    $('reseat').hidden = !progress;
+    $('practice').textContent = progress ? 'Free design' : 'Align a triplet';
+    $('auto-focus').disabled = !!progress;
+    $('auto-focus').lastChild.textContent = progress ? 'Manual focus' : 'Best focus';
+    if (progress) {
+      $('task-guide').classList.toggle('complete', progress.done);
+      $('goal').textContent = progress.hint;
+      $('tolerance').textContent =
+        'Lens 01 · ≤0.05 mm / 0.05°    Spot · ≤80 µm off center / ≤115 µm RMS';
+    }
+    const metrics = progress
+      ? [
+          ['Lens 01 · center', format(progress.center, 3), 'mm'],
+          ['Lens 01 · angle', format(progress.angle, 2), '°'],
+          ['Spot offset', format(progress.offset * 1000, 0), 'µm'],
+          ['RMS spot radius', format(rms === null ? null : rms * 1000, 1), 'µm'],
+        ]
+      : [
+          [result.spots ? 'Nominal EFL' : 'Effective focal length', format(efl), 'mm'],
+          [result.spots ? 'Nominal back focus' : 'Back focus', format(bfl), 'mm'],
+          ['RMS spot radius', format(rms === null ? null : rms * 1000, 1), 'µm'],
+          ['Pupil transmission', format(throughput * 100, 1), '%'],
+        ];
     $('keyfigures').innerHTML = metrics
       .map(([label, v, unit]) => `<div><span>${label}</span><b>${v}</b> ${unit}</div>`)
       .join('');
     $('section-label').textContent = result.spots ? 'Vertical projection' : 'Optical section';
-    $('spot-label').textContent = result.spots ? 'Spot · centroid' : 'Spot diagram';
+    $('spot-label').textContent = progress
+      ? 'Screen target'
+      : result.spots
+        ? 'Spot · centroid'
+        : 'Spot diagram';
     $('offset').textContent = result.centroid
       ? 'Y ' + format(result.centroid[0], 3) + '  Z ' + format(result.centroid[1], 3) + ' mm'
       : '';
-    $('spotScale').textContent = spot($('spot'), result);
+    $('spotScale').textContent = spot($('spot'), result, !!progress);
     $('source').textContent = design.wavelength + ' nm';
 
     for (const key of ['aperture', 'wavelength']) $(key).value = design[key];
@@ -112,12 +161,15 @@ export function createStudio(invalidate) {
     }
   }
   function stack(keepFields = false) {
+    document
+      .querySelectorAll('[data-terminal]')
+      .forEach((b) => b.setAttribute('aria-pressed', b.dataset.terminal === terminal));
     const list = $('stack');
     while (list.children.length > design.elements.length) list.lastElementChild.remove();
     design.elements.forEach((e, i) => {
       const button = list.children[i] ?? list.appendChild(document.createElement('button'));
       button.dataset.lens = i;
-      button.setAttribute('aria-pressed', i === selected);
+      button.setAttribute('aria-pressed', !terminal && i === selected);
       button.innerHTML = `<span>${number(i)}</span>${thumbnail(e)}<b>${shape(e)}</b><small>${e.glass}</small>`;
     });
     const row = list.children[selected];
@@ -133,6 +185,13 @@ export function createStudio(invalidate) {
       list.scrollLeft = row.offsetLeft;
     const e = design.elements[selected];
     if (keepFields) {
+      if (alignment) {
+        const p = members(design, target())[0];
+        for (const out of document.querySelectorAll('[data-residual]')) {
+          const key = out.dataset.residual;
+          out.textContent = 'Δ ' + format(p[key] ?? 0, 2) + ' ' + modules[key].unit;
+        }
+      }
       if (!alignment)
         $('element-fields').querySelector('.index-value b').textContent = format(
           indexAt(e.glass, design.wavelength),
@@ -140,19 +199,27 @@ export function createStudio(invalidate) {
         );
       return;
     }
-    const toggle = `<button class="mode-switch" data-edit="align" aria-pressed="${alignment}">${alignment ? 'Lens settings' : 'Alignment'}</button>`;
+    const mode = `<button class="mode-switch" data-edit="align">${alignment ? 'Lens settings' : 'Stages'}</button>`;
     if (alignment) {
-      const installed = stageMembers(design.elements, selected).some(hasStage);
-      $('element-fields').innerHTML =
-        `<div class="field-header"><h3>Element ${number(selected)}</h3>${toggle}</div>
-      <div class="stage-controls"><button data-edit="stage" aria-pressed="${installed}">${installed ? 'Remove' : 'Install'} 4-axis stage</button><button data-edit="zero">Zero axes</button></div>
-      <div class="inputs">${Object.entries(stageAxes)
-        .map(
-          ([key, label]) =>
-            `<label>${label}<span><input type="number" step=".01" data-param="${key}" min="-5" max="5" value="${e[key] ?? 0}">${key.startsWith('shift') ? 'mm' : '°'}</span></label>`,
-        )
-        .join('')}</div>
-      <div class="index-value">±5° rotation · ±5 mm travel</div>`;
+      const parts = members(design, target()),
+        fitted = installed(parts);
+      const name =
+        terminal === 'emitter' ? 'Laser' : terminal === 'screen' ? 'Screen' : 'Lens ' + number(selected);
+      const rows = available(target()).map((key) => {
+        const { name, unit } = modules[key];
+        const error = parts[0][key] ?? 0;
+        const attached = fitted.includes(key);
+        const readout = `<small title="Residual error" data-residual="${key}">Δ ${format(error, 2)} ${unit}</small>`;
+        return `<div class="stage-row" data-module="${key}">
+          <div><b>${name}</b>${readout}</div>
+          ${attached ? `<label><input type="number" data-dial="${key}" aria-label="${name} dial" step=".01" value="${dial(parts[0], key)}"><span>${unit}</span></label>` : ''}
+          <button data-attach="${key}" aria-label="${attached ? 'Remove' : 'Attach'} ${name}" title="${attached ? 'Remove' : 'Attach'} ${name}">${attached ? '×' : '+ Attach'}</button>
+        </div>`;
+      });
+      $('element-fields').innerHTML = `<div class="field-header"><h3>${name} · Stages</h3>${mode}</div>
+      <div class="interface">M4 · ${parts.length > 1 ? 'Cemented group' : 'Optic holder'}<button data-edit="inspect" title="Zoom to this mount">Inspect</button></div>
+      <div class="stage-list">${rows.reverse().join('')}</div>
+      <div class="interface">M4 · Post adapter</div>`;
       return;
     }
     const actions = [
@@ -163,7 +230,7 @@ export function createStudio(invalidate) {
       ['remove', 'Remove lens', design.elements.length === 1],
     ];
     $('element-fields').innerHTML = `<div class="field-header"><h3>Element ${number(selected)}</h3>
-      ${toggle}${actions.map(([k, title, disabled]) => `<button data-edit="${k}" title="${title}" aria-label="${title}" ${disabled ? 'disabled' : ''}>${icon(k)}</button>`).join('')}</div>
+      ${mode}${actions.map(([k, title, disabled]) => `<button data-edit="${k}" title="${title}" aria-label="${title}" ${disabled ? 'disabled' : ''}>${icon(k)}</button>`).join('')}</div>
       <div class="inputs">${Object.entries(params)
         .map(
           ([k, label]) =>
@@ -176,13 +243,19 @@ export function createStudio(invalidate) {
       <div class="index-value">Refractive index <b>${format(indexAt(e.glass, design.wavelength), 5)}</b></div>`;
   }
   function select(i) {
-    selected = i;
+    terminal = typeof i === 'string' ? i : null;
+    if (terminal) alignment = true;
+    else selected = i;
     stack();
     draw();
   }
   function refresh(reset, keepFields = false) {
     result = analyze(design.elements, design);
-    designsMenu.value = Object.hasOwn(designs, design.name) ? design.name : 'Custom assembly';
+    designsMenu.value = design.practice
+      ? exercise
+      : Object.hasOwn(designs, design.name)
+        ? design.name
+        : 'Custom assembly';
     $('revert').disabled = !history.length;
     stack(keepFields);
     report();
@@ -195,14 +268,15 @@ export function createStudio(invalidate) {
       message('Local storage unavailable. Export to keep this design.');
     }
   }
-  function commit(next, index = selected, reset = false, keepFields = false) {
+  function commit(next, index = selected, reset = false, keepFields = false, panel) {
     const error = check(next);
     if (error) {
       message(error);
       return false;
     }
-    history.push({ design, selected });
+    history.push({ design, selected, terminal, alignment });
     if (history.length > 60) history.shift();
+    if (panel) ({ terminal, alignment } = panel);
     selected = index;
     design = next;
     message('');
@@ -216,29 +290,30 @@ export function createStudio(invalidate) {
   function change(e) {
     const input = e.target;
     if (!input.matches('input[type=number], [data-param]')) return;
+    const axis = input.dataset.dial;
     const param = input.dataset.param;
     const next = custom();
-    const key = param || input.id;
-    const obj = param ? next.elements[selected] : next;
-    const stageEdit = Object.hasOwn(stageAxes, key);
-    const old = stageEdit ? (obj[key] ?? 0) : obj[key];
-    obj[key] = param === 'glass' ? input.value : input.valueAsNumber;
-    if (obj[key] === old) return;
-    if (stageEdit)
-      for (const member of stageMembers(next.elements, selected)) {
-        member.stage = true;
-        member[key] = obj[key];
-      }
-    const installing = stageEdit && !hasStage(design.elements[selected]);
-    if (!commit(next, selected, installing, !installing)) {
-      input.value = old ?? format(result.plane);
+    if (axis) {
+      const old = dial(members(design, target())[0], axis);
+      if (old === input.valueAsNumber) return;
+      adjust(next, target(), axis, input.valueAsNumber);
+      if (!commit(next, selected, false, true)) input.value = old;
       return;
     }
+    const key = param || input.id;
+    const obj = param ? next.elements[selected] : next;
+    const old = obj[key];
+    obj[key] = param === 'glass' ? input.value : input.valueAsNumber;
+    if (obj[key] === old) return;
+    if (key !== 'sensor') next.practice = false;
+    if (!commit(next, selected, false, true)) input.value = old ?? format(result.plane);
   }
   $('inspector').onchange = change;
   $('inspector').onkeydown = (e) => {
     if (e.key === 'Enter' && e.target.type === 'number') e.target.blur();
   };
+  for (const button of document.querySelectorAll('[data-terminal]'))
+    button.onclick = () => select(button.dataset.terminal);
   $('stack').onclick = (e) => {
     const row = e.target.closest('[data-lens]');
     if (row) select(+row.dataset.lens);
@@ -246,14 +321,18 @@ export function createStudio(invalidate) {
   function beginSlide(e, target, displacement, axis) {
     const surface = e.currentTarget;
     if (document.activeElement.matches('input')) document.activeElement.blur();
-    const screen = target === 'screen';
+    const screen = !axis && target === 'screen';
     if (axis) alignment = true;
-    if (!screen) select(target);
+    select(target);
     if (!target && !axis) return;
     const original = design;
     const read = (d) =>
-      axis ? (d.elements[target][axis] ?? 0) : screen ? d.sensor : d.elements[target - 1].gap;
+      axis ? dial(members(d, target)[0], axis) : screen ? d.sensor : d.elements[target - 1].gap;
     const start = read(original) ?? result.plane;
+    if (axis)
+      $('element-fields')
+        .querySelector('[data-module="' + axis + '"]')
+        .classList.add('adjusting');
     surface.setPointerCapture(e.pointerId);
     surface.style.cursor = axis ? 'ns-resize' : 'ew-resize';
     function move(event) {
@@ -270,9 +349,12 @@ export function createStudio(invalidate) {
       if (read(design) === value) return;
       const next = custom();
       if (axis) {
-        for (const member of stageMembers(next.elements, target)) member[axis] = value;
+        adjust(next, target, axis, value);
       } else if (screen) next.sensor = value;
-      else next.elements[target - 1].gap = value;
+      else {
+        next.practice = false;
+        next.elements[target - 1].gap = value;
+      }
       const error = check(next);
       if (error) {
         message(error);
@@ -281,8 +363,10 @@ export function createStudio(invalidate) {
       design = next;
       refresh(false, true);
       if (axis) {
-        $('element-fields').querySelector('[data-param="' + axis + '"]').value = value;
-        message(stageAxes[axis] + ' · ' + format(value, 2) + (axis.startsWith('shift') ? ' mm' : '°'));
+        $('element-fields').querySelector('[data-dial="' + axis + '"]').value = value;
+        message(
+          modules[axis].name + ' · ' + format(value, 2) + (axis.startsWith('shift') ? ' mm' : '°'),
+        );
         return;
       }
       message(
@@ -316,25 +400,32 @@ export function createStudio(invalidate) {
     beginSlide(e, +lens.dataset.lens, (event) => (event.clientX - e.clientX) / scale);
   };
   $('element-fields').onclick = (e) => {
-    const action = e.target.closest('button')?.dataset.edit;
+    const button = e.target.closest('button');
+    const axis = button?.dataset.attach;
+    if (axis) {
+      const next = custom();
+      toggle(next, terminal ?? selected, axis);
+      commit(next);
+      return;
+    }
+    const action = button?.dataset.edit;
     if (!action) return;
+    if (action === 'inspect') {
+      if (!view.cells) $('cells').click();
+      scene.inspect();
+      return;
+    }
     if (action === 'align') {
       alignment = !alignment;
-      stack();
+      terminal = null;
+      select(selected);
       return;
     }
     const next = custom(),
       arr = next.elements,
       lens = arr[selected];
     let target = selected;
-    if (action === 'stage' || action === 'zero') {
-      const members = stageMembers(arr, selected);
-      const installed = members.some(hasStage);
-      for (const member of members) {
-        member.stage = action === 'stage' ? !installed : installed;
-        for (const key of Object.keys(stageAxes)) delete member[key];
-      }
-    }
+    next.practice = false;
     if (action === 'flip') [lens.r1, lens.r2] = [-lens.r2, -lens.r1];
     if (action === 'copy') {
       arr.splice(selected + 1, 0, { ...lens });
@@ -348,7 +439,7 @@ export function createStudio(invalidate) {
       target += action === 'up' ? -1 : 1;
       [arr[target], arr[selected]] = [arr[selected], arr[target]];
     }
-    commit(next, target, action === 'copy' || action === 'remove' || action === 'stage');
+    commit(next, target, action === 'copy' || action === 'remove');
   };
   $('lens-types').innerHTML = Object.entries(shapes)
     .map(([name, lens]) => `<button data-shape="${name}">${thumbnail(lens)}${name}</button>`)
@@ -357,9 +448,10 @@ export function createStudio(invalidate) {
     const name = e.target.closest('button')?.dataset.shape;
     if (!name) return;
     const next = custom();
+    next.practice = false;
     next.elements.splice(selected + 1, 0, { ...shapes[name] });
     $('lens-menu').close();
-    commit(next, selected + 1, true);
+    commit(next, selected + 1, true, false, { terminal: null, alignment: false });
   };
   $('add-element').onclick = () => $('lens-menu').showModal();
   $('manual').onclick = () => $('handbook').showModal();
@@ -370,7 +462,7 @@ export function createStudio(invalidate) {
   };
   $('revert').onclick = () => {
     if (!history.length) return;
-    ({ design, selected } = history.pop());
+    ({ design, selected, terminal, alignment } = history.pop());
     message('');
     refresh(true);
     save();
@@ -399,7 +491,10 @@ export function createStudio(invalidate) {
     try {
       if (file.size > 64000) throw Error();
       const data = JSON.parse(await file.text());
-      commit({ ...data, name: 'Custom assembly' }, 0, true);
+      commit({ ...data, name: 'Custom assembly' }, 0, true, false, {
+        terminal: null,
+        alignment: !!data.practice,
+      });
     } catch {
       message('Open a valid lens prescription JSON file.');
     } finally {
@@ -409,7 +504,7 @@ export function createStudio(invalidate) {
   $('charts').onclick = () => {
     const open = $('studio').classList.toggle('show-charts');
     $('charts').setAttribute('aria-pressed', open);
-    if (open) section($('section'), design.elements, result, selected);
+    if (open) section($('section'), design.elements, result, selected, design.screen);
   };
   $('fit').onclick = () => scene.fit(true);
   for (const id of ['cells', 'show-rays']) {
@@ -426,7 +521,7 @@ export function createStudio(invalidate) {
     $('studio').style.setProperty('--plots-width', width + 'px');
     if (!result) refresh(true);
     scene.resize(width, height);
-    section($('section'), design.elements, result, selected);
+    section($('section'), design.elements, result, selected, design.screen);
   }
   return { scene: scene.scene, camera: scene.camera, resize, active };
 }

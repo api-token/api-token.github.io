@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { modules } from './stages.js';
 import { carrierWidth, pitch } from './mounts.js';
 
 const material = (color, metalness = 0.64, roughness = 0.33) =>
@@ -269,7 +270,12 @@ function support(group, height) {
     [6, 0],
   ]);
   round(post, aluminum, 0, 28, 0, 9.05, 0.55);
-  round(post, steel, 0, (h + 29) / 2, 0, 6, h - 29);
+  round(post, steel, 0, (h + 29) / 2, 0, 6.35, h - 29);
+  if (h > 50) {
+    round(post, black, 0, (h + 9) / 2, 0, 8.9, h - 49);
+    round(post, satin, 0, h - 20, 0, 9, 0.68);
+    round(post, dark, 0, h - 19, 0, 7.6, 1.6);
+  }
   round(post, dark, 0, 30.2, 0, 6.65, 0.35);
   knob(post, 0, 23.8, 8.4, 4.25);
   round(post, black, 0, h - 1.55, 0, 7.6, 3.1);
@@ -485,70 +491,107 @@ function micrometer(parent, x, y, z, key, value, axis) {
   }
 }
 
-function stage(parent, lens, cell, selected) {
-  const { x, r, shiftY, shiftZ, depth } = lens;
-  const size = r + 10;
-  function frame(center, y, z, hole, mat) {
-    const profile = new THREE.Shape();
-    const bevel = 4;
-    profile.moveTo(-size + bevel, -size);
-    profile.lineTo(size - bevel, -size);
-    profile.lineTo(size, -size + bevel);
-    profile.lineTo(size, size - bevel);
-    profile.lineTo(size - bevel, size);
-    profile.lineTo(-size + bevel, size);
-    profile.lineTo(-size, size - bevel);
-    profile.lineTo(-size, -size + bevel);
-    profile.closePath();
-    const bore = new THREE.Path();
-    bore.absarc(0, 0, hole, 0, Math.PI * 2, true);
-    profile.holes.push(bore);
-    const geo = new THREE.ExtrudeGeometry(profile, {
-      depth: 2.5,
-      bevelThickness: 0.35,
-      bevelSize: 0.35,
-      bevelSegments: 2,
-      curveSegments: 36,
-    });
-    const plate = part(parent, geo, mat, center - 1.25, y, z);
-    plate.rotation.y = Math.PI / 2;
+function adapter(parent, x, y, z, w = 18, d = 22) {
+  box(parent, black, x, y, z, w, 2.1, d, 0.38);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1])
+      bolt(parent, x + side * (w / 2 - 2.4), y + 1, z + end * (d / 2 - 2.35), 1.32);
   }
-  frame(x + 4, 0, 0, r + 7.4, black);
-  frame(x, shiftY, 0, r + 5.6, aluminum);
-  frame(x - 4, shiftY, shiftZ, r + 0.6, black);
-  const corner = size - 5;
-  for (const sign of [-1, 1]) {
-    for (const side of [-1, 1]) {
-      const y = sign * corner + shiftY,
-        z = side * corner + shiftZ;
-      round(parent, steel, x, y, z, 1.6, 9, along);
-      bolt(parent, x - 5.6, y, z, 2.25, new THREE.Vector3(-1, 0, 0));
-    }
-    round(parent, brass, x, shiftY, shiftZ + sign * (r + 0.3), 1.85, 2.5, across);
-  }
-  micrometer(parent, x + 3, size, -size * 0.43, 'shiftY', shiftY, upright);
-  micrometer(parent, x - 3, size + shiftY, size * 0.43 + shiftZ, 'tip', lens.tip, upright);
-  micrometer(parent, x + 3, -size * 0.43, size, 'shiftZ', shiftZ, across);
-  micrometer(parent, x - 3, size * 0.43 + shiftY, size + shiftZ, 'tilt', lens.tilt, across);
-  box(parent, black, x, -size - 1, 0, 12, 3, 18, 0.4);
-  orient(cell, lens, lens.pivot);
-  ring(cell, x, r - 3, Math.max(13, depth), selected);
-  turned(
-    cell,
-    selected ? indexMark : brass,
-    x - 6.67,
-    0,
-    0,
-    [
-      [r - 2.76, -0.13],
-      [r - 1.88, -0.13],
-      [r - 1.88, 0.13],
-      [r - 2.76, 0.13],
-      [r - 2.76, -0.13],
-    ],
-    along,
-  );
 }
+
+function stageStack(parent, s, drop, selected) {
+  const { x, r, stages, shiftY, shiftZ, tip, tilt } = s;
+  const seat = stages.includes('shiftY') ? 0 : shiftY;
+  let y = -r - s.rise - 4 + seat;
+  const height = drop + y - 1.5;
+  box(parent, black, x, y - height / 2, 0, Math.min(s.depth ?? 12, 12), height, 12, 0.4);
+  adapter(parent, x, y - 1, 0, stages.length ? 19 : 13, stages.length ? 24 : 16);
+  let z = stages.includes('shiftZ') ? 0 : shiftZ;
+  for (const key of stages) {
+    const unit = new THREE.Group();
+    unit.userData.element = s.target;
+    unit.userData.axis = key;
+    parent.add(unit);
+    unit.position.set(x, y, z);
+    const travel = s.dials[key];
+    const h = modules[key].height;
+    const up = key === 'shiftY' ? shiftY : 0;
+    const side = key === 'shiftZ' ? shiftZ : 0;
+    const top = h + up;
+    box(unit, black, 0, 1.2, 0, 20, 2.4, 25, 0.4);
+    if (key === 'shiftZ') {
+      for (const sign of [-1, 1]) {
+        round(unit, steel, sign * 6, 3.55, 0, 1.1, 24, across);
+        box(unit, aluminum, sign * 6, 4.9, side, 4, 2.5, 16, 0.32);
+      }
+      box(unit, dark, 0, 4, side, 6, 3.5, 19, 0.4);
+      box(unit, black, 0, top - 1.2, side, 20, 2.4, 22, 0.3);
+    } else if (key === 'shiftY') {
+      for (const sign of [-1, 1]) {
+        for (const end of [-1, 1]) {
+          round(unit, steel, sign * 6, top / 2, end * 7, 1.5, top - 3);
+          round(unit, aluminum, sign * 6, 3.25, end * 7, 2.25, 2);
+        }
+      }
+      const jack = box(unit, aluminum, 0, top / 2, 0, 14, top - 4, 9, 0.6);
+      jack.rotation.y = 0.15;
+      box(unit, black, 0, top - 1.4, 0, 20, 2.8, 24, 0.36);
+    } else if (key === 'tip') {
+      const angle = THREE.MathUtils.degToRad(tip);
+      const curve = new THREE.Shape();
+      const R = -y - 2.5;
+      curve.absarc(0, -y, R, -Math.PI / 2 - 9 / R, -Math.PI / 2 + 9 / R, false);
+      curve.lineTo(9, top - 1);
+      curve.lineTo(-9, top - 1);
+      curve.closePath();
+      const cradle = part(
+        unit,
+        new THREE.ExtrudeGeometry(curve, { depth: 20, bevelEnabled: false }),
+        aluminum,
+        0,
+        0,
+        -10,
+      );
+      cradle.rotation.z = angle;
+      cradle.position.x = -y * Math.sin(angle);
+      cradle.position.y = -y * (1 - Math.cos(angle));
+      const rocker = box(unit, black, cradle.position.x, top - 1, 0, 19, 2, 23, 0.3);
+      rocker.rotation.z = angle;
+    } else {
+      round(unit, aluminum, 0, 3.3, 0, 9.85, 2.2);
+      round(unit, brass, 0, 4.4, 0, 9.5, 0.45);
+      const dial = round(unit, black, 0, 5.7, 0, 9.7, 2.6);
+      dial.rotation.y = -THREE.MathUtils.degToRad(tilt);
+      for (let j = -6; j <= 6; j++) {
+        const a = j * 0.17 + (tilt * Math.PI) / 180;
+        const line = box(
+          unit,
+          satin,
+          9.73 * Math.sin(a),
+          5.8,
+          9.73 * Math.cos(a),
+          0.14,
+          j % 3 ? 0.7 : 1.6,
+          0.08,
+        );
+        line.rotation.y = a;
+      }
+    }
+    const screwX = key === 'tip' || key === 'shiftZ' ? -5 : 5;
+    const screwY = key === 'shiftY' ? 3.9 : 3.25;
+    box(unit, black, screwX, screwY, 12.4, 8, 6, 4, 0.5);
+    micrometer(unit, screwX, screwY, 14.4, key, travel, across);
+    if (selected) box(unit, indexMark, -screwX * 1.35, 1.3, 12.53, 3, 0.5, 0.1);
+    y += top;
+    z += side;
+  }
+  const cap = new THREE.Group();
+  parent.add(cap);
+  orient(cap, s, s.pivot);
+  box(cap, black, x, -r - 2.5, 0, Math.min(s.depth ?? 12, 12), 4, 12, 0.45);
+  if (stages.length) adapter(cap, x, -r - 3, 0, 16, 18);
+}
+
 function target(parent, x, r) {
   for (const sign of [-1, 1]) {
     box(parent, black, x, sign * (r - 1), 0, 4, 2, 2 * r, 0.36);
@@ -622,7 +665,7 @@ export function createHardware(scene) {
       const key = JSON.stringify([
         height,
         station,
-        station.parts.some((s) => s.i === selected) ? selected : null,
+        station.parts.some((s) => s.target === selected) ? selected : null,
         station.parts[0].kind === 'source' ? [color, plan.beamRadius] : null,
       ]);
       let mount = holders[j];
@@ -632,36 +675,23 @@ export function createHardware(scene) {
       mount.userData.key = key;
       const base = support(station, height);
       const first = station.parts[0];
-      base.userData.element = first.i;
+      base.userData.element = first.target;
       base.userData.slide = first.kind === 'screen' ? 'screen' : first.i;
       mount.add(base);
       for (const s of station.parts) {
+        const unit = new THREE.Group();
+        unit.userData.element = s.target;
         const cell = new THREE.Group();
-        cell.userData.element = s.i;
-        if (s.stage) {
-          const gimbal = new THREE.Group();
-          gimbal.userData.element = s.i;
-          stage(gimbal, s, cell, s.i === selected);
-          mount.add(gimbal);
-        } else if (s.kind === 'lens') ring(cell, s.x, s.r - 3, s.depth, s.i === selected);
+        unit.add(cell);
+        orient(cell, s, s.pivot);
+        if (s.kind === 'lens') ring(cell, s.x, s.r - 3, s.depth, s.i === selected);
         if (s.kind === 'source') source(cell, s.x, plan.beamRadius, color);
         if (s.kind === 'screen') {
           cell.userData.slide = 'screen';
           target(cell, s.x, s.r);
         }
-        const bottom = s.r + (s.stage ? 10 : 0);
-        box(
-          mount,
-          black,
-          s.x,
-          -(bottom + station.drop) / 2,
-          0,
-          Math.min(5, s.depth ?? 5),
-          station.drop - bottom,
-          9,
-          0.3,
-        );
-        mount.add(cell);
+        stageStack(unit, s, station.drop, s.target === selected);
+        mount.add(unit);
       }
       root.add(mount);
       return mount;

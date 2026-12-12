@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createHardware, orient } from './hardware.js';
-import { mountingPlan, stageAxes } from './mounts.js';
+import { axes, modules } from './stages.js';
+import { mountingPlan } from './mounts.js';
 import { sag } from './optics.js';
 
 const vertexShader = `
@@ -118,7 +119,7 @@ function glow() {
   return new THREE.CanvasTexture(c);
 }
 
-function beamGroup(result, diameter, color, visible) {
+function beamGroup(result, diameter, color, visible, screen = {}) {
   const light = new THREE.Color(color);
   const group = new THREE.Group(),
     positions = [],
@@ -207,7 +208,9 @@ function beamGroup(result, diameter, color, visible) {
       }),
     );
     plane.rotation.y = -Math.PI / 2;
-    plane.position.x = x;
+    const y = screen.shiftY ?? 0,
+      z = screen.shiftZ ?? 0;
+    plane.position.set(x, y, z);
     plane.userData.slide = 'screen';
     group.add(plane);
     const spot = new THREE.Sprite(
@@ -220,7 +223,8 @@ function beamGroup(result, diameter, color, visible) {
       }),
     );
     spot.scale.setScalar(diameter * 0.55);
-    spot.position.set(x, ...(result.centroid ?? [0, 0]));
+    const [dy, dz] = result.centroid ?? [0, 0];
+    spot.position.set(x, y + dy, z + dz);
     spot.visible = visible && result.rms !== null;
     spot.renderOrder = 4;
     spot.material.opacity = Math.min(1, (0.04 * diameter) / Math.max(0.001, result.rms ?? diameter));
@@ -250,7 +254,8 @@ export function createAssembly(surface, invalidate, onSelect, beginSlide) {
   const beams = new THREE.Group();
   const hardware = createHardware(scene);
   scene.add(beams);
-  let axisOffset = 0;
+  let axisOffset = 0,
+    station;
   let mounts = [],
     points = [],
     span = 0,
@@ -283,7 +288,7 @@ export function createAssembly(surface, invalidate, onSelect, beginSlide) {
       object = object.parent;
     const { axis, slide } = object?.userData ?? {};
     surface.style.cursor = axis ? 'ns-resize' : slide ? 'ew-resize' : object ? 'pointer' : '';
-    surface.title = axis ? stageAxes[axis] + ' · Drag up or down' : slide ? 'Drag along rail' : '';
+    surface.title = axis ? modules[axis].name + ' · Drag up or down' : slide ? 'Drag along rail' : '';
   });
   surface.addEventListener(
     'pointerdown',
@@ -356,6 +361,16 @@ export function createAssembly(surface, invalidate, onSelect, beginSlide) {
     controls.update();
     invalidate();
   }
+  function inspect() {
+    if (!station) return;
+    const range = Math.max(105, station.rise * 2.8 + 57, 85 / camera.aspect);
+    controls.target.set(station.x, -station.r - station.rise / 2 - 4, 7);
+    camera.position
+      .copy(controls.target)
+      .addScaledVector(new THREE.Vector3(-0.55, 0.28, 1).normalize(), range);
+    controls.update();
+    invalidate();
+  }
   function resize(w, h) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -370,8 +385,12 @@ export function createAssembly(surface, invalidate, onSelect, beginSlide) {
     mounts.slice(elements.length).forEach(discard);
     let x = 0;
     diameter = Math.max(...elements.map((e) => e.diameter));
-    const plan = mountingPlan(elements, result);
+    const plan = mountingPlan(elements, result, options.design);
     const mounted = options.cells;
+    const stations = plan.groups.flatMap((g) => g.parts);
+    station = stations.find(
+      (s) => s.target === selected || (s.kind === 'lens' && s.pivot === plan.centers[selected]),
+    );
     hardware.draw(plan, selected, options.color, mounted);
     controls.maxPolarAngle = mounted ? Math.PI * 0.498 : Math.PI;
     const first = mounted ? plan.source - 61 : result.rays[0].points[0][0];
@@ -389,14 +408,9 @@ export function createAssembly(surface, invalidate, onSelect, beginSlide) {
       }
       const sourceSize = Math.max(15, plan.beamRadius + 4);
       points.push(new THREE.Vector3(first, sourceSize, 16), new THREE.Vector3(first, -sourceSize, 16));
-      for (const group of plan.groups)
-        for (const s of group.parts)
-          if (s.stage) {
-            points.push(
-              new THREE.Vector3(s.x, s.r + 24 + s.shiftY, s.r * 0.45 + s.shiftZ),
-              new THREE.Vector3(s.x, s.r * 0.45 + s.shiftY, s.r + 24 + s.shiftZ),
-            );
-          }
+      for (const s of stations) {
+        points.push(new THREE.Vector3(s.x, s.r + 5, 0));
+      }
     }
     mounts = elements.map((lens, i) => {
       const key = [
@@ -430,32 +444,31 @@ export function createAssembly(surface, invalidate, onSelect, beginSlide) {
       return m;
     });
     if (options.rays || mounted) {
-      const rays = mounted
-        ? result.rays.map((ray) => ({
-            ...ray,
-            points: [[plan.source, ...ray.points[0].slice(1)], ...ray.points.slice(1)],
-          }))
-        : result.rays;
+      const rays =
+        mounted && !axes.some((key) => options.design.emitter?.[key])
+          ? result.rays.map((ray) => ({
+              ...ray,
+              points: [[plan.source, ...ray.points[0].slice(1)], ...ray.points.slice(1)],
+            }))
+          : result.rays;
       beams.add(
         beamGroup(
           { ...result, rays },
           mounted ? plan.radius * 2 : diameter,
           options.color,
           options.rays,
+          options.design.screen,
         ),
       );
     }
     const oldSpan = span;
     span = right - left;
     center = (left + right) / 2;
-    axisOffset = mounted
-      ? -(plan.height - plan.radius - (plan.groups.some((g) => g.parts.some((s) => s.stage)) ? 23 : 0)) *
-        0.5
-      : 0;
+    axisOffset = mounted ? -(plan.height - plan.radius - 6) * 0.5 : 0;
     if (mounted) center = (first + right) / 2;
     if (reset) fit(true);
     else if (span > oldSpan * 1.4 || span < oldSpan * 0.65) fit();
     invalidate();
   }
-  return { scene, camera, draw, resize, fit };
+  return { scene, camera, draw, resize, fit, inspect };
 }

@@ -9,6 +9,11 @@
 // Rz(tip) * Ry(-tilt) about a pivot on the axis at mid thickness, so positive tip points the lens
 // axis toward +y and positive tilt toward +z, and the pivot then moves by [0, shiftY, shiftZ].
 // Cemented elements share one pose about the middle of their group.
+//
+// A design may also carry emitter and screen, both optional. emitter takes the same four fields
+// and poses the laser the same way about the centre of its emitting face at [sourceX, 0, 0]: rays
+// leave the posed face along its own +x. screen takes shiftY and shiftZ, which move the crosshair
+// in a screen that stays square to x. Spots and their centroid are reported from the crosshair.
 
 const EPS = 1e-9;
 const SAMPLES = 1024;
@@ -60,7 +65,22 @@ const mm = (value) => `${+value.toFixed(3)} mm`;
 
 const cementedTo = (element, next) => Boolean(next) && element.gap === 0 && element.r2 === next.r1;
 
-// Rigid pose of every element. m is the row-major rotation, or null for an element left on the axis.
+// Rigid pose about a pivot on the axis. m is the row-major rotation, or null when nothing is adjusted.
+function poseOf({ tip = 0, tilt = 0, shiftY = 0, shiftZ = 0 }, pivot) {
+  const [ca, sa] = [Math.cos((tip * Math.PI) / 180), Math.sin((tip * Math.PI) / 180)];
+  const [cb, sb] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
+  return {
+    pivot,
+    shiftY,
+    shiftZ,
+    m:
+      tip || tilt || shiftY || shiftZ
+        ? [ca * cb, -sa, -ca * sb, sa * cb, ca, -sa * sb, sb, 0, cb]
+        : null,
+  };
+}
+
+// Rigid pose of every element.
 function framesOf(elements) {
   const frames = [];
   let x = 0;
@@ -69,24 +89,18 @@ function framesOf(elements) {
     x += element.thickness;
     const next = elements[i + 1];
     if (!cementedTo(element, next)) {
-      const { tip = 0, tilt = 0, shiftY = 0, shiftZ = 0 } = element;
-      const [ca, sa] = [Math.cos((tip * Math.PI) / 180), Math.sin((tip * Math.PI) / 180)];
-      const [cb, sb] = [Math.cos((tilt * Math.PI) / 180), Math.sin((tilt * Math.PI) / 180)];
-      const frame = {
-        pivot: (front + x) / 2,
-        shiftY,
-        shiftZ,
-        m:
-          tip || tilt || shiftY || shiftZ
-            ? [ca * cb, -sa, -ca * sb, sa * cb, ca, -sa * sb, sb, 0, cb]
-            : null,
-      };
+      const frame = poseOf(element, (front + x) / 2);
       while (frames.length <= i) frames.push(frame);
       if (next) front = x + element.gap;
     }
     if (next) x += element.gap;
   });
   return frames;
+}
+
+// Axial position of the laser's emitting face before it is adjusted.
+export function sourceX(elements) {
+  return Math.min(-28, sag(elements[0].r1, elements[0].diameter / 2) - 25);
 }
 
 // Axial position each element turns about: mid thickness, or the middle of its cemented group.
@@ -292,11 +306,10 @@ function trace(surfaces, height, startX) {
   return { points, blocked: false, x, y, slope: dy / dx };
 }
 
-// Exact Snell trace in three dimensions of one ray entering along +x at [y, z]. Each surface is
-// met in the frame of its own lens, where it is the same sphere or plane the meridional trace uses.
-function trace3(surfaces, y, z, startX) {
-  let origin = [startX, y, z];
-  let direction = [1, 0, 0];
+// Exact Snell trace in three dimensions of one ray from a world origin along a unit direction.
+// Each surface is met in the frame of its own lens, where it is the same sphere or plane the
+// meridional trace uses.
+function trace3(surfaces, origin, direction) {
   const points = [origin];
   for (const { x: vertex, curvature, semi, rim, n1, n2, frame } of surfaces) {
     const [x, py, pz] = toLocal(frame, origin);
@@ -349,10 +362,15 @@ export function imageClearance(elements) {
   return reach(surface, 1) - x;
 }
 
-// Spot statistics and drawable rays for a design with at least one posed element.
-function misaligned(surfaces, edge, sensor) {
+// Spot statistics and drawable rays for a design with a posed element, emitter or screen.
+// Pupil samples are laid out on the emitting face, which only leaves its usual place once posed.
+function misaligned(surfaces, edge, sensor, emitter, crosshair) {
   const length = surfaces.at(-1).x;
-  const startX = Math.min(0, reach(surfaces[0], -1)) - Math.max(10, length / 4);
+  const startX = emitter.m
+    ? emitter.pivot
+    : Math.min(0, reach(surfaces[0], -1)) - Math.max(10, length / 4);
+  const beam = emitter.m ? rotate(emitter.m, [1, 0, 0]) : [1, 0, 0];
+  const launch = (y, z) => trace3(surfaces, toWorld(emitter, [startX, y, z]), beam);
 
   // A sunflower spiral of equal-area samples, each paired with its mirror image through the axis
   // so the pupil itself has no centroid. Survivors are reduced to [y, z, dy/dx, dz/dx] at x = length.
@@ -362,7 +380,7 @@ function misaligned(surfaces, edge, sensor) {
     const y = radius * Math.cos(i * GOLDEN_ANGLE);
     const z = radius * Math.sin(i * GOLDEN_ANGLE);
     for (const side of [1, -1]) {
-      const ray = trace3(surfaces, side * y, side * z, startX);
+      const ray = launch(side * y, side * z);
       if (ray.blocked) continue;
       const [x, hy, hz] = ray.origin;
       const slopeY = ray.direction[1] / ray.direction[0];
@@ -384,10 +402,13 @@ function misaligned(surfaces, edge, sensor) {
   const lastRim = Math.max(0, reach(surfaces.at(-1), 1) - length);
   const bestFocus = Number.isFinite(focus) && focus > lastRim ? focus : null;
   const plane = sensor ?? bestFocus ?? Math.max(length, FALLBACK_THROW, lastRim);
-  const spots = survivors.map(([y, z, slopeY, slopeZ]) => [y + slopeY * plane, z + slopeZ * plane]);
-  const centroid = count ? [mean[0] + mean[2] * plane, mean[1] + mean[3] * plane] : null;
-  const spotRadii = spots.map(([y, z]) => Math.hypot(y - centroid[0], z - centroid[1]));
+  const landed = survivors.map(([y, z, slopeY, slopeZ]) => [y + slopeY * plane, z + slopeZ * plane]);
+  const middle = count ? [mean[0] + mean[2] * plane, mean[1] + mean[3] * plane] : null;
+  const spotRadii = landed.map(([y, z]) => Math.hypot(y - middle[0], z - middle[1]));
   const squares = spotRadii.reduce((sum, r) => sum + r * r, 0);
+  const fromCrosshair = ([y, z]) => [y - crosshair[0], z - crosshair[1]];
+  const spots = landed.map(fromCrosshair);
+  const centroid = middle && fromCrosshair(middle);
 
   // The centre, then rings from the inside out. Each ring starts one step past +y and turns toward
   // +z, so the bottom meridian is its eighth ray and the top meridian closes it.
@@ -404,7 +425,7 @@ function misaligned(surfaces, edge, sensor) {
     }
   }
   const rays = starts.map(([y, z]) => {
-    const { points, blocked, origin, direction } = trace3(surfaces, y, z, startX);
+    const { points, blocked, origin, direction } = launch(y, z);
     if (!blocked) {
       const along = (length + plane - origin[0]) / direction[0];
       points.push([length + plane, origin[1] + along * direction[1], origin[2] + along * direction[2]]);
@@ -428,7 +449,7 @@ function misaligned(surfaces, edge, sensor) {
 
 const finite = (value) => (Number.isFinite(value) ? value : null);
 
-export function analyze(elements, { aperture, wavelength, sensor = null }) {
+export function analyze(elements, { aperture, wavelength, sensor = null, emitter, screen }) {
   const problem = validate(elements);
   if (problem) throw new RangeError(problem);
   if (!(Number.isFinite(aperture) && aperture > 0)) {
@@ -445,10 +466,16 @@ export function analyze(elements, { aperture, wavelength, sensor = null }) {
   const length = surfaces.at(-1).x;
   const edge = aperture / 2;
   const frames = framesOf(elements);
-  if (frames.some((frame) => frame.m)) {
+  const laser = poseOf(emitter ?? {}, sourceX(elements));
+  const crosshair = [screen?.shiftY || 0, screen?.shiftZ || 0];
+  if (frames.some((frame) => frame.m) || laser.m || crosshair[0] || crosshair[1]) {
     const { efl, bfl } = paraxial(surfaces);
     surfaces.forEach((surface, i) => (surface.frame = frames[i >> 1]));
-    return { efl: finite(efl), bfl: finite(bfl), ...misaligned(surfaces, edge, sensor) };
+    return {
+      efl: finite(efl),
+      bfl: finite(bfl),
+      ...misaligned(surfaces, edge, sensor, laser, crosshair),
+    };
   }
   const startX = Math.min(0, surfaces[0].rim) - Math.max(10, length / 4);
   const { efl, bfl } = paraxial(surfaces);

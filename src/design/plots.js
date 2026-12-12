@@ -21,7 +21,7 @@ export function thumbnail(e) {
   return `<svg viewBox="${left - 1} ${-e.diameter / 2 - 1} ${width + 2} ${e.diameter + 2}" aria-hidden="true"><polygon points="${outline.join(' ')}" fill="currentColor" fill-opacity=".23" stroke="currentColor" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
-export function section(svg, elements, result, selected) {
+export function section(svg, elements, result, selected, screen = {}) {
   const width = svg.clientWidth,
     height = svg.clientHeight;
   if (!width || !height) return;
@@ -47,22 +47,30 @@ export function section(svg, elements, result, selected) {
     drawing += `<polygon transform="translate(${x[i] + pivot} ${e.shiftY ?? 0}) rotate(${e.tip ?? 0}) scale(${Math.cos(((e.tilt ?? 0) * Math.PI) / 180)} 1) translate(${-pivot} 0)"  class="outline ${selected === i ? 'chosen' : ''}" data-lens="${i}" points="${profile(e).join(' ')}"/>`;
   }
   for (const [k, ray] of result.rays.entries()) {
-    if (result.spots ? Math.abs(ray.points[0][2]) > 1e-6 : k % 2) continue;
+    if (result.spots ? k % 8 : k % 2) continue;
     for (const sign of result.spots || k === 0 ? [1] : [1, -1]) {
       drawing += `<polyline class="trace" points="${ray.points.map(([x, y]) => [x, sign * y]).join(' ')}"/>`;
     }
   }
   const plane = result.length + result.plane;
-  drawing += line(plane, -diameter * 0.32, plane, diameter * 0.32, 'image-plane') + '</g>';
+  drawing +=
+    line(
+      plane,
+      (screen.shiftY ?? 0) - diameter * 0.32,
+      plane,
+      (screen.shiftY ?? 0) + diameter * 0.32,
+      'image-plane',
+    ) + '</g>';
   const unit = interval * scale > 30 ? interval : interval * 5;
   drawing += line(8, height - 8, 8 + unit * scale, height - 8, 'image-plane');
   drawing += `<text x="8" y="${height - 14}">${unit} mm</text>`;
   svg.innerHTML = drawing;
 }
 
-export function spot(svg, result) {
+export function spot(svg, result, target = false) {
+  const [cy, cz] = target ? [0, 0] : (result.centroid ?? [0, 0]);
   const points = result.spots
-    ? result.spots.map(([y, z]) => [1000 * (z - result.centroid[1]), 1000 * (result.centroid[0] - y)])
+    ? result.spots.map(([y, z]) => [1000 * (z - cz), 1000 * (cy - y)])
     : result.spotRadii.map((r, i) => [
         1000 * r * Math.cos(i * 2.399963),
         1000 * r * Math.sin(i * 2.399963),
@@ -73,6 +81,7 @@ export function spot(svg, result) {
   const limit = Math.ceil(maximum / unit) * unit;
   let marks =
     '<path d="M-55 0H55M0 -55V55" class="axis"/><circle r="50" class="ring"/><circle r="25" class="ring"/>';
+  if (target) marks += `<circle r="${(45 * 80) / limit}" stroke="#8ef1ca" opacity=".8" fill="none"/>`;
   const dots = points.map(([x, y]) => 'M' + (45 * x) / limit + ' ' + (45 * y) / limit + 'h.01').join('');
   svg.innerHTML =
     marks +

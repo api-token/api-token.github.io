@@ -1,3 +1,4 @@
+import { checkMount, exercise } from './stages.js';
 import { glasses, imageClearance, validate } from './optics.js';
 
 const element = (r1, r2, thickness, diameter, gap, glass = 'N-BK7') => ({
@@ -27,7 +28,7 @@ export function shape({ r1, r2 }) {
 
 export const designs = {
   'Air-spaced triplet': [
-    { ...element(38, -70, 8, 34, 19), stage: true },
+    { ...element(38, -70, 8, 34, 19), stages: ['shiftZ', 'shiftY'] },
     element(-42, 49, 4, 27, 18, 'N-F2'),
     element(65, -36, 8, 32, 12),
   ],
@@ -37,6 +38,12 @@ export const designs = {
 };
 
 export function example(name) {
+  if (name === exercise) {
+    const d = example('Air-spaced triplet');
+    const seat = { shiftY: 1.45, shiftZ: -1.15, tip: -1.6, tilt: 1.25 };
+    Object.assign(d.elements[0], seat, { seat });
+    return { ...d, name, practice: true, sensor: 27 };
+  }
   return {
     name,
     elements: structuredClone(designs[name]),
@@ -54,10 +61,19 @@ export function check(data) {
   if (!within(data.aperture, 0.1, 120)) return 'Beam diameter must be between 0.1 and 120 mm.';
   if (data.sensor !== null && !within(data.sensor, 0.1, 5000))
     return 'Image distance must be between 0.1 and 5,000 mm.';
+  for (const target of ['emitter', 'screen']) {
+    if (data[target] !== undefined) {
+      const error = checkMount(data[target], target);
+      if (error) return error;
+    }
+  }
+  if (data.practice !== undefined && typeof data.practice !== 'boolean') return 'Invalid exercise.';
+  if (data.practice && data.sensor === null) return 'Set the screen distance manually.';
   for (const e of data.elements) {
     if (!e || typeof e.glass !== 'string' || !Object.hasOwn(glasses, e.glass))
       return 'Select a catalog glass.';
-    if (e.stage !== undefined && typeof e.stage !== 'boolean') return 'Use a fixed or four-axis mount.';
+    const error = checkMount(e);
+    if (error) return error;
     if (!within(e.thickness, 0.1, 100) || !within(e.diameter, 1, 120))
       return 'Use thickness 0.1–100 mm and diameter 1–120 mm.';
     if (!within(e.gap, 0, 500)) return 'Air gaps must be between 0 and 500 mm.';
