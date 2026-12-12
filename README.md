@@ -2,7 +2,23 @@
 
 Ryan Brown’s portfolio opens in a walkable optics lab. Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
 
-Tap the circular display or press Space to cycle through four simulated wavefronts. The monitors show the same fringe image and a set of horizontal profiles. The optical assembly is illustrative.
+Tap the optical table or press B to edit the experiment. The rear display is a separate wavefront study. Tap it or press Space to cycle through four patterns and their horizontal profiles.
+
+## Build an experiment
+
+Select a component, then click or tap a free position. Drag an existing mount or enter its coordinates in millimeters. The board snaps to a 25 mm grid. Switch to 1 mm for fine adjustments, or nudge a selected part with Shift and the arrow keys. Use **Undo** to recover a cleared layout or return from an example. The browser saves the current layout locally.
+
+Start with **Split & focus**. A 1 mW source sends half its power through a lens to D1. A mirror folds the other path through a 45° polarizer, so D2 receives 0.250 mW. Rotate the pass axis to 90° to extinguish D2. Switch to **Double pass** to see a quarter-wave plate and a mirror route the returning beam through a polarizing splitter.
+
+The board center is (0, 0). Positive X points right and positive Y points up in the top view. Angles run counterclockwise from positive X. The gold arrow marks the surface normal or laser direction. Mirrors and detectors accept light only from their front. A mirror at 135° turns a rightward beam upward.
+
+## Physics and limits
+
+The model traces a uniform collimated beam in one plane. It samples 1,025 positions across the beam and draws nine representative rays. A ray carries a complex Jones vector. Its squared magnitude gives power. P lies in the board plane and S points vertically. Laser polarization, polarizer pass axes and wave plate fast axes run from P toward S. The polarizing splitter transmits P and reflects S.
+
+Lenses use the paraxial thin-lens approximation with signed focal length. Stay close to the lens axis for meaningful results. Mirrors reflect specularly. Each optic has a 60 mm clear aperture within a 70 mm mount. An iris can narrow the aperture. The board reports detected, absorbed and escaped power, plus a warning if more than a millionth of the input remains at the tracing limit. Each sample traces up to 128 segments, dropping branches below one billionth of that sample’s initial power. Spot width is the span of detected rays. Zero width at an ideal focus is a geometric prediction.
+
+Independent paths add in power. The model omits diffraction, interference between paths, lens aberrations, spectral effects, nonideal coatings and out-of-plane propagation. It models clipping in one dimension, so an iris transmits a fraction of beam width. The red lines visualize paths, and detector readings quantify power.
 
 ## Run locally
 
@@ -13,7 +29,7 @@ npm ci
 npm run dev
 ```
 
-Run `npm run build` and `npm run preview` to check the production bundle.
+Run `npm test` to check the optical laws, example readings and layout constraints. Run `npm run build` and `npm run preview` to check the production bundle.
 
 ## Edit the room
 
@@ -26,4 +42,4 @@ sh tools/denoise.sh
 
 The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. Rebuild the horizon separately with `python tools/horizon.py` using NumPy and Pillow.
 
-Three.js supplies the sky, reflections, and live displays. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.
+Three.js builds the movable parts and draws the traced rays in both views. The room enlarges the 1,080 × 510 mm breadboard fourfold for visibility. Three.js also supplies the sky, reflections, and live displays. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.

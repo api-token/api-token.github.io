@@ -1,5 +1,4 @@
 import os
-from itertools import pairwise
 from math import cos, pi, sin
 from pathlib import Path
 from random import Random
@@ -53,7 +52,6 @@ glass = material("Lens", "244768", 0.82, 0.12)
 warm = material("Tungsten", "ffce92", emit=4)
 white = material("Ceramic", "fff5e2", emit=2)
 signal = material("Ruby", "ff2008", emit=5)
-beam = material("Beam", "ff1608", emit=4)
 display = material("Fringes", "42100b", emit=1)
 screen = material("Readout", "102127", emit=1)
 leaf = material("Fern", "416355")
@@ -241,62 +239,16 @@ def bench():
             x = i * 0.204 - 2.04
             shaft(silver, (x, y - 0.01, 0.876), (x, y + 0.01, 0.876), 0.013, 10)
     for i in range(43):
-        for j in range(20):
-            post(rubber, (i - 21) * 0.1, (j - 9.5) * 0.1, 1.004, 0.001, 0.009, 6)
+        for j in range(21):
+            post(rubber, (i - 21) * 0.1, (j - 10) * 0.1, 1.004, 0.001, 0.011, 8)
     for x in [-2.4, 2.4]:
         for y in [-1.32, 1.32]:
             block(paper, (x, y * 0.81, 0.003), (0.026, 0.52, 0.004))
             block(paper, (x * 0.89, y, 0.003), (0.555, 0.026, 0.004))
 
-    block(black, (-1.54, -0.38, 1.24), (1, 0.48, 0.43), 0.035)
-    block(red, (-1.56, -0.38, 1.36), (0.98, 0.49, 0.13), 0.018)
-    for i in range(14):
-        block(rubber, (-1.93 + 0.052 * i, -0.38, 1.46), (0.025, 0.38, 0.028))
-    for i in range(3):
-        shaft(
-            [signal, warm, steel][i], (-1.9 + i * 0.062, -0.645, 1.17), (-1.9 + i * 0.062, -0.61, 1.17), 0.015
-        )
-    shaft(silver, (-1.05, -0.38, 1.36), (-0.92, -0.38, 1.36), 0.108)
-    shaft(black, (-1, -0.38, 1.36), (-0.86, -0.38, 1.36), 0.075)
-
-    for x, y, r in [
-        (-0.56, -0.38, 0.16),
-        (0.45, -0.38, 0.104),
-        (1.56, -0.38, 0.15),
-        (1.56, 0.46, 0.155),
-        (-0.53, 0.46, 0.136),
-        (-1.65, 0.46, 0.14),
-    ]:
-        block(black, (x, y, 1.03), (0.31, 0.29, 0.05), 0.012)
-        post(steel, x, y, 1.05, 0.15, 0.059)
-        post(black, x, y, 1.06, 0.08, 0.078)
-        post(brass, x, y, 1.185, 0.018, 0.063)
-        post(silver, x, y, 1.2, 0.16 - r * 0.6, 0.035)
-        shaft(black, (x, y - 0.115, 1.12), (x, y, 1.12), 0.027)
-        a = pi / 4 if x > 1 else 0
-
-        center = Vector((x, y, 1.36))
-        normal = Vector((cos(a), sin(a), 0))
-        for mat, half_depth, radius in [
-            (black, 0.045, r),
-            (brass, 0.051, r * 0.88),
-            (glass, 0.055, r * 0.76),
-        ]:
-            offset = normal * half_depth
-            shaft(mat, center - offset, center + offset, radius, 48)
-        for dy in [-0.115, 0.115]:
-            for dx in [-0.12, 0.12]:
-                post(silver, x + dx, y + dy, 1.054, 0.008, 0.012, 8)
-        post(black, x, y, 1.36 + r - 0.02, 0.069, 0.025)
-        post(silver, x, y, 1.36 + r + 0.045, 0.02, 0.026)
-    path = [(-0.88, -0.38), (1.56, -0.38), (1.56, 0.46), (-1.65, 0.46)]
-    for (x, y), (u, v) in pairwise(path):
-        shaft(beam, (x, y, 1.36), (u, v, 1.36), 0.006, 8)
-    for x, y in path:
-        light((x, y, 1.28), (x, y, 1), 9, (1, 0.008, 0.002), 0.22)
     for x in [-0.1, 0.65]:
-        post(black, x, 0.72, 1.02, 0.61, 0.046)
-        block(black, (x, 0.72, 1.03), (0.22, 0.28, 0.05), 0.01)
+        post(black, x, 5.25, 0.94, 0.61, 0.046)
+        block(black, (x, 5.25, 0.95), (0.22, 0.28, 0.05), 0.01)
     for mat, y, r in [
         (black, 0.76, 0.586),
         (steel, 0.638, 0.556),
@@ -305,13 +257,14 @@ def bench():
         (rubber, 0.58, 0.48),
         (display, 0.565, 0.45),
     ]:
+        y += 4.53
         depth = 0.3 if r == 0.586 else 0.028
         shaft(mat, (0.275, y + depth / 2, 1.91), (0.275, y - depth / 2, 1.91), r, 96)
     for i in range(48):
         a = i * pi / 24
         x, z = 0.275 + 0.515 * cos(a), 1.91 + 0.515 * sin(a)
-        shaft(silver, (x, 0.599, z), (x, 0.589, z), 0.015 if i % 4 == 0 else 0.005, 8)
-    light((0.28, 0.46, 1.91), (0.28, -0.6, 1), 52, (1, 0.012, 0.003), 0.8)
+        shaft(silver, (x, 5.129, z), (x, 5.119, z), 0.015 if i % 4 == 0 else 0.005, 8)
+    light((0.28, 4.99, 1.91), (0.28, 4.1, 1), 30, (1, 0.012, 0.003), 0.8)
 
 
 def workshop():
@@ -446,62 +399,7 @@ def letters(text, pos, size, mat, angle=0):
 
 
 def details():
-    def cable(points, mat, r):
-        for a, b in pairwise(points):
-            shaft(mat, a, b, r, 8)
-
-    for j in range(2):
-        points = []
-        for i in range(39):
-            t = i / 38
-            points.append(
-                (
-                    -1.93 + j * 0.11 + 1.88 * t,
-                    -0.15 + 0.86 * t + 0.14 * sin(4 * pi * t),
-                    1.019 + 0.013 * j + 0.13 * (1 - t) ** 17 + 0.029 * t**12,
-                )
-            )
-        cable(points, red if j else rubber, 0.011)
-    for i in range(3):
-        torus(rubber, (1.08, 0.26, 1.021 + i * 0.012), 0.19 + i * 0.018, 0.009)
-    for i in range(2):
-        x = -1.87 + i * 0.95
-        cable(
-            [
-                (x, -0.58, 1.04),
-                (x, -0.8, 1.024),
-                (x, -1.024, 1.018),
-                (x, -1.055, 0.97),
-                (x, -1.12, 0.51),
-                (x + 0.09, -1.12, 0.36),
-                (x + 0.25, -1.095, 0.31),
-                (x + 0.39, -1.08, 0.4),
-                (x + 0.52, -0.82, 0.7),
-            ],
-            rubber,
-            0.013,
-        )
-    block(black, (1.41, -0.786, 1.06), (0.75, 0.325, 0.111), 0.018)
-    for i in range(5):
-        x = 1.53 + i * 0.046
-        post(signal if i < 3 else steel, x, -0.732, 1.117, 0.01, 0.009, 12)
-    for i in range(3):
-        x = 1.245 + i * 0.234
-        post(steel, x, -0.83, 1.11, 0.023, 0.069, 32)
-        post(black, x, -0.83, 1.13, 0.037, 0.057, 32)
-        block(warm, (x, -0.867, 1.168), (0.005, 0.032, 0.003))
-    for i in range(2):
-        block(rubber, (-0.21, -0.793, 1.022 + i * 0.039), (0.51, 0.317, 0.035), 0.009)
-        block(paper, (-0.21, -0.793, 1.035 + i * 0.038), (0.494, 0.3, 0.021))
-    for i in range(12):
-        x = -0.425 + i * 0.036
-        block(graphite, (x, -0.775, 1.084), (0.002, 0.26, 0.001))
-    for i in range(6):
-        block(graphite, (-0.217, -0.884 + i * 0.043, 1.084), (0.43, 0.002, 0.001))
-    cable([(-0.425 + i * 0.014, -0.783 + sin(i * 0.4) * 0.072, 1.086) for i in range(30)], red, 0.002)
-    shaft(brass, (0.1, -0.91, 1.018), (0.19, -0.67, 1.018), 0.012, 12)
-
-    for x in [-4.17, -0.11]:
+    for x in [-4.17, -3.55]:
         post(black, x, 4.88, 0.924, 0.043, 0.154)
         post(steel, x, 4.88, 0.967, 0.017, 0.146)
         shaft(black, (x, 4.88, 0.98), (x - 0.21, 4.91, 1.48), 0.021)
@@ -529,7 +427,6 @@ def signage():
     light((-4.5, 5.68, 3.7), (-4.5, 5.97, 3.58), 9, (1, 0.018, 0.002), 1.7, 0.04)
     letters("O B S E R V A T O R Y", (0, -5.868, 3.67), 0.26, white, pi)
     letters("R. BROWN", (0.02, -1.022, 0.84), 0.082, paper)
-    letters("I N T E R F E R O M E T E R", (-1.54, -0.631, 1.343), 0.038, white)
 
 
 def bake():

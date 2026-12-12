@@ -4,52 +4,23 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { createInput } from './input.js';
 import { installOptics } from './optics.js';
 import './style.css';
+import { createEditor } from './bench/editor.js';
 
 const canvas = document.querySelector('#world');
 const status = document.querySelector('#status');
 const help = document.querySelector('#help');
 const helpButton = document.querySelector('#helpButton');
 
-function lightRoom(scene, room, renderer) {
+function lightRoom(scene, renderer) {
   const ceiling = new THREE.DirectionalLight(0xffe6cb, 1.5);
   ceiling.position.set(-3, 6, 1);
-  const laser = new THREE.PointLight(0xff2711, 1.1, 3);
-  laser.position.set(0.3, 1.75, -0.27);
-  scene.add(ceiling, laser, new THREE.HemisphereLight(0xb5d5ff, 0x827571, 1.1));
+  scene.add(ceiling, new THREE.HemisphereLight(0xb5d5ff, 0x827571, 1.1));
   const reflection = new THREE.WebGLCubeRenderTarget(128);
   const probe = new THREE.CubeCamera(0.08, 30, reflection);
   probe.position.set(-0.4, 1.85, 0.6);
   probe.update(renderer, scene);
   scene.environment = reflection.texture;
   scene.environmentIntensity = 0.72;
-
-  const texture = document.createElement('canvas');
-  texture.width = texture.height = 128;
-  const ctx = texture.getContext('2d');
-  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gradient.addColorStop(0, '#ffcab9');
-  gradient.addColorStop(0.1, '#ff261994');
-  gradient.addColorStop(1, '#ff000000');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 128, 128);
-  const material = new THREE.SpriteMaterial({
-    map: new THREE.CanvasTexture(texture),
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  for (const [x, z] of [
-    [-0.83, 0.38],
-    [-0.49, 0.38],
-    [0.52, 0.38],
-    [1.48, 0.38],
-    [1.48, -0.46],
-    [-0.61, -0.46],
-  ]) {
-    const dot = new THREE.Sprite(material);
-    dot.scale.setScalar(0.25);
-    dot.position.set(x, 1.36, z);
-    room.add(dot);
-  }
 }
 
 function addFloorReflection(scene) {
@@ -78,6 +49,7 @@ function addFloorReflection(scene) {
   floor.material.transparent = true;
   floor.material.depthWrite = false;
   scene.add(floor);
+  return floor;
 }
 
 async function start() {
@@ -102,20 +74,32 @@ async function start() {
     dirty = true;
   };
   const tap = installOptics(room, document.querySelector('#mode'), invalidate);
-  lightRoom(scene, room, renderer);
-  if (renderer.extensions.has('EXT_color_buffer_float') && !matchMedia('(pointer: coarse)').matches) {
-    addFloorReflection(scene);
-  }
+  lightRoom(scene, renderer);
+  const mirror =
+    renderer.extensions.has('EXT_color_buffer_float') && !matchMedia('(pointer: coarse)').matches
+      ? addFloorReflection(scene)
+      : null;
 
   const camera = new THREE.PerspectiveCamera(58, 1, 0.03, 80);
   camera.rotation.order = 'YXZ';
+  const editor = createEditor(scene, invalidate, resize);
+  const stage = document.querySelector('#stage');
+  const cutaway = [new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.6)];
   function resize() {
     invalidate();
-    camera.aspect = innerWidth / innerHeight;
+    const editing = editor.active();
+    const { left, top, width, height } = editing
+      ? stage.getBoundingClientRect()
+      : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    Object.assign(canvas.style, { left: left + 'px', top: top + 'px' });
+    if (mirror) mirror.visible = !editing;
+    renderer.clippingPlanes = editing ? cutaway : [];
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    renderer.setSize(width, height);
+    if (editing) return editor.fitCamera(width, height);
+    camera.aspect = width / height;
     camera.fov = camera.aspect < 1 ? 78 : 58;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
-    renderer.setSize(innerWidth, innerHeight, false);
   }
   function reset() {
     invalidate();
@@ -125,21 +109,29 @@ async function start() {
   resize();
   reset();
   window.addEventListener('resize', resize);
+  new ResizeObserver(() => {
+    if (editor.active()) resize();
+  }).observe(stage);
   document.querySelector('#reset').onclick = reset;
   helpButton.onclick = () => {
     help.hidden = !help.hidden;
     helpButton.setAttribute('aria-expanded', !help.hidden);
   };
   window.addEventListener('keydown', (e) => {
+    if (editor.active()) return;
     if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) reset();
     if (e.key === 'Escape' && !help.hidden) helpButton.click();
   });
 
   const ray = new THREE.Raycaster();
-  const input = createInput(canvas, document.querySelector('#stick'), (x, y) => {
+  const input = createInput(canvas, document.querySelector('#stick'), (clientX, clientY) => {
     if (!help.hidden) return helpButton.click();
-    ray.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 }, camera);
-    tap(ray.intersectObject(room).find((hit) => hit.object.isMesh)?.object);
+    ray.setFromCamera({ x: (clientX / innerWidth) * 2 - 1, y: 1 - (clientY / innerHeight) * 2 }, camera);
+    const hit = ray.intersectObjects([room, editor.group]).find((hit) => hit.object.isMesh);
+    if (!hit) return;
+    const { x, y, z } = hit.point;
+    if (Math.abs(x) <= 2.17 && Math.abs(z) <= 1.03 && y >= 0.75 && y <= 1.55) editor.enter();
+    else tap(hit.object);
   });
   const bounds = shell.userData.obstacles;
   function blocked(x, z) {
@@ -160,6 +152,11 @@ async function start() {
     const dt = Math.min(0.06, (now - previous) / 1000);
     previous = now;
     const { forward, right, dx, dy, turn } = input();
+    if (editor.active()) {
+      if (dirty) renderer.render(scene, editor.camera);
+      dirty = false;
+      return;
+    }
     if (!dirty && !forward && !right && !dx && !dy && !turn) return;
     dirty = false;
     const rotation = camera.rotation;

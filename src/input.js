@@ -98,7 +98,14 @@ export function createInput(canvas, stick, onTap) {
   });
 
   window.addEventListener('keydown', (e) => {
-    if (!(e.code in KEYS) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (
+      document.body.classList.contains('editing') ||
+      !(e.code in KEYS) ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey
+    )
+      return;
     e.preventDefault();
     keys.add(e.code);
   });

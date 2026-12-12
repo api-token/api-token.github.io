@@ -1,0 +1,477 @@
+#openBench {
+  position: absolute;
+  bottom: calc(var(--bottom) + 60px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-weight: 650;
+  background: #ff6044;
+  color: #190a06;
+  padding: 0 18px;
+  gap: 10px;
+  box-shadow: 0 4px 20px #0004;
+  border-color: #ff866c;
+  height: 44px;
+}
+#openBench kbd {
+  border-color: #37161266;
+  color: inherit;
+  background: none;
+  padding: 1px 5px;
+}
+#openBench:hover {
+  background: #ff876b;
+}
+.editing main::after,
+.editing header {
+  display: none;
+}
+#editor:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-areas: 'bar bar' 'stage panel' 'palette panel';
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) clamp(268px, 23vw, 340px);
+  --line: #313339;
+  --soft: #b2b6bb;
+  --accent: #ff7558;
+  font-size: 14px;
+  background: none;
+  z-index: 2;
+  pointer-events: none;
+}
+#editor > * {
+  pointer-events: auto;
+}
+#editor button,
+#editor select,
+#editor input {
+  font: inherit;
+  color: inherit;
+  box-sizing: border-box;
+}
+#editor button,
+#editor select {
+  min-height: 36px;
+  height: auto;
+  background: #1c1f25;
+  border: 1px solid #393e47;
+  border-radius: 7px;
+  cursor: pointer;
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+#editor button:hover:not(:disabled),
+#editor select:hover {
+  border-color: #ff856d;
+}
+#editor button[aria-pressed='true'] {
+  color: #ff927b;
+  border-color: #cf634b;
+  background: #391f1b;
+}
+#editor button:disabled {
+  cursor: default;
+  color: #73777e;
+}
+.bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #101215;
+}
+.bar strong {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  margin-right: auto;
+}
+#examples {
+  max-width: 190px;
+}
+#panel {
+  grid-area: panel;
+  background: #111317;
+  border-left: 1px solid var(--line);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#panel > div {
+  padding: 18px;
+}
+#panel > div + div {
+  border-top: 1px solid var(--line);
+}
+#editor h2 {
+  font-weight: 600;
+  font-size: 20px;
+  letter-spacing: -0.035em;
+  margin: 0 0 10px;
+}
+#editor h3 {
+  font: 12px monospace;
+  color: var(--soft);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin: 0 0 12px;
+}
+#editor p {
+  color: #ced0d4;
+  margin: 8px 0;
+  line-height: 1.55;
+}
+#properties > h2 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#properties svg {
+  color: var(--accent);
+}
+#properties .row,
+#balance .row,
+.meter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#properties .row {
+  margin: 10px 0;
+}
+#properties label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#properties input[type='number'] {
+  width: 75px;
+  max-width: 100%;
+  background: #090b0e;
+  border-radius: 5px;
+  padding: 6px 3px;
+  border: 1px solid #393d46;
+  text-align: right;
+  font-family: monospace;
+}
+#properties input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 0;
+}
+#properties .field {
+  margin: 16px 0;
+}
+#properties .field span {
+  color: var(--soft);
+  font-size: 12px;
+  min-width: 21px;
+}
+#properties #remove {
+  color: #ff9a85;
+}
+#properties .row button {
+  flex: 1;
+}
+#panel .detail {
+  font-size: 13px;
+  color: var(--soft);
+}
+#readings .meter {
+  background: none;
+  border: none;
+  padding: 6px 0;
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+  gap: 6px;
+}
+#readings .meter:hover,
+#readings .meter.current {
+  color: var(--accent);
+}
+#readings .meter b,
+#balance b {
+  font: 14px monospace;
+  color: #8df8e1;
+}
+#balance .row {
+  margin: 5px 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+#balance b {
+  color: #e2e5e8;
+  font-size: 13px;
+}
+#balance .warning {
+  color: #ffc18a;
+}
+#stage {
+  grid-area: stage;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.editing #world {
+  pointer-events: none;
+  inset: auto;
+}
+#surface,
+#labels {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+#surface {
+  cursor: grab;
+  outline-offset: -2px;
+  outline-color: var(--accent);
+}
+#surface:active {
+  cursor: grabbing;
+}
+#labels {
+  pointer-events: none;
+  overflow: hidden;
+}
+.tag {
+  position: absolute;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  font: 12px monospace;
+  border-radius: 4px;
+  padding: 3px 6px;
+  background: #070d11eb;
+  border: 1px solid #425051;
+  color: #93ffe2;
+}
+#view,
+#hint {
+  position: absolute;
+  z-index: 1;
+}
+#view {
+  display: flex;
+  gap: 6px;
+  top: 14px;
+  left: 14px;
+  font-size: 13px;
+}
+#hint {
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  text-align: center;
+  bottom: 14px;
+  background: #080a0eea;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  pointer-events: none;
+}
+#hint:empty {
+  display: none;
+}
+#palette {
+  grid-area: palette;
+  display: flex;
+  background: #111317;
+  gap: 6px;
+  padding: 10px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--line);
+}
+#palette button {
+  flex: 1;
+  min-width: 76px;
+  padding: 9px 6px;
+  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 500;
+}
+#palette button svg {
+  color: #ff987e;
+}
+#guide {
+  box-sizing: border-box;
+  max-width: min(94vw, 550px);
+  max-height: 84dvh;
+  overflow: auto;
+  background: #181b20;
+  color: #fff;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  padding: 24px;
+}
+#guide form {
+  float: right;
+}
+#guide::backdrop {
+  background: #040505a6;
+}
+#guide h3 {
+  margin: 20px 0 8px;
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  #editor:not([hidden]) {
+    grid-template-columns: 100%;
+    grid-template-areas: 'bar' 'stage' 'palette' 'panel';
+    grid-template-rows: auto minmax(0, 1fr) auto min(40%, max(120px, 100% - 402px));
+  }
+  .bar {
+    padding: 8px;
+    gap: 5px;
+  }
+  .bar strong {
+    display: none;
+  }
+  #editor .bar button,
+  #editor .bar select {
+    font-size: 13px;
+    padding: 6px 8px;
+  }
+  #examples {
+    min-width: 0;
+    flex: 1;
+    margin-right: auto;
+  }
+  #palette {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    padding: 5px;
+  }
+  #palette button {
+    min-width: 0;
+    padding: 4px 0;
+    gap: 1px;
+    font-size: clamp(10px, 2.9vw, 12px);
+  }
+  #palette button:last-child {
+    grid-column: span 2;
+    flex-direction: row;
+    gap: 6px;
+  }
+  #view {
+    top: 5px;
+    left: 5px;
+  }
+  #hint {
+    bottom: 5px;
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+  #panel {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  #panel > div {
+    padding: 14px 18px;
+  }
+  #panel .field {
+    margin: 11px 0;
+  }
+  .tag {
+    font-size: 10px;
+    padding: 2px 3px;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #editor:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) 243px;
+  }
+  .bar {
+    padding: 5px 10px;
+    gap: 6px;
+  }
+  .bar strong {
+    font-size: 16px;
+  }
+  #palette {
+    padding: 5px;
+  }
+  #palette button {
+    padding: 4px;
+    gap: 0;
+  }
+  #view {
+    left: 5px;
+    top: 5px;
+  }
+  #hint {
+    bottom: 3px;
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+  #editor #view button {
+    min-height: 26px;
+    padding: 3px 7px;
+  }
+  #panel > div {
+    padding: 12px;
+  }
+}
+@media (any-pointer: coarse), (max-width: 710px) {
+  #openBench {
+    position: static;
+    transform: none;
+    font-size: 14px;
+    height: 40px;
+    padding: 0 12px;
+  }
+  #openBench kbd,
+  .place span {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .place {
+    display: none;
+  }
+  #mode {
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 801px) and (max-width: 1199px) and (min-height: 610px) {
+  #palette {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    padding: 6px;
+  }
+  #palette button {
+    min-width: 0;
+    padding: 5px 0;
+    flex-direction: row;
+    gap: 3px;
+  }
+  #palette button:last-child {
+    grid-column: span 2;
+  }
+  #palette svg {
+    width: 23px;
+  }
+}
+@media (max-width: 710px) and (orientation: landscape) {
+  .bar strong {
+    display: none;
+  }
+  #examples {
+    flex: 1;
+    min-width: 0;
+  }
+}

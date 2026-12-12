@@ -179,7 +179,7 @@ kbd {
   padding: 0 16px;
   font-size: 14px;
 }
-#mode span {
+#mode span:first-child {
   width: 7px;
   height: 7px;
   background: #ff4227;
@@ -190,7 +190,8 @@ kbd {
   display: none;
 }
 @media (max-width: 710px), (any-pointer: coarse) {
-  .keys {
+  .keys,
+  .wave {
     display: none;
   }
   .place {

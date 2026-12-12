@@ -92,7 +92,12 @@ export function installOptics(room, button, invalidate) {
   draw();
   button.onclick = cycle;
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && !e.repeat && e.target === document.body) {
+    if (
+      !document.body.classList.contains('editing') &&
+      e.code === 'Space' &&
+      !e.repeat &&
+      e.target === document.body
+    ) {
       e.preventDefault();
       cycle();
     }

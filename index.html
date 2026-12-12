@@ -33,19 +33,86 @@
             the stick to walk.
           </p>
           <p>
-            Tap the red display or press Space to change the wavefront. Press R to return to the
-            entrance.
+            Tap the bench or press B to build an optical layout. The rear display shows a separate
+            wavefront study. Press R to return to the entrance.
           </p>
         </aside>
         <footer>
           <div class="place"><span>01</span> Optics lab</div>
+          <button id="openBench">Open workbench <kbd>B</kbd></button>
           <div class="keys"><kbd>W A S D</kbd> Walk <i></i> Drag to look</div>
           <button id="mode" title="Change wavefront (Space)">
-            <span></span><output>Mixed</output> ↻
+            <span></span><span class="wave">Wavefront</span><output>Mixed</output> ↻
           </button>
         </footer>
         <div id="stick" aria-hidden="true"><div></div></div>
       </div>
+      <section id="editor" hidden aria-label="Optical workbench">
+        <div class="bar">
+          <button id="leave" title="Return to the lab (Esc)">← Lab</button>
+          <strong>Optical bench</strong>
+          <select aria-label="Load an example" id="examples">
+            <option value="">Examples</option>
+          </select>
+          <button id="undo" disabled>Undo</button>
+          <button id="clear">Clear</button>
+          <button id="theory" aria-label="How the physics works">?</button>
+        </div>
+        <div id="stage">
+          <div id="surface" aria-label="Mounting grid" tabindex="0"></div>
+          <div id="labels"></div>
+          <div id="view">
+            <button id="tilt">Top view</button> <button id="snap" aria-pressed="true">25 mm grid</button>
+          </div>
+          <div id="hint" role="status"></div>
+        </div>
+        <div id="panel">
+          <div id="properties"></div>
+          <div id="readings" aria-label="Detector readings"></div>
+          <div id="balance"></div>
+        </div>
+        <div id="palette" aria-label="Add a component"></div>
+        <dialog id="guide">
+          <form method="dialog"><button aria-label="Close guide">×</button></form>
+          <h2>Using the breadboard</h2>
+          <p>
+            Choose a part, then tap the board. Drag a mount to move it. Select a part to adjust its
+            settings. Use the arrow keys to nudge (Shift for 1 mm), Delete to remove, and Esc to cancel
+            placement or return to the room. Your layout saves in this browser.
+          </p>
+          <p>
+            The origin is at the center. Positive X points right and positive Y points up the board. The
+            angle sets the surface normal counterclockwise from X. For a laser, it sets the beam
+            direction. The gold arrow points along the normal. Mirrors and detectors work on their front
+            face only. Point the arrow toward incoming light. A mirror at 135° turns a rightward beam
+            upward.
+          </p>
+          <h3>What the model measures</h3>
+          <p>
+            Each red bundle samples a collimated, linearly polarized source with uniform intensity across
+            its width. The lines show selected rays. Read the detectors for power in milliwatts. Spot
+            width is the span of detected hits. The iris clips a line of rays, so a centered opening half
+            the beam width transmits about half its power.
+          </p>
+          <p>
+            Lenses use the thin-lens approximation. Positive focal length converges light and negative
+            focal length spreads it. Use small angles and modest beam widths. Mirrors reflect specularly.
+            Splitters divide power between transmitted and reflected paths.
+          </p>
+          <p>
+            Polarization angles are relative to the local plane of propagation. 0° is P, 90° is S. A
+            polarizing splitter transmits P and reflects S. Wave plates introduce a quarter or half cycle
+            of relative phase. Two ideal polarizers obey Malus’s law.
+          </p>
+          <p>
+            This is a scaled, single-plane geometric model with ideal elements and a 60 mm clear
+            aperture. It adds power across separate paths. It omits diffraction, interference between
+            paths, aberrations, real coating losses, and collisions with mechanical hardware. Rays end at
+            the board edge. A warning appears if more than a millionth of the input power remains at the
+            tracing limit.
+          </p>
+        </dialog>
+      </section>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
