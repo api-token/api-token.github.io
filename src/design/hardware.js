@@ -149,9 +149,12 @@ function board(plan) {
   const { left, right, height } = plan;
   const base = new THREE.Group();
   base.position.y = -height;
-  const columns = (right - left) / pitch + 6,
-    rows = 9;
-  const center = (left + right + pitch) / 2;
+  base.add(breadboard((right - left) / pitch + 6, 9, (left + right + pitch) / 2));
+  return base;
+}
+
+export function breadboard(columns, rows, center = 0) {
+  const base = new THREE.Group();
   const w = columns * pitch,
     depth = rows * pitch;
   box(base, dark, center, -10.5, 0, w, 9, depth, 0.8);
@@ -160,7 +163,7 @@ function board(plan) {
   const matrix = new THREE.Matrix4();
   for (let i = 0; i < columns; i++) {
     for (let j = 0; j < rows; j++) {
-      matrix.makeTranslation(left + (i - 2) * pitch, 0, (j - 4) * pitch);
+      matrix.makeTranslation(center + (i - (columns - 1) / 2) * pitch, 0, (j - (rows - 1) / 2) * pitch);
       top.setMatrixAt(i * rows + j, matrix);
       taps.setMatrixAt(i * rows + j, matrix);
     }

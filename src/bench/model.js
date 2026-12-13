@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { breadboard, softboxes } from '../design/hardware.js';
 
 export const scale = 0.004;
 export const tableHeight = 1.006;
@@ -19,7 +20,7 @@ const gold = metal(0xe8ae67);
 const dark = metal(0x262c35, 0.36);
 const black = metal(0x0c1014, 0.1);
 black.side = THREE.DoubleSide;
-const red = metal(0xb92d21, 0.36);
+const red = metal(0x762923, 0.5);
 const light = paint(0xff402c);
 const cyan = paint(0x7cf3e7);
 const ivory = paint(0xffdda0);
@@ -27,7 +28,8 @@ const selected = paint(0xffab5e);
 const denied = paint(0xff392a);
 const coatings = {
   lens: [0x76dffe, 0.34],
-  splitter: [0xffc783, 0.45],
+  splitter: [0xffc783, 0.54],
+  phase: [0x66e0da, 0.58],
   pbs: [0xbc9dff, 0.58],
   polarizer: [0x263955, 0.83],
   quarter: [0xbba4ff, 0.4],
@@ -73,6 +75,7 @@ function component(part) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
     mesh.scale.set(w, h, d);
+    mesh.castShadow = mesh.receiveShadow = !material.transparent;
     group.add(mesh);
     return mesh;
   }
@@ -87,21 +90,28 @@ function component(part) {
   add(sheet, shadow, 0, 0.1, 0, 118, 118, 1).rotation.x = -Math.PI / 2;
   post(black, 3, 34, 6);
   post(dark, 7, 31, 3);
-  post(gold, 9, 27, 1);
+  post(alloy, 9, 27, 1);
   post(dark, 11, 26, 3);
   post(alloy, 28, 8, 33);
   post(black, 22, 13, 19);
-  post(gold, 33, 12, 3);
+  post(alloy, 33, 12, 3);
+  add(cylinder, dark, 0, 25, 15, 5, 10, 5).rotation.x = Math.PI / 2;
+  add(cylinder, black, 0, 25, 21, 6, 3, 6).rotation.x = Math.PI / 2;
   for (const z of [-22, 22]) add(cylinder, alloy, 0, 13, z, 2.4, 1.5, 2.4);
   add(arrow, ivory, 25, 14, 0, 1, 1, 0.25).rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
   if (type === 'laser') {
-    box(red, -5, height, 0, 52, 46, 52);
-    box(dark, -7, height, 0, 53, 27, 53);
+    box(dark, -5, height, 0, 52, 46, 52);
+    box(red, -7, height, 0, 53, 8, 53);
     for (let x = -26; x < 18; x += 6) box(black, x, height + 24, 0, 3, 2, 43);
     disc(black, 22, 32, 8);
     disc(gold, 27, 31, 3);
     disc(part.power ? light : black, 29, Math.max(4, part.width / 2), 2);
     post(alloy, 47, 10, 14);
+  } else if (type === 'splitter' || type === 'pbs') {
+    box(dark, 0, 41, 0, 46, 9, 46).rotation.y = Math.PI / 4;
+    box(glass.lens, 0, height, 0, 43, 60, 43).rotation.y = Math.PI / 4;
+    box(glass[type], 0, height, 0, 1.5, 60, 60);
+    box(type === 'pbs' ? cyan : ivory, 0, height + 30, 0, 2, 1, 60);
   } else if (type === 'detector' || type === 'stop') {
     box(dark, 0, height, 0, 14, 70, 70);
     for (const sign of type === 'detector' ? [1] : [-1, 1]) {
@@ -149,12 +159,8 @@ function component(part) {
     if ('axis' in part) {
       for (const x of [-3, 3]) box(ivory, x, height, 0, 1, 1.4, 59).rotation.x = rad(part.axis);
     }
-    if (type === 'splitter' || type === 'pbs') {
-      box(type === 'pbs' ? cyan : ivory, 0, height + 35, 0, 9, 2, 26);
-    } else {
-      post(alloy, height + 37, 4, 7);
-      post(gold, height + 41, 5, 3);
-    }
+    post(alloy, height + 37, 4, 7);
+    post(type === 'phase' ? cyan : gold, height + 41, 5, 3);
   }
   return group;
 }
@@ -162,6 +168,7 @@ function component(part) {
 function rayMesh() {
   const geometry = new THREE.BufferGeometry();
   const material = new THREE.LineBasicMaterial({
+    blending: THREE.AdditiveBlending,
     vertexColors: true,
     transparent: true,
     depthWrite: false,
@@ -172,12 +179,30 @@ function rayMesh() {
   return mesh;
 }
 
-export function createBoard(scene) {
+export function createBoard(room) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0b0f15);
+  const deck = breadboard(43, 21);
+  deck.scale.setScalar(scale);
+  deck.position.y = tableHeight;
+  const key = new THREE.DirectionalLight(0xfff5ec, 2.5);
+  key.position.set(-2, 6, 2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.1, far: 14 });
+  key.shadow.normalBias = 0.001;
+  scene.add(deck, key, new THREE.HemisphereLight(0xe4efff, 0x5c6377, 1.4));
+  function edit(open) {
+    if (open && !scene.environment) scene.environment = softboxes();
+    (open ? scene : room).add(group);
+  }
+
   const group = new THREE.Group();
   group.scale.setScalar(scale);
   group.position.y = tableHeight;
-  scene.add(group);
+  room.add(group);
   const rays = rayMesh();
+  rays.renderOrder = 2;
   const marker = new THREE.Mesh(cursorRing, selected);
   marker.rotation.x = -Math.PI / 2;
   marker.visible = false;
@@ -211,7 +236,7 @@ export function createBoard(scene) {
     for (const seg of segments) {
       positions.push(seg.x1, height, -seg.y1, seg.x2, height, -seg.y2);
       const intensity = Math.min(1, 0.85 * Math.pow(seg.brightness, 0.28));
-      for (let i = 0; i < 2; i++) colors.push(1, 0.009, 0.002, intensity);
+      for (let i = 0; i < 2; i++) colors.push(1, 0.012, 0.006, intensity);
     }
     rays.geometry.dispose();
     rays.geometry = new THREE.BufferGeometry();
@@ -232,5 +257,5 @@ export function createBoard(scene) {
     return ray.intersectObjects([...mounted.values()]).find((hit) => hit.object.material !== shadow)
       ?.object.parent.userData.part;
   }
-  return { update, highlight, pick, group };
+  return { update, highlight, pick, group, edit, scene };
 }

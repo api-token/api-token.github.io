@@ -11,7 +11,7 @@
     <main>
       <canvas id="world" aria-label="Walkable optics lab" aria-describedby="help"></canvas>
       <header><img src="/mark.svg" alt="" />Ryan Brown</header>
-      <div id="status" role="status">Opening optical studio…</div>
+      <div id="status" role="status">Opening observatory…</div>
       <div id="hud" hidden>
         <div class="tools">
           <button id="labDesign">Lens design</button>
@@ -50,20 +50,24 @@
       </div>
       <section id="editor" hidden aria-label="Optical workbench">
         <div class="bar">
-          <button id="leave" title="Return to the lab (Esc)">← Lab</button>
-          <button id="benchDesign">Lens design</button><strong>Optical bench</strong>
+          <strong><img src="/mark.svg" alt="" />Breadboard</strong>
+          <button id="benchDesign">Lens design</button>
+          <button id="benchHardware">Hardware</button>
+          <button id="leave" title="Walk the lab (Esc)">Walk lab ↗</button>
+          <button id="clear" title="Start an empty board">+ Blank board</button>
           <select aria-label="Load an example" id="examples">
             <option value="">Examples</option>
           </select>
           <button id="undo" disabled>Undo</button>
-          <button id="clear">Clear</button>
           <button id="theory" aria-label="How the physics works">?</button>
         </div>
         <div id="stage">
           <div id="surface" aria-label="Mounting grid" tabindex="0"></div>
           <div id="labels"></div>
           <div id="view">
-            <button id="tilt">Top view</button> <button id="snap" aria-pressed="true">25 mm grid</button>
+            <button id="tilt">Top view</button>
+            <button id="benchFit">Fit</button>
+            <button id="snap" aria-pressed="true">25 mm grid</button>
           </div>
           <div id="hint" role="status"></div>
         </div>
@@ -77,9 +81,10 @@
           <form method="dialog"><button aria-label="Close guide">×</button></form>
           <h2>Using the breadboard</h2>
           <p>
-            Choose a part, then tap the board. Drag a mount to move it. Select a part to adjust its
-            settings. Use the arrow keys to nudge (Shift for 1 mm), Delete to remove, and Esc to cancel
-            placement or return to the room. Your layout saves in this browser.
+            Choose a part, then tap the board. Drag a mount to move it. Drag empty space to orbit,
+            scroll to zoom and right-drag to pan. Select a part to adjust its settings. Press R to
+            rotate 45°. Use the arrow keys to nudge (Shift for 1 mm), Delete to remove, and Esc to
+            cancel placement or return to the room. Your layout saves in this browser.
           </p>
           <p>
             The origin is at the center. Positive X points right and positive Y points up the board. The
@@ -87,6 +92,17 @@
             direction. The gold arrow points along the normal. Mirrors and detectors work on their front
             face only. Point the arrow toward incoming light. A mirror at 135° turns a rightward beam
             upward.
+          </p>
+          <h3>Build an interferometer</h3>
+          <p>
+            In Mach–Zehnder, a splitter sends light along two arms. Mirrors direct both beams
+            to a second splitter. Select the phase shifter and sweep from 0° to 180° to move
+            the light from D1 to D2. Block either arm with a stop to remove interference.
+          </p>
+          <p>
+            In Michelson, both mirrors send light back through the same splitter.
+            Change one mirror’s travel by a quarter wavelength to switch the detector from
+            bright to dark. The other output returns to the laser.
           </p>
           <h3>What the model measures</h3>
           <p>
@@ -107,16 +123,18 @@
           </p>
           <p>
             This is a scaled, single-plane geometric model with ideal elements and a 60 mm clear
-            aperture. It adds power across separate paths. It omits diffraction, interference between
-            paths, aberrations, real coating losses, and collisions with mechanical hardware. Rays end at
-            the board edge. A warning appears if more than a millionth of the input power remains at the
-            tracing limit.
+            aperture. Rays from the same laser sample interfere when they leave a splitter at
+            the same point in the same direction. Separate lasers and successive trips around a
+            feedback loop add in power. The model omits spatial fringes, diffraction, aberrations,
+            coating losses and mechanical collisions. Rays end at the board edge. A warning appears
+            if more than a millionth of the input power remains at the tracing limit.
           </p>
         </dialog>
       </section>
       <section id="mechanics" hidden aria-label="Mechanical assembly">
         <nav>
-          <button id="closeMounts">← Lens design</button>
+          <button id="closeMounts">Lens design</button>
+          <button id="rigBench">Breadboard</button>
           <strong>Mechanical assembly</strong>
           <button id="unboltUndo" disabled>Undo</button>
           <button id="rackReset">Example</button>

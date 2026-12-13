@@ -90,12 +90,11 @@ async function start() {
   const viewport = document.querySelector('#viewport');
   const editor = createEditor(scene, invalidate, resize);
   const stage = document.querySelector('#stage');
-  const cutaway = [new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.6)];
   function resize() {
     invalidate();
     const editing = editor.active();
     const designing = studio.active();
-    renderer.shadowMap.enabled = designing || mechanics.active();
+    renderer.shadowMap.enabled = designing || editing || mechanics.active();
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const { left, top, width, height } = mechanics.active()
       ? fixture.getBoundingClientRect()
@@ -106,7 +105,6 @@ async function start() {
           : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     Object.assign(canvas.style, { left: left + 'px', top: top + 'px' });
     if (mirror) mirror.visible = !editing;
-    renderer.clippingPlanes = editing ? cutaway : [];
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
     renderer.setSize(width, height);
     if (mechanics.active()) return mechanics.resize(width, height);
@@ -133,16 +131,23 @@ async function start() {
     document.getElementById('mechanics').hidden = !open;
     resize();
   }
+  document.getElementById('benchHardware').onclick = () => {
+    design(true);
+    hardware(true);
+  };
   document.getElementById('toMounts').onclick = () => hardware(true);
   document.getElementById('closeMounts').onclick = () => hardware(false);
   new ResizeObserver(() => {
     if (mechanics.active()) resize();
   }).observe(fixture);
   document.querySelector('#toLab').onclick = () => design(false);
-  document.querySelector('#toBench').onclick = () => {
+  function breadboard() {
+    if (mechanics.active()) hardware(false);
     design(false);
     editor.enter();
-  };
+  }
+  document.getElementById('toBench').onclick = breadboard;
+  document.getElementById('rigBench').onclick = breadboard;
   for (const id of ['labDesign', 'benchDesign'])
     document.getElementById(id).onclick = () => design(true);
   new ResizeObserver(() => {
@@ -204,7 +209,7 @@ async function start() {
       return;
     }
     if (editor.active()) {
-      if (dirty) renderer.render(scene, editor.camera);
+      if (dirty) renderer.render(editor.scene, editor.camera);
       dirty = false;
       return;
     }
@@ -224,8 +229,11 @@ async function start() {
     renderer.render(scene, camera);
   });
   status.hidden = true;
-  design(true);
-  if (location.hash === '#hardware' || document.getElementById('local-models')) hardware(true);
+  if (location.hash === '#hardware' || document.getElementById('local-models')) {
+    design(true);
+    hardware(true);
+  } else if (location.hash === '#design') design(true);
+  else editor.enter();
 }
 
 start().catch((error) => {

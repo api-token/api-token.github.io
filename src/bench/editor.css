@@ -33,6 +33,7 @@
   grid-template-areas: 'bar bar' 'stage panel' 'palette panel';
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr) clamp(268px, 23vw, 340px);
+  color-scheme: dark;
   --line: #313339;
   --soft: #b2b6bb;
   --accent: #ff7558;
@@ -88,7 +89,23 @@
   font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.04em;
-  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 10px;
+}
+.bar img {
+  width: 27px;
+}
+#editor #clear {
+  margin-left: auto;
+  background: var(--accent);
+  color: #190e0b;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+#editor #clear:hover {
+  background: #ff947e;
 }
 #examples {
   max-width: 190px;
@@ -179,6 +196,7 @@
   color: #ff9a85;
 }
 #properties .row button {
+  padding-inline: 5px;
   flex: 1;
 }
 #panel .detail {
@@ -186,9 +204,12 @@
   color: var(--soft);
 }
 #readings .meter {
-  background: none;
+  background: linear-gradient(to right, #74dbc8 var(--signal), #323a41 var(--signal)) bottom / 100%
+    3px no-repeat;
+  border-radius: 0;
   border: none;
-  padding: 6px 0;
+  padding: 7px 0 11px;
+  margin-bottom: 8px;
   width: 100%;
   text-align: left;
   font-size: 14px;
@@ -240,6 +261,7 @@
   cursor: grabbing;
 }
 #labels {
+  container-type: size;
   pointer-events: none;
   overflow: hidden;
 }
@@ -331,23 +353,6 @@
     grid-template-areas: 'bar' 'stage' 'palette' 'panel';
     grid-template-rows: auto minmax(0, 1fr) auto min(40%, max(120px, 100% - 402px));
   }
-  .bar {
-    padding: 8px;
-    gap: 5px;
-  }
-  .bar strong {
-    display: none;
-  }
-  #editor .bar button,
-  #editor .bar select {
-    font-size: 13px;
-    padding: 6px 8px;
-  }
-  #examples {
-    min-width: 0;
-    flex: 1;
-    margin-right: auto;
-  }
   #palette {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
@@ -359,11 +364,6 @@
     padding: 4px 0;
     gap: 1px;
     font-size: clamp(10px, 2.9vw, 12px);
-  }
-  #palette button:last-child {
-    grid-column: span 2;
-    flex-direction: row;
-    gap: 6px;
   }
   #view {
     top: 5px;
@@ -384,6 +384,8 @@
   #panel .field {
     margin: 11px 0;
   }
+}
+@container (max-width: 519px) or (max-height: 339px) {
   .tag {
     font-size: 10px;
     padding: 2px 3px;
@@ -393,19 +395,20 @@
   #editor:not([hidden]) {
     grid-template-columns: minmax(0, 1fr) 243px;
   }
-  .bar {
-    padding: 5px 10px;
-    gap: 6px;
-  }
-  .bar strong {
-    font-size: 16px;
-  }
   #palette {
-    padding: 5px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(52px, 1fr));
+    gap: 3px;
+    padding: 4px;
   }
   #palette button {
-    padding: 4px;
+    min-width: 0;
+    padding: 1px;
     gap: 0;
+    font-size: 10px;
+  }
+  #palette button svg {
+    height: 17px;
   }
   #view {
     left: 5px;
@@ -446,7 +449,7 @@
   }
 }
 
-@media (min-width: 801px) and (max-width: 1199px) and (min-height: 610px) {
+@media (min-width: 801px) and (max-width: 1440px) and (min-height: 610px) {
   #palette {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
@@ -459,19 +462,96 @@
     flex-direction: row;
     gap: 3px;
   }
-  #palette button:last-child {
-    grid-column: span 2;
-  }
   #palette svg {
     width: 23px;
   }
 }
-@media (max-width: 710px) and (orientation: landscape) {
+#editor .bar button:not(#clear):not(#undo):not(#theory) {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 5px;
+}
+#editor .bar button:hover {
+  color: var(--accent);
+}
+#editor .bar #clear:hover {
+  color: #190e0b;
+}
+#properties #interferometer {
+  margin-top: 14px;
+}
+#editor #theory {
+  min-width: 32px;
+}
+
+@media (max-width: 930px) {
+  .bar {
+    padding: 6px 8px;
+    gap: 5px;
+  }
   .bar strong {
     display: none;
   }
+  #editor .bar {
+    font-size: 13px;
+  }
+  #editor .bar button,
+  #editor .bar select {
+    padding: 6px 8px;
+  }
   #examples {
-    flex: 1;
     min-width: 0;
+    flex: 1;
+    max-width: 170px;
+  }
+}
+@media (max-width: 620px) {
+  .bar {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content 32px;
+  }
+  #examples {
+    max-width: none;
+  }
+  #benchDesign {
+    grid-row: 1;
+  }
+  #benchHardware {
+    grid-row: 1;
+    justify-self: start;
+  }
+  #leave {
+    grid-row: 1;
+  }
+  #editor #theory {
+    grid-area: 1 / 4;
+  }
+  #editor #clear {
+    margin: 0;
+  }
+  #editor #undo {
+    grid-column: 3 / 5;
+  }
+  #palette button {
+    font-size: clamp(9px, 2.5vw, 12px);
+    white-space: normal;
+  }
+  #editor #view button {
+    min-height: 30px;
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 360px) {
+  #editor .bar {
+    font-size: 12px;
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  #editor .bar button,
+  #editor .bar select {
+    padding-inline: 4px;
+  }
+  #editor #hint {
+    font-size: 11px;
   }
 }

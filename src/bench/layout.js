@@ -1,10 +1,11 @@
 export const pitch = 25;
 export const limits = { x: 500, y: 200 };
 export const parts = {
-  laser: { name: 'Laser', power: 1, axis: 0, width: 30 },
+  laser: { name: 'Laser', power: 1, axis: 0, width: 30, wavelength: 632.8 },
   lens: { name: 'Lens', focal: 250 },
-  mirror: { name: 'Mirror', angle: 135 },
+  mirror: { name: 'Mirror', angle: 135, piston: 0 },
   splitter: { name: 'Beam splitter', angle: -45, reflectance: 50 },
+  phase: { name: 'Phase shifter', phase: 90 },
   polarizer: { name: 'Polarizer', axis: 45 },
   detector: { name: 'Detector', angle: 180 },
   pbs: { name: 'Polarizing splitter', angle: -45 },
@@ -16,6 +17,9 @@ export const parts = {
 
 export const controls = {
   angle: ['Normal', '°', -180, 180, 1],
+  phase: ['Phase delay', '°', 0, 360, 1],
+  piston: ['Mirror travel', 'nm', -1000, 1000, 0.1],
+  wavelength: ['Wavelength', 'nm', 400, 700, 0.1],
   power: ['Power', 'mW', 0, 10, 0.1],
   width: ['Beam width', 'mm', 1, 60, 1],
   axis: ['Axis', '°', 0, 180, 0.5],
@@ -30,6 +34,23 @@ export function makePart(id, type, x, y, overrides = {}) {
 }
 
 export const examples = {
+  'Mach–Zehnder': [
+    ['laser', -450, -125, { width: 16 }],
+    ['splitter', -250, -125],
+    ['mirror', -250, 75, { angle: -45 }],
+    ['phase', 0, 75],
+    ['mirror', 200, -125],
+    ['splitter', 200, 75],
+    ['detector', 425, 75],
+    ['detector', 200, 200, { angle: -90 }],
+  ],
+  Michelson: [
+    ['laser', -425, 0, { width: 16 }],
+    ['splitter', -75, 0],
+    ['mirror', 100, 0, { angle: 180 }],
+    ['mirror', -75, 175, { angle: -90 }],
+    ['detector', -75, -175, { angle: 90 }],
+  ],
   'Split & focus': [
     ['laser', -450, -100],
     ['splitter', -150, -100],

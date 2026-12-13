@@ -722,31 +722,8 @@
   #studio #lens-types svg {
     width: 17px;
   }
-  #editor .bar strong {
-    display: none;
-  }
-  #editor #examples {
-    min-width: 0;
-  }
-  #editor #benchDesign {
-    font-size: 12px;
-  }
 }
 @media (max-width: 480px) {
-  #editor .bar {
-    gap: 3px;
-    padding: 5px;
-  }
-  #editor .bar button,
-  #editor .bar select {
-    padding: 5px;
-    font-size: 12px;
-  }
-  #editor #benchDesign {
-    max-width: 54px;
-    white-space: normal;
-    line-height: 1.1;
-  }
   header {
     font-size: 16px;
     gap: 6px;
