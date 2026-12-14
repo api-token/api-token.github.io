@@ -6,7 +6,7 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-areas: 'bar bar' 'stage panel' 'palette panel';
+  grid-template-areas: 'bar bar' 'stage panel' 'tools panel';
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr) clamp(268px, 23vw, 340px);
   color-scheme: dark;
@@ -126,7 +126,8 @@
   color: var(--accent);
   flex: none;
 }
-#partName {
+#partName,
+#placingName {
   overflow-wrap: anywhere;
 }
 #editor #benchComponent {
@@ -303,9 +304,7 @@
   border: 1px solid #425051;
   color: #93ffe2;
 }
-#labels .source,
-#editor #palette [data-optic],
-#editor #palette #moreOptics {
+#labels .source {
   color: #ff987e;
   border-color: #974c3d;
 }
@@ -337,58 +336,65 @@
 #hint:empty {
   display: none;
 }
-#palette {
-  grid-area: palette;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+#benchTools {
+  grid-area: tools;
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
   background: #111317;
-  gap: 5px;
-  padding: 8px;
-  overflow: auto;
-  scrollbar-width: thin;
   border-top: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-#editor #palette button {
-  min-width: 0;
-  flex-direction: column;
-  font: 500 12px monospace;
-  color: #9af3de;
-  padding: 7px 2px;
-  gap: 3px;
+#editor #benchTools button {
+  flex-shrink: 0;
+  min-width: 44px;
+  gap: 7px;
+  font-size: 13px;
+  padding: 6px 12px;
 }
-#palette button small {
-  font: 11px system-ui;
-  color: #bbc5d0;
+#benchTools svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
 }
-@media (max-width: 1230px) {
-  #palette {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 4px;
-    padding: 5px;
-  }
-  #editor #palette button {
-    padding-block: 4px;
-    gap: 1px;
-  }
+#editor #benchTools #openParts {
+  margin-right: 6px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #190e0b;
+  font-weight: 600;
 }
-@media (max-width: 490px), (max-width: 750px) and (orientation: landscape) {
-  #editor #palette button {
+#editor #benchTools #openParts:hover {
+  background: #ff947e;
+}
+#editor #benchTools button[aria-pressed='true'] {
+  color: #8df8e1;
+  border-color: #49796b;
+  background: #15292a;
+}
+@container (max-width: 570px) {
+  #editor #benchTools button {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 0;
     font-size: 11px;
-    padding-inline: 0;
   }
-  #palette button small {
-    font-size: 10px;
-  }
-  #palette [data-code] small {
-    display: none;
+  #editor #benchTools #openParts {
+    flex-grow: 1.45;
+    margin-right: 0;
   }
 }
-@media (max-width: 365px), (max-width: 600px) and (orientation: landscape) {
-  #palette {
-    grid-template-columns: repeat(4, minmax(65px, 1fr));
-  }
-  #palette [data-code] small {
-    display: block;
+@media (any-pointer: coarse) {
+  #editor #benchTools button {
+    min-height: 44px;
   }
 }
 #guide {
@@ -414,7 +420,7 @@
 @media (max-width: 800px) and (orientation: portrait) {
   #editor:not([hidden]) {
     grid-template-columns: 100%;
-    grid-template-areas: 'bar' 'stage' 'palette' 'panel';
+    grid-template-areas: 'bar' 'stage' 'tools' 'panel';
     grid-template-rows: auto minmax(0, 1fr) auto min(40%, max(120px, 100% - 402px));
   }
   #view {
@@ -549,156 +555,149 @@
   padding: 10px 14px;
   background: #111317;
 }
-#editor #openParts {
-  width: 100%;
-  justify-content: space-between;
-  color: #ffb29c;
-  background: #2c201e;
-  border-color: #644039;
-  font-weight: 600;
-}
-#libraryCount {
-  color: #e1b8ae;
-  font: 12px monospace;
+#modelShelf:has(#cadStatus:empty) {
+  display: none;
 }
 #cadStatus:not(:empty) {
   display: block;
-  margin-top: 6px;
   color: #ffbc91;
   font-size: 12px;
 }
-#opticsDialog,
 #partsDialog {
-  width: min(950px, 95vw);
-  max-height: 94dvh;
   box-sizing: border-box;
+  width: min(1180px, 96vw);
+  height: min(800px, 92dvh);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
   background: #11151b;
   color: #edf1f5;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1px solid #393e47;
-  padding: 20px;
 }
-#opticsDialog::backdrop,
+#partsDialog[open] {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: 'head head' 'search search' 'rail main';
+  column-gap: 16px;
+}
 #partsDialog::backdrop {
   background: #03060bbd;
 }
-#opticsDialog form,
-#partsDialog form {
-  float: right;
-}
-#opticsDialog h2,
-#partsDialog h2 {
-  display: inline-block;
-  margin: 4px 12px 16px 0;
-}
-#opticsDialog {
-  width: min(560px, 94vw);
-}
-#opticChoices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
-  gap: 8px;
-  margin-top: 16px;
-}
-#editor #opticChoices button {
-  justify-content: flex-start;
-  text-align: left;
-  gap: 12px;
-  padding: 10px;
-}
-#opticChoices svg {
-  color: #ff987e;
-}
-#opticChoices small {
-  display: block;
-  color: var(--soft);
-  margin-top: 4px;
-}
-.sourceRow,
-#quickParts:has(button:not([hidden])) {
-  display: inline-flex;
+.partsHead {
+  grid-area: head;
+  display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
+  padding: 18px 20px 12px;
 }
-.sourceRow {
+#partsDialog h2 {
+  margin: 0;
+  font-size: 20px;
+}
+#partCount {
   color: var(--soft);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 #partsDialog #chooseParts {
+  margin-left: auto;
   font-size: 12px;
-  min-height: 26px;
-  padding: 3px 8px;
+  min-height: 30px;
+  padding: 4px 10px;
+}
+.partsHead form {
+  display: flex;
+}
+#partsDialog .partsHead form button {
+  width: 36px;
+  padding: 0;
+  font-size: 18px;
+}
+.partsSearch {
+  grid-area: search;
+  display: grid;
+  gap: 8px;
+  padding: 0 20px 14px;
 }
 #partQuery {
   border: 1px solid #4b525b;
   background: #07090c;
   width: 100%;
-  padding: 11px;
-  border-radius: 6px;
-  outline-color: var(--accent);
+  min-height: 42px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  outline-color: #8df8e1;
 }
-#quickParts:has(button:not([hidden])) {
-  margin-top: 12px;
+#editor #partCategory {
+  display: none;
+  width: 100%;
+  min-height: 44px;
 }
 #partTabs {
+  grid-area: rail;
   display: flex;
-  gap: 6px;
-  margin: 12px -2px 0;
-  padding: 2px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-#partTabs::-webkit-scrollbar {
-  display: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 0 20px 16px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 #partsDialog #partTabs button {
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 4px 10px;
-  border-radius: 15px;
-  font-size: 12px;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-color: transparent;
+  background: none;
   color: var(--soft);
-  white-space: nowrap;
+  text-align: left;
+  white-space: normal;
 }
 #partTabs small {
   color: #7d848d;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 #partsDialog #partTabs button:hover {
   color: #edf1f5;
+  background: #ffffff08;
 }
 #partsDialog #partTabs button[aria-selected='true'] {
-  color: #11151b;
-  background: #8df8e1;
-  border-color: #8df8e1;
+  color: #8df8e1;
+  background: #16302c;
+  border-color: #2c5a52;
 }
 #partTabs button[aria-selected='true'] small {
-  color: #11151bb3;
+  color: #8df8e1b3;
 }
 #partsDialog #partTabs button[data-empty='true']:not([aria-selected='true']) {
   opacity: 0.45;
 }
-#quickParts button {
-  color: #ffaf98;
-  font-size: 12px;
-  padding-inline: 9px;
+.partsMain {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 20px 20px 0;
 }
 #partsDialog button[hidden],
 #partMessage:empty {
   display: none;
 }
+#partMessage {
+  margin: 0 0 10px;
+  color: var(--soft);
+}
 #partBrowser:not([hidden]) {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
   gap: 16px;
-  margin-top: 16px;
-  height: clamp(340px, 56dvh, 490px);
 }
 #partResults {
   overflow: auto;
@@ -708,62 +707,93 @@
 .partRow {
   display: flex;
   align-items: center;
-  padding-right: 6px;
+  gap: 6px;
+  padding-right: 8px;
   border: 1px solid transparent;
   border-bottom-color: var(--line);
   border-radius: 6px;
 }
 .partRow:has(.partOption[aria-pressed='true']) {
-  background: #212831;
-  border-color: #576675;
+  background: #18232a;
+  border-color: #2c5a52;
 }
 #partResults button.partOption {
   flex: 1;
   min-width: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  height: auto;
   gap: 12px;
   justify-content: start;
-  padding: 9px;
+  padding: 10px;
   border: none;
   background: none;
   color: #d4dbe3;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
   backdrop-filter: none;
 }
 #partResults button:focus-visible {
   outline-offset: -2px;
 }
 #partResults .partOption:hover {
-  color: white;
   background: #ffffff08;
 }
+#partResults .partOption > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+#partResults strong {
+  color: #f3f6f8;
+  font-size: 14px;
+  font-weight: 600;
+}
 #partResults b {
-  font: 14px monospace;
-  display: block;
-  margin-bottom: 4px;
+  font: 12px monospace;
   color: #8df8e1;
 }
-#partResults .addPart {
-  padding: 0;
-  width: 34px;
-  min-height: 34px;
-  font-size: 20px;
+#partResults small {
+  color: var(--soft);
+  font-size: 13px;
 }
-#partResults canvas {
+#editor #partResults .addPart {
+  flex-shrink: 0;
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+  font-size: 20px;
+  color: #8df8e1;
+  border-color: #3a4f4d;
+}
+#partResults canvas,
+.partIcon {
   position: static;
   flex-shrink: 0;
   width: 56px;
   height: 56px;
   background: #0c1118;
   border-radius: 6px;
-  cursor: pointer;
+}
+#partResults canvas {
   touch-action: pan-y;
+}
+.partIcon,
+#previewIcon:not([hidden]) {
+  display: grid;
+  place-items: center;
+  color: #ff987e;
+}
+.partIcon svg {
+  width: 36px;
+  height: 27px;
+}
+#partResults .showMore {
+  margin: 12px auto;
 }
 #partPreview {
   display: grid;
+  overflow-y: auto;
   grid-template-rows: minmax(0, 1fr) auto auto;
   min-width: 0;
   gap: 12px;
@@ -779,6 +809,14 @@
 }
 #partCanvas {
   position: absolute;
+}
+#previewIcon {
+  position: relative;
+  grid-area: 1/1;
+}
+#previewIcon svg {
+  width: 112px;
+  height: 84px;
 }
 #previewState,
 #partsDialog #loadPreview {
@@ -810,16 +848,20 @@
 }
 #previewInfo {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  align-items: baseline;
+  gap: 4px 10px;
   flex-wrap: wrap;
   font: 13px monospace;
   color: var(--soft);
 }
+#previewName {
+  width: 100%;
+  overflow-wrap: anywhere;
+  font: 600 16px system-ui;
+  color: #f3f6f8;
+}
 #previewCode {
   color: #8df8e1;
-  font-size: 16px;
   overflow-wrap: anywhere;
 }
 #partsDialog #placePreview {
@@ -836,66 +878,118 @@
     content: 'Drag to rotate · Pinch to zoom';
   }
 }
-@media (max-width: 710px) {
-  #partsDialog {
-    padding: 12px;
-  }
-  #partsDialog h2 {
-    margin-bottom: 6px;
-  }
-  .sourceRow {
-    margin-bottom: 10px;
-  }
-  #quickParts:has(button:not([hidden])) {
-    gap: 4px;
-    margin-top: 8px;
-  }
-  #quickParts button {
-    min-height: 30px;
-    padding: 4px 6px;
-  }
-  #partTabs {
-    gap: 4px;
-    margin-top: 8px;
-  }
-  #partsDialog #partTabs button {
-    min-height: 28px;
-    padding: 3px 8px;
+@media (max-width: 900px) {
+  #partsDialog[open] {
+    grid-template-columns: 170px minmax(0, 1fr);
   }
   #partBrowser:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.8fr);
+  }
+}
+@media (max-width: 710px), (max-height: 510px) {
+  #partsDialog {
+    width: 100vw;
+    height: calc(100dvh - 12px);
+    margin: auto 0 0;
+    border-radius: 16px 16px 0 0;
+    border-bottom: none;
+  }
+  #partsDialog[open] {
     grid-template-columns: 100%;
-    grid-template-rows: auto minmax(140px, 1fr);
-    height: clamp(350px, 94dvh - 271px, 600px);
-    gap: 6px;
-    margin-top: 10px;
+    grid-template-areas: 'head' 'search' 'main';
   }
-  #partPreview {
-    grid-row: 1;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: clamp(140px, 26dvh, 240px) auto;
-    gap: 8px;
+  .partsHead {
+    padding: 12px 12px 8px 16px;
   }
-  #previewStage {
-    grid-column: 1/-1;
+  .partsSearch {
+    padding: 0 12px 8px;
   }
-  #previewInfo {
-    display: grid;
-    font-size: 11px;
+  #editor #partQuery {
+    font-size: 16px;
   }
-  #previewCode {
-    font-size: 14px;
+  #partTabs {
+    display: none;
   }
-  #partsDialog #placePreview {
-    font-size: 13px;
-    padding: 7px;
+  #editor #partCategory {
+    display: block;
+  }
+  .partsMain {
+    padding: 0 12px max(12px, env(safe-area-inset-bottom));
   }
   #partResults button.partOption {
-    font-size: 12px;
-    padding: 6px;
+    padding: 10px 6px;
   }
-  #partResults canvas {
+  #partResults canvas,
+  .partIcon {
     width: 48px;
     height: 48px;
+  }
+  #editor #partResults .addPart {
+    width: 44px;
+    min-height: 44px;
+  }
+  #previewStage:has(#resetPreview:not([hidden]))::after {
+    content: none;
+  }
+  #previewInfo {
+    font-size: 11px;
+  }
+  #previewName {
+    font-size: 14px;
+  }
+}
+@media (max-width: 710px) and (min-height: 511px), (max-width: 509px) {
+  #partBrowser:not([hidden]) {
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(100px, 1fr) auto;
+    gap: 8px;
+    overflow: auto;
+  }
+  #partPreview {
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 6px 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  #previewStage {
+    grid-row: 1 / 3;
+    height: 112px;
+  }
+  #partsDialog #resetPreview {
+    top: 4px;
+    right: 4px;
+    min-height: 24px;
+    padding: 2px 6px;
+  }
+  #previewIcon svg {
+    width: 64px;
+    height: 48px;
+  }
+  #partActions {
+    grid-column: 2;
+  }
+}
+@media (min-width: 510px) and (max-height: 510px) {
+  .partsSearch {
+    grid-template-columns: minmax(0, 1fr) 42%;
+  }
+  #partBrowser:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) 40%;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  #partPreview {
+    grid-template-rows: minmax(80px, 1fr) auto auto;
+    gap: 6px;
+  }
+  #partsDialog #partActions button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 360px) {
+  #partCount {
+    display: none;
   }
 }
 #mountPanel:not(:empty) {
@@ -948,15 +1042,14 @@
   color: #8df8e1;
   border-color: #49796b;
 }
-@media (max-width: 710px) {
+@media (max-width: 710px), (max-height: 510px) {
   #partActions {
-    flex-direction: column;
-    gap: 3px;
+    gap: 4px;
   }
   #partsDialog #partActions button {
-    font-size: 12px;
-    min-height: 28px;
-    padding: 4px 6px;
+    font-size: 13px;
+    min-height: 40px;
+    padding: 4px 8px;
   }
 }
 #partActions[hidden],
@@ -1021,11 +1114,6 @@
 #previewJoint:empty,
 #partsDialog #partTabs button[hidden] {
   display: none;
-}
-@media (min-width: 950px) {
-  #partsDialog #partTabs button {
-    padding-inline: 8px;
-  }
 }
 
 #balance summary {

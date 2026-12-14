@@ -784,17 +784,33 @@ export function attach(base, child, port, parentIndex = base.cad?.codes.length -
   return validMount(next) ? next : null;
 }
 
-export function detachTop(cad) {
-  const next = { codes: cad.codes.slice(0, -1) };
-  if (cad.taps?.slice(0, -1).some(Boolean)) next.taps = cad.taps.slice(0, -1);
-  if (cad.travel?.slice(0, -1).some(Boolean)) next.travel = cad.travel.slice(0, -1);
-  for (const key of ['ports', 'turns', 'depths', 'inlets']) {
-    const values = cad[key]?.slice(0, -1);
-    if (values?.some((v) => (key === 'depths' || key === 'inlets' ? v != null : !!v)))
-      next[key] = values;
+function subset(cad, group) {
+  const next = { codes: group.map((item) => item.code) };
+  if (!group.length) return next;
+  const children = group.slice(1);
+  const indices = new Map(group.map((item, i) => [item.index, i]));
+  const parents = children.map((item) => indices.get(item.parentIndex));
+  if (parents.some((v, i) => v !== i)) next.parents = parents;
+  for (const key of ['taps', 'travel']) {
+    const values = cad[key] && group.map((item) => cad[key][item.index]);
+    if (values?.some(Boolean)) next[key] = values;
   }
-  if (cad.parents?.slice(0, -1).some((v, i) => v !== i)) next.parents = cad.parents.slice(0, -1);
-  if (cad.depth !== undefined && stack(next).maxDepth) next.depth = cad.depth;
+  for (const key of ['ports', 'turns', 'inlets']) {
+    const values = cad[key] && children.map((item) => cad[key][item.index - 1]);
+    if (values?.some((v) => (key === 'inlets' ? v != null : !!v))) next[key] = values;
+  }
+  const prefix = group.at(-1).index === group.length - 1;
+  const depths = children.map((item) =>
+    prefix ? cad.depths?.[item.index - 1] : (item.insertion?.depth ?? null),
+  );
+  if (depths.some((v) => v != null)) next.depths = depths;
+  if (prefix && cad.depth !== undefined && children.some((item) => item.insertion))
+    next.depth = cad.depth;
+  if (group.at(-1).index === cad.codes.length - 1) {
+    if (cad.tap) next.tap = cad.tap;
+    if (cad.yaw !== undefined) next.yaw = cad.yaw;
+    return next;
+  }
   // An optical mount on top again keeps its clocking as a yaw.
   const last = next.codes.length - 2;
   if (next.turns?.[last] && Object.hasOwn(openings, next.codes.at(-1))) {
@@ -803,6 +819,62 @@ export function detachTop(cad) {
     if (!next.turns.some(Boolean)) delete next.turns;
   }
   return next;
+}
+
+export function detachTop(cad) {
+  return subset(cad, stack(cad).items.slice(0, -1));
+}
+
+export function splitComponent(p, index) {
+  if (index === 0) return { copy: structuredClone(p), copyIndex: 0, remaining: null };
+  const { items, top } = stack(p.cad);
+  function supports(item) {
+    const parent = items[item.parentIndex];
+    if (parent.part?.kind !== 'rod' || !parent.part.cage) return [item.parentIndex];
+    const plate = items[parent.parentIndex];
+    return parent.part.cage.holes.map((hole) => plate.used.get(hole));
+  }
+  const branch = new Set([index]);
+  const included = new Set([index]);
+  for (const item of items.slice(index + 1)) {
+    const parents = supports(item);
+    if (!parents.some((i) => branch.has(i))) continue;
+    branch.add(item.index);
+    included.add(item.index);
+    for (const i of parents) included.add(i);
+  }
+  const kept = items.filter((item) => !branch.has(item.index));
+  const entry = (group) => {
+    const root = group[0];
+    const angle = root.index ? wrap(p.angle + root.angle) : p.angle;
+    const part = group.at(-1) === top ? p : { id: p.id, type: 'hardware', x: p.x, y: p.y };
+    return { ...part, angle, cad: subset(p.cad, group) };
+  };
+  let selected = items.filter((item) => included.has(item.index));
+  let copy = entry(selected);
+  while (selected[0].index) {
+    const root = selected[0];
+    const tilted = Math.hypot(root.rotation.x, root.rotation.z) > 1e-9;
+    const needsHolder =
+      root.index !== index && root.insertion && items[root.parentIndex].part.kind === 'holder';
+    if (
+      !tilted &&
+      !needsHolder &&
+      onBoard(copy.cad) &&
+      (!boardPattern(copy.cad) || copy.angle % 90 === 0) &&
+      validMount(copy)
+    )
+      break;
+    for (const i of supports(root)) included.add(i);
+    selected = items.filter((item) => included.has(item.index));
+    copy = entry(selected);
+  }
+  return {
+    copy: structuredClone(copy),
+    copyIndex: selected.indexOf(items[index]),
+    remaining: entry(kept),
+    parentIndex: items[index].parentIndex,
+  };
 }
 
 export function onBoard(cad) {

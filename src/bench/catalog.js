@@ -24,34 +24,15 @@ import {
 } from './mounts.js';
 import { makePart, parts } from './layout.js';
 import { createPreview } from './preview.js';
+import { icon } from './partIcons.js';
 import { categories } from './categories.js';
+import { findParts, partEntries, plainTitle } from './partCatalog.js';
 import { insertionPosition, jointRotation, stageAxes, stagePosition } from './adjustments.js';
 
 const $ = (id) => document.getElementById(id);
-const featured = [
-  'KM100',
-  'LMR1/M',
-  'PH40/M',
-  'TR30/M',
-  'DTS25/M',
-  'RP01/M',
-  'RP005/M',
-  'MS1/M',
-  'LMR2/M',
-  'KS1',
-  'KCB1/M',
-  'POLARIS-K1',
-];
 let catalog = benchCatalog();
-const name = (code) =>
-  catalog
-    .get(code)
-    ?.title?.replace(/<[^>]*>/g, '')
-    .replaceAll('&Oslash;', 'Ø') ||
-  mounts[code]?.name ||
-  '';
+const name = (code) => plainTitle(catalog.get(code)?.title) || mounts[code]?.name || '';
 const available = (cad) => cad.codes.every((c) => catalog.has(c));
-const group = (code) => catalog.get(code)?.category;
 
 function describeJoint(profile, tap) {
   if (tap?.reversible && tap.exit)
@@ -108,7 +89,6 @@ export function learnTaps(layout, models, known) {
 }
 
 export function createCatalog(models, refresh, current, place, replace, adjust) {
-  const tray = ['PH40/M', 'TR30/M', 'LMR1/M', 'DTS25/M', 'RP01/M', 'MS1/M'];
   const dialog = $('partsDialog');
   const field = $('partQuery');
   const attachButton = $('attachPreview');
@@ -183,6 +163,17 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     form.querySelector('select').focus({ preventScroll: true });
   }
   function showActions(code, model) {
+    const entry = chosen;
+    $('previewName').textContent = entry.name;
+    $('previewCode').textContent = entry.sku;
+    $('previewIcon').hidden = entry.kind !== 'optic';
+    $('previewIcon').innerHTML = entry.kind === 'optic' ? icon(entry.type) : '';
+    if (entry.kind !== 'hardware') {
+      $('previewJoint').textContent = entry.description;
+      attachButton.hidden = $('setTaps').hidden = true;
+      $('placePreview').textContent = 'Place on board';
+      return;
+    }
     register(code, model);
     const base = current();
     const child = hardware(code);
@@ -219,46 +210,26 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     closePoints();
   });
 
-  function addPart(code) {
+  let entries = partEntries(catalog);
+  let chosen;
+  function add(entry) {
     dialog.close();
-    place(looseMount(forBoard(hardware(code).cad)));
+    if (entry.kind === 'optic') return place.optic(entry.type);
+    const cad = entry.kind === 'kit' ? kit(entry.code) : forBoard(hardware(entry.code).cad);
+    place.hardware(looseMount(cad));
   }
-  function updateTray() {
-    $('libraryCount').textContent = catalog.size.toLocaleString('en-US');
-    const shelf = $('palette');
-    for (const button of shelf.querySelectorAll('[data-code]')) button.remove();
-    for (const code of tray) {
-      const b = document.createElement('button');
-      b.dataset.code = code;
-      const detail = document.createElement('small');
-      detail.textContent = {
-        holder: 'Holder',
-        post: 'Post',
-        stage: code.startsWith('DTS')
-          ? 'Translation'
-          : code.startsWith('RP')
-            ? 'Rotation'
-            : 'Stage',
-        mount: 'Lens mount',
-      }[mounts[code].kind];
-      b.append(code, detail);
-      b.onclick = () => addPart(code);
-      shelf.append(b);
-    }
-  }
-  updateTray();
-  $('placePreview').onclick = () => addPart($('previewCode').textContent);
+  $('placePreview').onclick = () => add(chosen);
   field.onkeydown = (event) => {
     const current = rows.querySelector('[aria-pressed="true"]');
     if (rows.hidden || !current || event.isComposing) return;
-    if (event.key === 'Enter') return addPart(current.dataset.code);
-    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    if (!['Enter', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
+    if (event.key === 'Enter') return add(chosen);
     const row = current.parentElement;
     const next = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
     const button = next?.querySelector('.partOption');
     if (button) {
-      preview.select(button);
+      button.click();
       button.scrollIntoView({ block: 'nearest' });
     }
   };
@@ -312,9 +283,10 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
             : '';
   }
 
-  let availableCategories = new Set([...catalog.values()].map((entry) => entry.category));
+  let availableCategories = new Set(entries.map((e) => e.category));
   let category = 'all';
   const tabs = $('partTabs');
+  const picker = $('partCategory');
   for (const { id, label } of categories) {
     const tab = document.createElement('button');
     tab.setAttribute('role', 'tab');
@@ -326,6 +298,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     count.setAttribute('aria-hidden', 'true');
     tab.append(label, count);
     tabs.append(tab);
+    picker.add(new Option(label, id));
   }
   tabs.onclick = (event) => {
     const tab = event.target.closest('[role="tab"]');
@@ -333,11 +306,17 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     category = tab.dataset.category;
     search();
   };
+  picker.onchange = () => {
+    category = picker.value;
+    search();
+  };
   tabs.onkeydown = (event) => {
     const list = [...tabs.children].filter((tab) => !tab.hidden);
     const i = list.indexOf(document.activeElement);
     const next = {
+      ArrowUp: i - 1,
       ArrowLeft: i - 1,
+      ArrowDown: i + 1,
       ArrowRight: i + 1,
       Home: 0,
       End: list.length - 1,
@@ -349,78 +328,81 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     tab.click();
   };
 
+  function row(entry) {
+    const row = document.createElement('div');
+    row.className = 'partRow';
+    const b = document.createElement('button');
+    b.className = 'partOption';
+    b.setAttribute('aria-pressed', 'false');
+    let image;
+    if (entry.kind === 'optic') {
+      image = document.createElement('span');
+      image.className = 'partIcon';
+      image.innerHTML = icon(entry.type);
+    } else {
+      image = document.createElement('canvas');
+      image.width = image.height = 112;
+      image.dataset.code = b.dataset.code = entry.code;
+    }
+    image.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('span');
+    const title = document.createElement('strong');
+    title.textContent = entry.name;
+    const sku = document.createElement('b');
+    sku.textContent = entry.sku + (entry.illustrated ? ' · Illustration' : '');
+    const about = document.createElement('small');
+    about.textContent = entry.description;
+    text.append(title, sku, about);
+    b.append(image, text);
+    b.onclick = () => {
+      chosen = entry;
+      preview.select(b);
+    };
+    const plus = document.createElement('button');
+    plus.className = 'addPart';
+    plus.textContent = '+';
+    plus.title = 'Add ' + entry.name + ' · ' + entry.sku;
+    plus.setAttribute('aria-label', plus.title);
+    plus.onclick = () => add(entry);
+    row.append(b, plus);
+    rows.append(row);
+    if (entry.kind !== 'optic') preview.watch(image);
+  }
+
   function search() {
     closePoints();
-    const query = field.value.trim().toUpperCase();
     preview.clear();
-    const codes = [...catalog.keys()];
-    const found = query
-      ? codes.filter(
-          (c) => c.toUpperCase().includes(query) || name(c).toUpperCase().includes(query),
-        )
-      : codes;
-    const counts = { all: found.length };
-    for (const c of found) counts[group(c)] = (counts[group(c)] ?? 0) + 1;
-    const inTab = (c) => category === 'all' || group(c) === category;
-    const matches = found.filter(inTab);
-    for (const tab of tabs.children) {
-      const active = tab.dataset.category === category;
-      const count = counts[tab.dataset.category] ?? 0;
+    const { results, counts } = findParts(entries, field.value, category);
+    for (const [i, tab] of Array.from(tabs.children).entries()) {
+      const id = tab.dataset.category;
+      const active = id === category;
+      const count = counts[id] ?? 0;
+      const text = count.toLocaleString('en-US');
       tab.setAttribute('aria-selected', active);
       if (active) rows.setAttribute('aria-labelledby', tab.id);
       tab.tabIndex = active ? 0 : -1;
-      tab.hidden = tab.dataset.category !== 'all' && !availableCategories.has(tab.dataset.category);
+      tab.hidden = id !== 'all' && !availableCategories.has(id);
       tab.dataset.empty = !count;
-      tab.lastChild.textContent = count.toLocaleString('en-US');
+      tab.lastChild.textContent = text;
       tab.setAttribute(
         'aria-label',
-        tab.dataset.label + ', ' + tab.lastChild.textContent + (count === 1 ? ' model' : ' models'),
+        tab.dataset.label + ', ' + text + (count === 1 ? ' part' : ' parts'),
       );
+      const option = picker.options[i];
+      option.hidden = option.disabled = tab.hidden;
+      option.textContent = tab.dataset.label + ' (' + text + ')';
     }
-    const first = query
-      ? [
-          ...matches.filter((c) => c.toUpperCase() === query),
-          ...matches.filter((c) => c.toUpperCase().startsWith(query)),
-        ]
-      : featured.filter((c) => catalog.has(c) && inTab(c));
-    const ordered = new Set([...first, ...matches]);
+    picker.value = category;
     $('partCount').textContent =
-      matches.length.toLocaleString('en-US') + (matches.length === 1 ? ' model' : ' models');
+      results.length.toLocaleString('en-US') + (results.length === 1 ? ' part' : ' parts');
     rows.replaceChildren();
-    const list = [...ordered];
     let offset = 0;
     function more() {
-      for (const code of list.slice(offset, offset + 40)) {
-        const row = document.createElement('div');
-        row.className = 'partRow';
-        const b = document.createElement('button');
-        b.className = 'partOption';
-        b.dataset.code = code;
-        b.setAttribute('aria-pressed', 'false');
-        const image = document.createElement('canvas');
-        image.width = image.height = 112;
-        image.dataset.code = code;
-        image.setAttribute('aria-hidden', 'true');
-        const text = document.createElement('span');
-        const sku = document.createElement('b');
-        sku.textContent = code;
-        text.append(sku, name(code));
-        if (catalog.get(code).illustrated) text.append(' · Illustration');
-        b.append(image, text);
-        b.onclick = () => preview.select(b);
-        const add = document.createElement('button');
-        add.className = 'addPart';
-        add.textContent = '+';
-        add.title = 'Start placing ' + code;
-        add.setAttribute('aria-label', add.title);
-        add.onclick = () => addPart(code);
-        row.append(b, add);
-        rows.append(row);
-        preview.watch(image);
-      }
+      for (const entry of results.slice(offset, offset + 40)) row(entry);
       offset += 40;
-      if (offset < list.length) {
+      if (offset < results.length) {
         const b = document.createElement('button');
+        b.className = 'showMore';
         b.textContent = 'Show more';
         b.onclick = () => {
           b.remove();
@@ -429,55 +411,43 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         rows.append(b);
       }
     }
-    $('partBrowser').hidden = !list.length;
+    $('partBrowser').hidden = !results.length;
     more();
     rows.scrollTop = 0;
-    if (list.length) preview.select(rows.querySelector('.partOption'));
-    $('partMessage').textContent = !matches.length
-      ? found.length
+    if (results.length) rows.querySelector('.partOption').click();
+    $('partMessage').textContent = !results.length
+      ? counts.all
         ? 'No ' +
           categories.find((c) => c.id === category).label.toLowerCase() +
           ' match. ' +
-          found.length.toLocaleString('en-US') +
-          ' in All.'
-        : 'No models found. Try another part number.'
+          counts.all.toLocaleString('en-US') +
+          ' in All parts.'
+        : 'No parts found. Try a name, purpose or part number.'
       : '';
-    for (const button of $('quickParts').children) {
-      const { code, optic } = button.dataset;
-      button.hidden = optic
-        ? !['all', 'mounts'].includes(category) || !button.textContent.toUpperCase().includes(query)
-        : !code.startsWith(query) || !inTab(code) || !available(kit(code));
-    }
   }
   $('openParts').onclick = () => {
     field.value = '';
     category = 'all';
     search();
     dialog.showModal();
-    tabs.scrollLeft = 0;
-    field.focus();
+    tabs.scrollTop = 0;
+    if (matchMedia('(pointer: fine)').matches) field.focus();
   };
   $('chooseParts').onclick = () => $('localCad').click();
   field.oninput = search;
-  $('quickParts').onclick = (e) => {
-    const b = e.target.closest('button[data-code]');
-    if (!b) return;
-    dialog.close();
-    place(looseMount(kit(b.dataset.code)));
-  };
   library.addEventListener('empty', () => {
     $('partMessage').textContent = 'No .optomech files found in this folder.';
   });
   library.addEventListener('change', () => {
     pending.clear();
     catalog = benchCatalog();
-    availableCategories = new Set([...catalog.values()].map((entry) => entry.category));
+    entries = partEntries(catalog);
+    availableCategories = new Set(entries.map((e) => e.category));
     definitions = new Map(cubeTaps);
     catalogVersion++;
     errors.clear();
     for (const model of models.values()) model.geometry.dispose();
     models.clear();
-    updateTray();
     if (dialog.open) {
       category = 'all';
       search();
@@ -814,6 +784,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     }
   }
   return {
+    partName: (code) => entries.find((entry) => entry.id === code)?.name,
     sync,
     inspect,
     mountingPoints: (code) => definitions.get(code),
