@@ -218,12 +218,33 @@ test('the camera, Go board, vase and radio rest on the furniture', () => {
 test('the mug rests on its bronze coaster on the coffee table', () => {
   const ray = new Raycaster(new Vector3(3.51, 1, 3.928), new Vector3(0, -1, 0), 0, 0.45);
   const hits = ray.intersectObject(scene);
-  const [cupTop, cupBase] = hits.filter(hit => hit.object.name === 'Furnishings');
+  const cupBase = hits.find(hit => hit.object.name === 'Furnishings' && hit.face.normal.y < 0);
   const [coasterTop, coasterBase] = hits.filter(hit => hit.object.name === 'Bronze');
   const table = hits.find(hit => hit.object.name === 'Teak');
-  assert.ok(cupTop && cupBase && cupTop.point.y - cupBase.point.y > 0.15);
-  assert.ok(coasterTop && Math.abs(cupBase.point.y - coasterTop.point.y) < 1e-5);
+  assert.ok(cupBase && coasterTop && Math.abs(cupBase.point.y - coasterTop.point.y) < 1e-5);
   assert.ok(coasterBase && table && Math.abs(coasterBase.point.y - table.point.y) < 0.0011);
+});
+
+test('the mug is about 70% full, so its inner wall shows above the coffee', () => {
+  const down = (x) => new Raycaster(new Vector3(x, 1, 3.928), new Vector3(0, -1, 0), 0, 0.45).intersectObject(scene);
+  const center = down(3.51);
+  const coffee = center[0];
+  const base = center.find(hit => hit.object.name === 'Furnishings' && hit.face.normal.y < 0).point.y;
+  const rim = down(3.51 + 0.073).find(hit => hit.object.name === 'Furnishings').point.y;
+  const fill = (coffee.point.y - base) / (rim - base);
+  assert.equal(coffee.object.name, 'Walnut');
+  assert.ok(rim - base > 0.15);
+  assert.ok(fill > 0.6 && fill < 0.8, `fill ${fill}`);
+  assert.ok(rim - coffee.point.y > 0.03);
+  assert.equal(down(3.55)[0].object.name, 'Walnut', 'the handle stays outside the cup');
+});
+
+test('the steam rises from the coffee surface', () => {
+  const [x, y, z, r] = shell.userData.steam;
+  const [coffee] = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObject(scene);
+  assert.equal(coffee.object.name, 'Walnut');
+  assert.ok(Math.abs(coffee.point.y - y) < 0.002);
+  assert.ok(r > 0.05 && r < 0.07);
 });
 
 function doorDepth(x, height) {
