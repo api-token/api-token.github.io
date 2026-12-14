@@ -12,6 +12,20 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
+test('only glass spans the opening of the mounted eyepiece and the three spares', () => {
+  // Probe through each lens, including any coincident faces behind the first hit.
+  for (const [x, y, z] of [
+    [3.203, 1.521, -3.17],
+    [3.987, 0.813, -3.021],
+    [4.1, 0.847, -3],
+    [4.213, 0.828, -2.979],
+  ]) {
+    const ray = new Raycaster(new Vector3(x, y + 0.02, z), new Vector3(0, -1, 0), 0, 0.04);
+    const hits = ray.intersectObject(scene);
+    assert.ok(hits.length && hits.every(hit => hit.object.name === 'Lens'), `eyepiece at ${x}, ${z}`);
+  }
+});
+
 test('the chair and sofa cushions clear the frame and each other', () => {
   // A vertical ray should leave each solid before entering the next one.
   function layers(x, z, expected) {
