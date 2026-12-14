@@ -416,28 +416,172 @@ def workstation():
 
 
 def telescope():
+    lacquer = material("Ivory lacquer", "ecdaba", 0.08, 0.29)
     obstacle(4.1, 3, 1.55, 1.55)
+    pivot = Vector((4.1, 3, 1.78))
+    vertical = Vector((0, 0, 1))
+    # Aim between the east mullions. All optical stations run toward the sky.
+    axis = Vector((1, -0.19, 0.55)).normalized()
+    side = vertical.cross(axis).normalized()
+    up = axis.cross(side)
+    forward = side.cross(vertical)
+    floor = pivot - vertical * pivot.z
+
+    def at(station, lateral=0, height=0):
+        return pivot + axis * station + side * lateral + up * height
+
+    def turn(mat, profile, origin=pivot, direction=axis, sides=36):
+        """Revolve (station, radius) pairs. Reverse the path for a bore."""
+        bm = mesh(mat)
+        u = direction.orthogonal().normalized()
+        v = direction.cross(u)
+        circle = [u * cos(i * 2 * pi / sides) + v * sin(i * 2 * pi / sides) for i in range(sides)]
+        rings = [
+            [bm.verts.new(origin + direction * s + r * d) for d in circle]
+            for s, r in profile
+        ]
+        for (a, b), ((s, _), (t, _)) in zip(pairwise(rings), pairwise(profile)):
+            for i in range(sides):
+                face = bm.faces.new((a[i - 1], a[i], b[i], b[i - 1]))
+                face.smooth = s != t
+
+    def rail(mat, start, end, across, width, depth, bevel=0.005):
+        bm = mesh(mat)
+        along = (end - start).normalized()
+        normal = along.cross(across)
+        verts = bmesh.ops.create_cube(bm, size=1)["verts"]
+        for vertex in verts:
+            x, y, z = vertex.co
+            vertex.co = start.lerp(end, z + 0.5) + across * (x * width) + normal * (y * depth)
+        for face in {f for vertex in verts for f in vertex.link_faces}:
+            face.normal_update()
+        bmesh.ops.bevel(
+            bm, geom=list({e for vertex in verts for e in vertex.link_edges}),
+            offset=bevel, segments=1, affect="EDGES",
+        )
+
+    turn(lacquer, [(-0.56, 0.114), (-0.55, 0.121), (0.53, 0.121), (0.54, 0.125)])
+    turn(bronze, [(0.49, 0.12), (0.5, 0.129), (0.532, 0.129), (0.557, 0.147)])
+    turn(brass, [(0.545, 0.138), (0.55, 0.151), (0.582, 0.151), (0.586, 0.147)])
+    turn(lacquer, [(0.582, 0.147), (0.801, 0.147)])
+    turn(brass, [(0.784, 0.146), (0.787, 0.151), (0.805, 0.151), (0.81, 0.148),
+                 (0.81, 0.138), (0.806, 0.135)])
+    turn(black, [(0.806, 0.135), (0.602, 0.135), (0.602, 0.117), (0.593, 0.113)])
+    turn(glass, [(0.592, 0.115), (0.599, 0.09), (0.604, 0.06), (0.607, 0.025)])
+    shaft(glass, at(0.59), at(0.607), 0.025, 36)
+    for s in (-0.497, 0.46):
+        turn(brass, [(s, 0.12), (s + 0.002, 0.123), (s + 0.01, 0.123), (s + 0.012, 0.12)])
+
+    turn(brass, [(-0.581, 0.112), (-0.575, 0.13), (-0.532, 0.13), (-0.526, 0.12)])
+    turn(black, [(-0.74, 0.058), (-0.73, 0.068), (-0.655, 0.068), (-0.635, 0.075),
+                 (-0.6, 0.109), (-0.585, 0.117), (-0.575, 0.117)])
+    turn(brass, [(-0.755, 0.044), (-0.755, 0.062), (-0.75, 0.07), (-0.726, 0.07), (-0.723, 0.066)])
+    turn(silver, [(-0.873, 0.045), (-0.75, 0.045)], sides=28)
+    rail(bronze, at(-0.854, 0, -0.048), at(-0.664, 0, -0.048), side, 0.026, 0.014, 0.002)
+    for i in range(9):
+        p = at(-0.844 + i * 0.01, 0, -0.056)
+        shaft(brass, p - side * 0.012, p + side * 0.012, 0.003, 6)
+    rail(black, at(-0.721, 0, -0.066), at(-0.654, 0, -0.066), side, 0.148, 0.066)
+    pinion = at(-0.688, 0, -0.078)
+    shaft(brass, pinion - side * 0.12, pinion + side * 0.12, 0.013)
+    for sign in (-1, 1):
+        out = side * sign
+        shaft(bronze, pinion + out * 0.101, pinion + out * 0.135, 0.043, 24)
+        turn(brass, [(0.102, 0.042), (0.106, 0.048), (0.13, 0.048), (0.134, 0.042)], pinion, out, 24)
+        shaft(black, pinion + out * 0.134, pinion + out * 0.14, 0.025)
+        shaft(brass, pinion + out * 0.139, pinion + out * 0.144, 0.01, 6)
+
+    def ocular(base, direction, length):
+        end = base + direction * length
+        shaft(silver, base, end, 0.029)
+        turn(black, [(-0.062, 0.028), (-0.054, 0.04), (-0.02, 0.04), (-0.012, 0.034),
+                     (0.004, 0.034), (0.004, 0.022), (-0.002, 0.02)], end, direction, 20)
+        shaft(brass, end - direction * 0.04, end - direction * 0.031, 0.041, 20)
+        shaft(glass, end - direction * 0.01, end, 0.022, 20)
+
+    diagonal = at(-0.926)
+    shaft(brass, at(-0.9), at(-0.846), 0.052, 24)
+    rail(black, at(-0.981), at(-0.87), side, 0.108, 0.11, 0.016)
+    shaft(bronze, diagonal - side * 0.056, diagonal + side * 0.056, 0.03)
+    shaft(brass, diagonal + up * 0.051, diagonal + up * 0.096, 0.044, 24)
+    ocular(diagonal + up * 0.095, up, 0.111)
+
+    finder = at(0, -0.071, 0.206)
+    for s in (-0.463, -0.293):
+        rail(black, at(s, -0.04, 0.105), at(s, -0.071, 0.185), axis, 0.033, 0.035)
+        shaft(brass, finder + axis * (s - 0.013), finder + axis * (s + 0.013), 0.042, 24)
+        shaft(black, finder + axis * s + up * 0.04, finder + axis * s + up * 0.055, 0.008, 8)
+    turn(lacquer, [(-0.52, 0.029), (-0.507, 0.033), (-0.215, 0.033)], finder, axis, 24)
+    shaft(black, finder - axis * 0.611, finder - axis * 0.515, 0.03, 24)
+    shaft(brass, finder - axis * 0.576, finder - axis * 0.559, 0.033, 24)
+    shaft(glass, finder - axis * 0.612, finder - axis * 0.608, 0.019)
+    turn(brass, [(-0.232, 0.032), (-0.218, 0.043), (-0.164, 0.043),
+                 (-0.164, 0.036), (-0.176, 0.036)], finder, axis, 24)
+    shaft(glass, finder - axis * 0.222, finder - axis * 0.175, 0.037, 24)
+
+    for s in (-0.194, 0.194):
+        turn(bronze, [(s - 0.032, 0.12), (s - 0.028, 0.139), (s + 0.028, 0.139), (s + 0.032, 0.12)])
+        turn(brass, [(s - 0.018, 0.138), (s - 0.015, 0.142), (s + 0.015, 0.142), (s + 0.018, 0.138)])
+        shaft(black, at(s, 0, 0.136), at(s, 0, 0.159), 0.016, 8)
+    base = floor + vertical * 1.446
+    rail(black, base - side * 0.227, base + side * 0.227, forward, 0.145, 0.068, 0.014)
+    for sign in (-1, 1):
+        out = sign * side
+        rail(black, at(-0.22, sign * 0.14), at(0.22, sign * 0.14), up, 0.065, 0.029)
+        rail(black, base + out * 0.194, pivot + out * 0.205, forward, 0.108, 0.054, 0.012)
+        rail(bronze, base + out * 0.22, pivot + out * 0.231, forward, 0.045, 0.01, 0.004)
+        shaft(bronze, pivot + out * 0.148, pivot + out * 0.242, 0.072, 32)
+        shaft(brass, pivot + out * 0.239, pivot + out * 0.255, 0.062, 32)
+        shaft(black, pivot + out * 0.254, pivot + out * 0.27, 0.042, 24)
+        shaft(brass, pivot + out * 0.269, pivot + out * 0.28, 0.022, 6)
+    turn(black, [(1.239, 0.062), (1.239, 0.113), (1.26, 0.145), (1.327, 0.145),
+                 (1.337, 0.127), (1.337, 0.087), (1.419, 0.087)], floor, vertical, 32)
+    shaft(bronze, floor + vertical * 1.223, floor + vertical * 1.244, 0.09, 24)
+    turn(brass, [(1.34, 0.086), (1.346, 0.114), (1.371, 0.114), (1.376, 0.086)], floor, vertical, 32)
+    for start, delta in (
+        (pivot - side * 0.215 - vertical * 0.052, -forward * 0.368 - side * 0.083 - vertical * 0.108),
+        (base - vertical * 0.084 - forward * 0.084, -forward * 0.272 + side * 0.172 - vertical * 0.08),
+    ):
+        stem = delta.normalized()
+        end = start + delta
+        shaft(bronze, start, start + stem * 0.089, 0.026)
+        shaft(silver, start, end, 0.01, 12)
+        shaft(brass, end - stem * 0.095, end - stem * 0.073, 0.026)
+        shaft(black, end - stem * 0.077, end, 0.031, 20)
+        shaft(brass, end - stem * 0.004, end + stem * 0.006, 0.026)
+
+    tray = floor + vertical * 0.69
     for i in range(3):
-        a = i * 2 * pi / 3
-        foot = Vector((4.1 + 0.77 * cos(a), 3 + 0.77 * sin(a), 0.04))
-        top = Vector((4.1, 3, 1.26))
-        shaft(teak, foot, top, 0.049, 10, 0.075)
-        shaft(black, foot, foot.lerp(top, 0.19), 0.058, 10)
-    post(black, 4.1, 3, 1.19, 0.24, 0.16)
-    post(brass, 4.1, 3, 1.33, 0.03, 0.165)
-    axis = Vector((0.97, 0.19, 0.35)).normalized()
-    pivot = Vector((4.1, 3, 1.5))
-    for a, b, r, mat in [
-        (-0.9, -0.57, 0.045, black),
-        (-0.72, -0.42, 0.077, brass),
-        (-0.57, 0.64, 0.154, paper),
-        (-0.58, -0.51, 0.17, black),
-        (-0.27, -0.19, 0.17, bronze),
-        (0.15, 0.22, 0.17, bronze),
-        (0.54, 0.635, 0.17, brass),
-        (0.636, 0.65, 0.148, glass),
-    ]:
-        shaft(mat, pivot + axis * a, pivot + axis * b, r, 40)
+        a = pi / 6 + i * 2 * pi / 3
+        radial = Vector((cos(a), sin(a), 0))
+        tangent = vertical.cross(radial)
+        hinge = floor + radial * 0.169 + vertical * 1.288
+        foot = floor + radial * 0.714 + vertical * 0.064
+        rail(bronze, hinge - radial * 0.068, hinge + radial * 0.026, tangent, 0.06, 0.071)
+        shaft(brass, hinge - tangent * 0.087, hinge + tangent * 0.087, 0.022)
+        for sign in (-1, 1):
+            offset = tangent * sign
+            rail(teak, hinge + offset * 0.054, hinge.lerp(foot, 0.625) + offset * 0.054,
+                 tangent, 0.041, 0.067, 0.006)
+            shaft(bronze, hinge + offset * 0.031, hinge + offset * 0.076, 0.036, 20)
+            shaft(black, hinge + offset * 0.086, hinge + offset * 0.097, 0.017, 6)
+        rail(walnut, hinge.lerp(foot, 0.337), foot, tangent, 0.064, 0.063, 0.006)
+        for fraction in (0.369, 0.59):
+            center = hinge.lerp(foot, fraction)
+            rail(brass, hinge.lerp(foot, fraction - 0.019), hinge.lerp(foot, fraction + 0.019),
+                 tangent, 0.16, 0.08)
+            shaft(bronze, center + radial * 0.035, center + radial * 0.058, 0.015, 8)
+        shaft(bronze, foot, hinge.lerp(foot, 0.914), 0.044, 16, 0.049)
+        shaft(brass, hinge.lerp(foot, 0.917), hinge.lerp(foot, 0.932), 0.051, 16)
+        shaft(rubber, foot - vertical * 0.064, foot + vertical * 0.013, 0.058, 20, 0.049)
+        rail(bronze, tray + radial * 0.136, hinge.lerp(foot, 0.49), tangent, 0.038, 0.025)
+    shaft(walnut, tray - vertical * 0.026, tray, 0.244, 36)
+    shaft(black, tray, tray + vertical * 0.006, 0.234, 36)
+    torus(brass, tray + vertical * 0.004, 0.24, 0.01)
+    for i, length in enumerate((0.097, 0.131, 0.112)):
+        base = tray + vertical * 0.006 + forward * ((i - 1) * 0.115)
+        shaft(bronze, base, base + vertical * 0.021, 0.046, 20)
+        ocular(base + vertical * 0.02, vertical, length)
 
 
 def plant(x, y, z, scale=1, pot=clay):
