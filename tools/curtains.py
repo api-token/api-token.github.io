@@ -20,18 +20,23 @@ def drape():
     for j, z in enumerate(heights):
         lower = z <= bottom
         t = (bottom - z) / (bottom - hem) if lower else (z - top) / (rod - top)
+        fold_z = bottom - 0.2 * t if lower else z
+        # Below the ring the pleats open only slightly and take up the fabric in depth.
+        release = 0.11 * t * (2 - t) if lower else t
+        fullness = 1 + release * (1.27 - 1.65 * (1 - t) ** 2) if lower else 1
         width = 0.466 if lower else 0.5
-        spread = width - (width - 0.124) * (1 - t) ** 2
-        gather = (1 - t) ** 3
-        slack = sin(pi * t) * (0.45 if lower else 1)
+        spread = width - (width - 0.124) * (1 - release) ** 2
+        gather = (1 - release) ** 3
+        slack = sin(pi * release) * (0.45 if lower else 1)
         for i in range(columns):
             u = 2 * i / (columns - 1) - 1
-            phase = 4 * pi * u + 0.81 * sin(5 * u + z) + 0.32 * sin(8 * u - 1.2 * z)
+            phase = 4 * pi * u + 0.81 * sin(5 * u + fold_z) + 0.32 * sin(8 * u - 1.2 * fold_z)
             opening = 0.105 * sqrt(1 - u * u)
             loose = 0.066 * (1 + 0.30 * sin(7 * u + z)) * sin(phase) + 0.025 * u * u
             depth = gather * opening * sin(phase) + (1 - gather) * loose
+            depth *= fullness
             depth -= slack * (0.051 + 0.034 * sin(4 * u + z))
-            roll = -0.012 * sin(2 * phase) * (1 - u**8) * t
+            roll = -0.012 * sin(2 * phase) * (1 - u**8) * release
             bow = slack * ((1 - u * u) * (0.074 + 0.052 * sin(4 * u + z)))
             k = len(vertices)
             vertices.append((u * spread + bow + roll, depth, z))

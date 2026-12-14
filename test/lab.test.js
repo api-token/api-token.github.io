@@ -103,18 +103,25 @@ test('all four curtains gather inside their brass rings', () => {
   }
 });
 
-test('the pleats hang from the full width of each rod with smooth shading', () => {
+test('the smooth pleats span the rod and stay gathered below the tieback', () => {
   const normal = i => new Vector3().fromBufferAttribute(furnishings.geometry.attributes.normal, i);
   for (const [x, z, side] of curtains) {
     const direction = side ? new Vector3(1, 0, 0) : new Vector3(0, 0, -1);
-    for (const offset of [-0.48, 0, 0.48]) {
-      const eye = new Vector3(x, 4.07, z).addScaledVector(direction, -0.2);
+    const pleat = (height, offset) => {
+      const eye = new Vector3(x, height, z).addScaledVector(direction, -0.2);
       if (side) eye.z += offset;
       else eye.x += offset;
-      const [hit] = new Raycaster(eye, direction, 0, 0.4).intersectObject(furnishings);
-      assert.ok(hit, `missing pleat at ${eye.toArray()}`);
+      return new Raycaster(eye, direction, 0, 0.4).intersectObject(furnishings)[0];
+    };
+    for (const offset of [-0.48, 0, 0.48]) {
+      const hit = pleat(4.07, offset);
+      assert.ok(hit, `missing pleat at rod ${x}, ${z}`);
       const { a, b, c } = hit.face;
       assert.ok(normal(a).distanceTo(normal(b)) + normal(a).distanceTo(normal(c)) > 0.001);
+    }
+    for (const height of [0.15, 0.8]) {
+      assert.ok(pleat(height, 0), `missing cloth below ring at ${x}, ${z}`);
+      assert.ok(!pleat(height, -0.3) && !pleat(height, 0.3), `wide flare at ${x}, ${z}`);
     }
   }
 });
@@ -125,7 +132,7 @@ test('the full-length curtain lies flat between the desk and window sill', () =>
     return ray.intersectObjects([shell, furnishings]).map(hit => hit.distance);
   };
   const [hem] = depth(-2.92, 0.1);
-  for (const x of [-2.97, -2.86, -2.72]) {
+  for (const x of [-2.97, -2.86, -2.82]) {
     const [desk, cloth] = depth(x, 0.88);
     const [panel, sill] = depth(x, 0.61);
     assert.ok(desk < cloth && panel < sill);
