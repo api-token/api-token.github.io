@@ -99,6 +99,11 @@ export const examples = {
   ],
 };
 
+// A 0.012° mirror tilt gives about 1.51 mm between fringes at 632.8 nm.
+examples['Interference fringes'] = examples['Mach–Zehnder'].map((args, index) =>
+  index === 2 ? ['mirror', -250, 75, { angle: -44.988 }] : args,
+);
+
 export function example(name) {
   return examples[name].map((args, i) => makePart(i + 1, ...args));
 }
@@ -109,9 +114,14 @@ export function mountLaser(laser) {
 
 // Use the same aligned source as the tray, sized for the reference lens cells.
 export function mountedExample(name) {
-  return example(name).map((p) =>
-    p.type === 'laser' ? mountLaser(p) : { ...p, cad: kit('LMR1/M') },
-  );
+  return example(name).map((p) => {
+    if (p.type === 'laser') return mountLaser(p);
+    const cad = kit('LMR1/M');
+    // Keep the base on whole degrees and expose fine alignment in Mount rotation.
+    const angle = Math.round(p.angle);
+    if (angle !== p.angle) cad.yaw = Number((p.angle - angle).toFixed(6));
+    return { ...p, angle, cad };
+  });
 }
 
 export function restoreBoard(saved) {

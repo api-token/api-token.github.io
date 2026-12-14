@@ -1022,3 +1022,16 @@
     padding-inline: 8px;
   }
 }
+
+#balance summary {
+  cursor: pointer;
+  color: var(--soft);
+}
+#readings .warning {
+  color: #ffc18a;
+}
+@media (max-width: 760px) {
+  #snap {
+    display: none;
+  }
+}

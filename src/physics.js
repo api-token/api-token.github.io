@@ -17,7 +17,7 @@ const RADIANS = Math.PI / 180;
 
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
-const intensity = ([pr, pi, sr, si]) => pr * pr + pi * pi + sr * sr + si * si;
+export const intensity = ([pr, pi, sr, si]) => pr * pr + pi * pi + sr * sr + si * si;
 const scale = (jones, factor) => jones.map((value) => value * factor);
 const flipS = ([pr, pi, sr, si]) => [pr, pi, -sr, -si];
 const onlyP = ([pr, pi]) => [pr, pi, 0, 0];
@@ -95,7 +95,7 @@ function refract(ray, { nx, ny, part }, dn, u) {
 }
 
 // What leaves the clear aperture of each part. Power that does not leave is absorbed there.
-const optics = {
+export const optics = {
   laser: () => [],
   stop: () => [],
   detector: () => [],
@@ -127,7 +127,7 @@ const optics = {
   half: (ray, element, dn) => [pass(ray, retard(ray.jones, seenAxis(element.part, dn), Math.PI))],
 };
 
-function place(part) {
+export function place(part) {
   if (!Object.hasOwn(optics, part.type)) throw new TypeError(`Unknown part type: ${part.type}`);
   const angle = part.angle * RADIANS;
   return {
@@ -145,7 +145,7 @@ function place(part) {
   };
 }
 
-const toEdge = (position, direction, limit) =>
+export const toEdge = (position, direction, limit) =>
   direction === 0 ? Infinity : (Math.sign(direction) * limit - position) / direction;
 
 function propagate(elements, source, displayPower, result, wavelength, height, board) {
