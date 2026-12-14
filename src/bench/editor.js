@@ -11,8 +11,6 @@ import {
   examples,
   fits,
   limits,
-  makePart,
-  mountedOptic,
   nearbyCopy,
   parts,
   pitch,
@@ -121,10 +119,7 @@ export function createEditor(scene, invalidate, resize) {
       if ($('mountPanel')) catalog.inspect(current(), component);
     },
     current,
-    {
-      hardware: (cad) => select(null, makePart(nextId(), 'hardware', 0, 0, { cad })),
-      optic: (type) => select(null, mountedOptic(makePart(nextId(), type, 0, 0))),
-    },
+    (part) => select(null, { ...part, id: nextId() }),
     replacePart,
     update,
   );
