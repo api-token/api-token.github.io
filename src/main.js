@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createInput } from './input.js';
 import { installOptics } from './optics.js';
+import { installLandscape } from './landscape.js';
 import './style.css';
 import { connectLibrary } from './mechanics/library.js';
 import { createMechanics } from './mechanics/workspace.js';
@@ -19,7 +20,7 @@ function lightRoom(scene, renderer) {
   skyLight.position.set(4, 3, -6);
   scene.add(ceiling, skyLight, new THREE.HemisphereLight(0xffeed7, 0x855345, 1));
   const reflection = new THREE.WebGLCubeRenderTarget(128);
-  const probe = new THREE.CubeCamera(0.08, 30, reflection);
+  const probe = new THREE.CubeCamera(0.08, 150, reflection);
   probe.position.set(-0.4, 1.85, 0.6);
   probe.update(renderer, scene);
   scene.environment = reflection.texture;
@@ -61,9 +62,7 @@ async function start() {
     textures.loadAsync('/models/twilight.webp'),
   ]);
   const scene = new THREE.Scene();
-  sky.mapping = THREE.EquirectangularReflectionMapping;
   sky.colorSpace = THREE.SRGBColorSpace;
-  scene.background = sky;
   for (const map of [light, finishes]) {
     map.colorSpace = THREE.SRGBColorSpace;
     map.flipY = false;
@@ -87,10 +86,11 @@ async function start() {
     dirty = true;
   };
   const tap = installOptics(room, document.querySelector('#mode'), invalidate);
+  const updateLandscape = installLandscape(scene, sky, textures, invalidate);
   lightRoom(scene, renderer);
   addLampGlow(scene, shell.userData.glows);
 
-  const camera = new THREE.PerspectiveCamera(64, 1, 0.03, 80);
+  const camera = new THREE.PerspectiveCamera(64, 1, 0.03, 150);
   camera.rotation.order = 'YXZ';
   const mechanics = createMechanics(invalidate);
   const fixture = document.getElementById('fixture');
@@ -201,6 +201,7 @@ async function start() {
     const z = p.z - speed * (forward * cos + right * sin);
     if (!blocked(x, p.z)) p.x = x;
     if (!blocked(p.x, z)) p.z = z;
+    updateLandscape(camera);
     renderer.render(scene, camera);
   });
   connectLibrary();
