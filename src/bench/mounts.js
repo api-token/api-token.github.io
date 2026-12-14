@@ -1,3 +1,4 @@
+import { Euler, Quaternion, Vector3 } from 'three';
 import { parts, joint, threads } from '../mechanics/joints.js';
 import { mountingFrame } from '../mechanics/cad.js';
 import { stages, boltOffsets, boltPattern } from './stages.js';
@@ -332,20 +333,38 @@ export function boardPattern(cad) {
   return pattern && boltOffsets(pattern, 'M6');
 }
 
-// Project a socket through any rotations below it, in local Y-up coordinates.
-// A stage carriage first slides along its own axes, then turns about its center.
-export function seatPosition(parent, socket) {
-  const turn = (angle, { x = 0, z = 0 }) => {
-    const a = (angle * Math.PI) / 180;
-    return [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)];
-  };
-  const [cx, cz] = turn(parent.angle, parent.travel ?? {});
-  const [sx, sz] = turn(carriageAngle(parent), socket);
-  return {
-    x: parent.x + cx + sx,
-    y: parent.y + (parent.travel?.y ?? 0) + socket.y,
-    z: parent.z + cz + sz,
-  };
+const radians = Math.PI / 180;
+const up = new Vector3(0, 1, 0);
+const yawRotation = (degrees) => new Quaternion().setFromAxisAngle(up, degrees * radians);
+
+// The fixed body and its carriage each have a pose in the assembly frame.
+// Translation follows the base axes. Pitch lifts +X and roll lifts -Z.
+function carriagePose(item) {
+  const { x = 0, y = 0, z = 0, yaw = 0, pitch = 0, roll = 0 } = item.travel;
+  const swing = new Quaternion().setFromEuler(
+    new Euler(roll * radians, yaw * radians, pitch * radians, 'YZX'),
+  );
+  const origin = new Vector3(x, y, z);
+  const tap = stageMounts[item.code]?.sockets[0];
+  if (tap && (pitch || roll || item.code.startsWith('TTR001'))) {
+    // Approximate the pivot at the center of the tap plane. TTR001's
+    // mounting origin is a corner bolt. GNL has no center tap.
+    const pivot = item.code.startsWith('GNL') ? new Vector3(0, tap.y, 0) : new Vector3().copy(tap);
+    origin.add(pivot).sub(pivot.applyQuaternion(swing));
+  }
+  origin.applyQuaternion(item.rotation).add(item);
+  return { ...origin, rotation: swing.premultiply(item.rotation) };
+}
+
+export function applyItemPose(mesh, item, carriage = false) {
+  const pose = carriage && item.carriage ? item.carriage : item;
+  mesh.position.applyQuaternion(pose.rotation).add(pose);
+  mesh.quaternion.premultiply(pose.rotation);
+}
+
+export function seatPosition(parent, { x = 0, y = 0, z = 0 }) {
+  const pose = parent.carriage ?? parent;
+  return new Vector3(x, y, z).applyQuaternion(pose.rotation).add(pose);
 }
 
 export function carriageAngle(item) {
@@ -401,7 +420,7 @@ export function availableJoint(parent, code, tap, port, turn = 0, editing = -1, 
   const post = (part?.slot || part?.captive) && part.sockets[0];
   if (post && (post.x || post.z)) {
     const seat = pair.seat ?? socket;
-    const at = seatPosition({ ...seat, angle: pair.angle ?? turn }, post);
+    const at = seatPosition({ ...seat, rotation: yawRotation(pair.angle ?? turn) }, post);
     const span = post.type === 'miniClamp' ? 6 : 12.5;
     const covered = parent.part.sockets.filter(
       (s) =>
@@ -446,6 +465,11 @@ export function rotatedPort(parent, upper, turn) {
 
 export function stack(cad) {
   const items = [];
+  function add(item) {
+    item.travel = cad.travel?.[item.index] ?? undefined;
+    if (item.travel) item.carriage = carriagePose(item);
+    items.push(item);
+  }
   let maxDepth = 0;
   const first = boardPattern(cad)?.[0] ?? [0, 0];
   for (const [index, code] of cad.codes.entries()) {
@@ -454,7 +478,7 @@ export function stack(cad) {
     if (!index) {
       // An odd number of grid intervals puts the center between two taps.
       const offset = (n) => (Math.abs(n % pitch) === pitch / 2 ? pitch / 2 : 0);
-      items.push({
+      add({
         code,
         part,
         index,
@@ -463,7 +487,7 @@ export function stack(cad) {
         z: offset(first[1]),
         y: part?.rest ?? 0,
         angle: 0,
-        travel: cad.travel?.[index] ?? undefined,
+        rotation: new Quaternion(),
       });
       continue;
     }
@@ -478,7 +502,8 @@ export function stack(cad) {
     for (const foot of pair.feet ?? []) (parent.feet ??= []).push({ ...foot, index });
     for (const s of pair.inlets ?? []) used.set(s, parentIndex);
     if (part?.kind === 'rod') part = rodAssembly(parent, part, pair, items);
-    const angle = carriageAngle(parent) + (pair.angle ?? turn);
+    const jointAngle = pair.angle ?? turn;
+    const frame = parent.carriage ?? parent;
     let insertion;
     const seat = { ...pair.seat };
     const saved = cad.depths?.[index - 1];
@@ -504,7 +529,7 @@ export function stack(cad) {
       spans.push({ index, x: seat.x, radius });
       spans.sort((a, b) => b.x - a.x);
     }
-    items.push({
+    add({
       code,
       part,
       index,
@@ -513,9 +538,9 @@ export function stack(cad) {
       pair,
       used,
       ...seatPosition(parent, seat),
-      angle,
+      angle: carriageAngle(parent) + jointAngle,
+      rotation: yawRotation(jointAngle).premultiply(frame.rotation),
       insertion,
-      travel: cad.travel?.[index] ?? undefined,
     });
   }
   const top = items.at(-1);
@@ -523,7 +548,7 @@ export function stack(cad) {
     top.part && Object.hasOwn(openings, top.code) && !top.pair?.locked
       ? openings[top.code]
       : undefined;
-  const center = opening ? top.y + top.part.center : null;
+  const center = opening ? aperturePose(cad, { top }).height : null;
   return { items, top, center, opening, maxDepth };
 }
 
@@ -775,16 +800,24 @@ export function worldPoint(p, x, z) {
 
 // The aperture is in the assembly frame. The optical heads and the
 // tracer use this pose, including any offset or rotation from a stage.
-export function aperturePose(cad, { top, center }) {
+export function aperturePose(cad, { top }) {
   const angle = top.angle + (cad.yaw ?? 0);
-  const face = top.part.faceOffset ?? 0;
-  const a = (angle * Math.PI) / 180;
-  return {
-    x: top.x + face * Math.cos(a),
-    z: top.z - face * Math.sin(a),
-    height: center,
-    angle,
-  };
+  const rotation = yawRotation(cad.yaw ?? 0).premultiply(top.rotation);
+  const face = new Vector3(top.part.faceOffset ?? 0, top.part.center, 0)
+    .applyQuaternion(rotation)
+    .add(top);
+  return { x: face.x, z: face.z, height: face.y, angle, rotation };
+}
+
+export function mirrorAdjustment({ tip = 0, tilt = 0 }, { top, opening }) {
+  const scale = opening / 22.9108;
+  const base = Math.min(22, top.part.center / scale);
+  const pivot = new Vector3(-8, 5.5 - base, 18);
+  const rotation = new Quaternion().setFromEuler(
+    new Euler(0, tilt * Math.PI / 180, tip * Math.PI / 180, 'YZX'),
+  );
+  const shift = pivot.clone().negate().applyQuaternion(rotation).add(pivot).multiplyScalar(scale);
+  return { pivot, rotation, shift };
 }
 
 export function opticalLayout(layout) {
@@ -794,9 +827,24 @@ export function opticalLayout(layout) {
       if (!p.cad) return p;
       const assembly = stack(p.cad);
       const pose = aperturePose(p.cad, assembly);
+      if (p.type === 'mirror' && (p.tip || p.tilt)) {
+        const { shift, rotation } = mirrorAdjustment(p, assembly);
+        shift.applyQuaternion(pose.rotation);
+        pose.rotation.multiply(rotation);
+        pose.x += shift.x;
+        pose.z += shift.z;
+        pose.height += shift.y;
+      }
+      // Convert Y-up model coordinates to board x, y, height. The width
+      // direction (-Z locally) also carries the roll of the polarization axis.
+      const orientation = pose.rotation.premultiply(yawRotation(p.angle));
+      const n = new Vector3(1, 0, 0).applyQuaternion(orientation);
+      const u = new Vector3(0, 0, -1).applyQuaternion(orientation);
+      const roll = Math.atan2(u.y, up.clone().applyQuaternion(orientation).y);
       return {
         ...p,
         ...worldPoint(p, pose.x, pose.z),
+        frame: { nx: n.x, ny: -n.z, nz: n.y, ux: u.x, uy: -u.z, uz: u.y, roll },
         angle: p.angle + pose.angle,
         height: pose.height,
         clearDiameter: assembly.opening,

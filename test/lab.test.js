@@ -174,6 +174,8 @@ test('the wall trim has a single exposed surface along the paneling and at corne
     for (const side of [-1, 1]) probe([side * 5.7, height, 4], [side, 0, 0]);
   }
   for (const side of [-1, 1]) probe([side * 5.83, 1, 5.85], [0, -1, 0]);
+  // Follow the ceiling trim above the California map from the corner to the window post.
+  for (const x of [-5.78, -4.41, -3.08]) probe([x, 4.16, -5.7], [0, 0, -1]);
 });
 
 test('both ends of the optical table have bronze and brass rails and brass studs', () => {

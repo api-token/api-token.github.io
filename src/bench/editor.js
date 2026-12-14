@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createDetectorViewer, formatPower } from './detector.js';
+import { frame } from '../exposure.js';
 import { trace } from '../physics.js';
 import {
   boardHoles,
@@ -16,6 +18,7 @@ import {
   validLayout,
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
+import { adjustments, dragValue } from './adjustments.js';
 import { createCatalog } from './catalog.js';
 import {
   attach,
@@ -26,6 +29,7 @@ import {
   boardPattern,
   onBoard,
   looseOnly,
+  validMount,
   tapAt,
   mounts,
 } from './mounts.js';
@@ -86,6 +90,13 @@ export function createEditor(scene, invalidate, resize) {
   const history = [];
   let layout = load();
   let result;
+  const viewer = createDetectorViewer();
+  let worker,
+    pending,
+    waveResult,
+    waveError,
+    running = false;
+  let detectors = [];
   let selected = null;
   let component;
   let hovered;
@@ -221,7 +232,11 @@ export function createEditor(scene, invalidate, resize) {
           ? part.power
             ? part.power + ' mW'
             : 'Off'
-          : power(result.readings.get(part.id).detected);
+          : waveResult
+            ? formatPower(waveResult.images.get(part.id).power)
+            : waveError
+              ? '—'
+              : '…';
         const value = crowded ? '' : (compact ? ' ' : ' · ') + reading;
         return `<div class="tag${laser ? ' source' : ''}" style="left:${crowded ? x : left}px;top:${top}px">${label}${value}</div>`;
       })
@@ -249,9 +264,53 @@ export function createEditor(scene, invalidate, resize) {
     invalidate();
   }
 
+  // Keep only the newest edit while the worker is busy. Never apply an
+  // exposure from a previous layout to a newly placed or moved detector.
+  function requestField() {
+    if (!pending || running) return;
+    if (!worker) {
+      worker = new Worker(new URL('./field.worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        running = false;
+        if (pending) return requestField();
+        waveResult = data;
+        for (const meter of detectors) meter.image = frame(data.images.get(meter.id));
+        detectorReadings();
+      };
+      worker.onerror = () => {
+        worker.terminate();
+        worker = null;
+        running = false;
+        waveError = true;
+        detectorReadings();
+      };
+    }
+    running = true;
+    worker.postMessage({ parts: pending, limits });
+    pending = null;
+  }
   function simulate() {
     const trial = experiment();
-    result = trace(opticalLayout(trial), limits);
+    const optics = opticalLayout(trial);
+    result = trace(optics, limits);
+    waveResult = null;
+    waveError = false;
+    detectors = optics
+      .filter((p) => p.type === 'detector')
+      .map((p, i) => ({
+        id: p.id,
+        preview: p.id === preview?.id,
+        diameter: p.clearDiameter,
+        label: 'D' + (i + 1),
+        image: null,
+      }));
+    pending = detectors.length ? optics : null;
+    if (!pending && running) {
+      worker.terminate();
+      worker = null;
+      running = false;
+    }
+    requestField();
     board.update(trial, result.segments);
     invalidate();
   }
@@ -259,39 +318,55 @@ export function createEditor(scene, invalidate, resize) {
     simulate();
     measurements();
   }
-  function measurements() {
-    const meters = experiment().filter((p) => p.type === 'detector');
+  function detectorReadings() {
     const input = experiment().reduce((sum, p) => sum + (p.type === 'laser' ? p.power : 0), 0);
+    const status = waveError
+      ? 'Field calculation failed.'
+      : waveResult?.limited
+        ? 'Wave tracing limit reached. Readings are incomplete.'
+        : waveResult?.undersampled
+          ? 'Sampling or angle limit. Fine detail and peak values may be inaccurate.'
+          : '';
+    for (const meter of detectors) meter.warning = status;
+    viewer(waveError ? [] : detectors);
     $('readings').innerHTML =
       '<h3>Detectors</h3>' +
-      (meters.length
-        ? meters
-            .map((p, i) => {
-              const m = result.readings.get(p.id);
-              return `<button style="--signal:${input ? (100 * m.detected) / input : 0}%" class="meter ${selected === p.id ? 'current' : ''}" data-id="${p.id}">D${i + 1}<b>${power(m.detected)}</b><span class="detail">${m.detected ? m.spot.toFixed(1) + ' mm' : '—'}</span></button>`;
+      (detectors.length
+        ? detectors
+            .map(({ id, label, image }) => {
+              const signal = input && image ? (100 * image.power) / input : 0;
+              const reading = image ? formatPower(image.power) : waveError ? '—' : '…';
+              return `<button style="--signal:${signal}%" class="meter ${selected === id ? 'current' : ''}" data-id="${id}">${label}<b>${reading}</b><span class="detail">View field ↗</span></button>`;
             })
-            .join('') + '<div class="detail">Power · spot width</div>'
-        : '<p>Set a mounted aperture to Detector to measure the beam.</p>');
+            .join('') + '<div class="detail">Integrated power · 2D Fresnel model</div>'
+        : '<p>Set a mounted aperture to Detector to measure the beam.</p>') +
+      (status ? `<p class="warning">${status}</p>` : '');
+    projectLabels();
+    return input;
+  }
+  function measurements() {
+    const input = detectorReadings();
     const entries = [
       ['Input', input],
-      ['Detected', meters.reduce((s, p) => s + result.readings.get(p.id).detected, 0)],
+      ['Detected', detectors.reduce((s, p) => s + result.readings.get(p.id).detected, 0)],
       ['Absorbed', result.absorbed],
       ['Off board', result.escaped],
     ];
     const limited = result.truncated > input * 1e-6;
     if (limited) entries.push(['Trace limit', result.truncated]);
+    const open = $('balance').querySelector('details')?.open;
     $('balance').innerHTML =
-      '<h3>Power budget</h3>' +
+      `<details ${open ? 'open' : ''}><summary>Geometric ray budget</summary><p class="detail">Rays sample one line across the laser aperture. Detector images include diffraction and clipping across the full beam.</p>` +
       entries
         .map(([name, value]) => `<div class="row"><span>${name}</span><b>${power(value)}</b></div>`)
-        .join('');
+        .join('') +
+      '</details>';
     if (limited)
       $('balance').innerHTML += '<p class="warning">Some paths reached a tracing limit.</p>';
     const p = current();
     if (p && $('incident')) $('incident').textContent = power(result.readings.get(p.id).incident);
     board.highlight(preview || (drag?.moved ? p : null));
     focusComponent();
-    projectLabels();
   }
 
   function property(key, p) {
@@ -364,10 +439,10 @@ export function createEditor(scene, invalidate, resize) {
 
   function opticalProperties(p) {
     const keys = Object.keys(controls).filter(
-      (key) => key in p && key !== 'phase' && key !== 'piston' && key !== 'angle',
+      (key) => key in p && !['phase', 'piston', 'angle'].includes(key),
     );
     return `
-      ${p.type === 'phase' ? '<p>Sweep from 0° to 180° to swap the outputs of a balanced interferometer.</p>' : ''}
+      ${p.type === 'phase' ? '<p>Sweep the phase to move the fringes. With aligned arms, 180° swaps the bright and dark outputs.</p>' : ''}
       ${p.type === 'phase' ? property('phase', p) : ''}
       ${p.type === 'mirror' ? property('piston', p) : ''}
       ${p.type === 'lens' ? `<div class="row"><button id="sign" title="Switch focal length sign">${p.focal > 0 ? 'Converging (+)' : 'Diverging (−)'} ⇄</button></div>` : ''}
@@ -375,11 +450,28 @@ export function createEditor(scene, invalidate, resize) {
       ${p.type === 'splitter' ? '<p class="detail">At −45°, a rightward beam splits right and up. Use another splitter to recombine the arms.</p>' : ''}
       ${p.type === 'mirror' ? '<p class="detail">Positive travel increases the optical path. At normal incidence the path changes by twice the travel.</p>' : ''}
       ${p.type === 'detector' || p.type === 'mirror' ? '<div class="detail">Point the mount normal toward the incoming beam.</div>' : ''}
-      ${p.type !== 'laser' ? '<div class="row detail">Incident power <span id="incident"></span></div>' : ''}`;
+      ${p.type !== 'laser' ? '<div class="row detail">Ray estimate · incident <span id="incident"></span></div>' : ''}`;
   }
 
   function properties() {
     const p = current();
+    const handles = $('adjustments');
+    handles.replaceChildren();
+    if (p) {
+      for (const { key, label } of adjustments(p, component)) {
+        const handle = document.createElement('button');
+        handle.dataset.adjust = key;
+        handle.textContent = '↔ ' + label;
+        handle.title = 'Drag to adjust ' + label;
+        handle.onclick = () => {
+          const field =
+            panel.querySelector('[data-motion="' + key + '"]') ??
+            panel.querySelector('[data-field="' + key + '"]');
+          field?.focus();
+        };
+        handles.append(handle);
+      }
+    }
     hint();
     document.querySelectorAll('#palette button').forEach((b) => {
       const active =
@@ -558,7 +650,11 @@ export function createEditor(scene, invalidate, resize) {
   };
   $('readings').onclick = (e) => {
     const button = e.target.closest('button');
-    if (button) select(+button.dataset.id);
+    if (button) {
+      const id = +button.dataset.id;
+      select(id);
+      if (!waveError) viewer(detectors, id);
+    }
   };
 
   function gridPoint(e) {
@@ -685,14 +781,20 @@ export function createEditor(scene, invalidate, resize) {
     tip.style.left = e.offsetX + 'px';
     tip.style.top = e.offsetY + 'px';
     tip.style.transform = `translate(${x}, ${y})`;
-    if (hovered?.id !== hit.id || hovered.index !== hit.index) {
+    if (
+      hovered?.id !== hit.id ||
+      hovered.index !== hit.index ||
+      hovered.adjuster !== hit.adjuster
+    ) {
       hovered = hit;
-      tip.textContent = componentName(
-        layout.find((p) => p.id === hit.id),
-        hit.index,
-      );
+      const part = layout.find((p) => p.id === hit.id);
+      const control =
+        hit.adjuster && adjustments(part, hit.index).find((a) => a.key === hit.adjuster);
+      tip.textContent = control
+        ? control.label + ' · Drag up or right'
+        : componentName(part, hit.index);
       tip.hidden = false;
-      surface.style.cursor = 'pointer';
+      surface.style.cursor = hit.adjuster ? 'ns-resize' : 'pointer';
       focusComponent();
       invalidate();
     }
@@ -714,6 +816,7 @@ export function createEditor(scene, invalidate, resize) {
   surface.addEventListener(
     'pointerdown',
     (e) => {
+      if (drag?.adjuster) return e.stopImmediatePropagation();
       tappedBoard = false;
       clearHover();
       if (e.button !== 0 || !e.isPrimary) return;
@@ -736,7 +839,8 @@ export function createEditor(scene, invalidate, resize) {
         replace([...layout, p], p.id);
         return;
       }
-      const hit = board.pick(ray);
+      const handle = e.target.dataset.adjust;
+      const hit = handle ? { id: selected, index: component, adjuster: handle } : board.pick(ray);
       const p =
         layout.find((q) => q.id === hit?.id) ||
         layout.find((q) => Math.hypot(q.x - point.x, q.y - point.y) <= 11);
@@ -749,10 +853,15 @@ export function createEditor(scene, invalidate, resize) {
           select(p.id, null, (start + count - 1) % count);
           return;
         }
-        select(p.id, null, hit?.index ?? 0);
+        if (!handle) select(p.id, null, hit?.index ?? 0);
+        const adjuster =
+          hit?.adjuster && adjustments(p, component).find((a) => a.key === hit.adjuster);
         surface.setPointerCapture(e.pointerId);
+        if (adjuster) surface.style.cursor = handle ? 'ew-resize' : 'ns-resize';
         drag = {
           id: e.pointerId,
+          adjuster,
+          handle: handle ? e.target : null,
           dx: point.x - p.x,
           dy: point.y - p.y,
           before: JSON.stringify(layout),
@@ -768,8 +877,32 @@ export function createEditor(scene, invalidate, resize) {
   };
   surface.onpointermove = (e) => {
     if (!e.isPrimary) return;
+    if (drag?.adjuster) {
+      if (drag.id !== e.pointerId) return;
+      const control = drag.adjuster;
+      const dx = e.clientX - drag.startX;
+      const dy = drag.startY - e.clientY;
+      if (drag.horizontal === undefined) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 2) return;
+        drag.horizontal = Math.abs(dx) > Math.abs(dy);
+      }
+      const value = dragValue(control, drag.horizontal ? dx : dy);
+      const p = current();
+      if (value === drag.lastValue) return;
+      const next = control.change(value);
+      const trial = { ...p, ...next };
+      if (!validMount(trial) || !fits(layout, trial)) return;
+      drag.lastValue = value;
+      Object.assign(p, next);
+      const attr = next.cad ? 'data-motion' : 'data-field';
+      for (const input of panel.querySelectorAll('[' + attr + '=' + control.key + ']'))
+        input.value = value;
+      $('hint').textContent = control.label + ' · ' + value + control.unit;
+      update();
+      return;
+    }
     if (!placing && !drag) {
-      if (e.shiftKey) return clearHover();
+      if (e.shiftKey || e.target.dataset.adjust) return clearHover();
       if (e.pointerType === 'touch' || e.buttons) return;
       gridPoint(e);
       return hover(board.pick(ray), e);
@@ -836,6 +969,7 @@ export function createEditor(scene, invalidate, resize) {
     surface.onpointercancel =
       (e) => {
         if (drag?.id !== e.pointerId) return;
+        if (drag.adjuster) surface.style.cursor = '';
         if (e.type === 'pointerup' && join && !join.error) return connect(join, true);
         if (e.type !== 'pointerup' || drag.invalid || join?.error) {
           const message = join?.error ?? (drag.invalid ? 'Choose unoccupied board holes.' : '');
@@ -846,6 +980,10 @@ export function createEditor(scene, invalidate, resize) {
           return;
         }
         record(drag.before);
+        if (drag.adjuster) {
+          catalog.inspect(current(), component);
+          if (drag.handle && drag.horizontal === undefined) drag.handle.click();
+        }
         showTargets(null);
         drag = null;
         hint();
@@ -916,7 +1054,7 @@ export function createEditor(scene, invalidate, resize) {
       return;
     }
     if (e.key === 'Escape') return placing ? select(null) : toggle(false);
-    if (e.target.matches('input,select')) return;
+    if (drag?.adjuster || e.target.matches('input,select')) return;
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
       e.preventDefault();
       undo();

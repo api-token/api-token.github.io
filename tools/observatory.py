@@ -217,6 +217,9 @@ def architecture():
         z, h = (bottom + top) / 2, top - bottom
         if bottom >= 4:
             slab(m, 0, -5.86, z, 2 * 5.79, 0.14, h)
+            # Above the California map, fit the trim between the side board and first window post.
+            left, right = -5.79, -3 - 0.15 / 2
+            slab(m, (left + right) / 2, 5.86, z, right - left, 0.14, h)
         else:
             for side in (-1, 1):
                 x = side * (5.79 + casing_edge) / 2
@@ -598,7 +601,6 @@ def desk_details():
     plant(-4.53, 5.15, 0.925, 0.55)
     shade(-3.07, 5.11, 0.925, 0.188)
     books(-4.02, 4.83, 0.925, 3)
-    mug(-0.6, 4.82, 0.925)
     for x, y, s, pot in ((-5.2, -4.46, 1.3, clay), (4.01, 5.11, 0.94, green), (1.33, 5.04, 1.02, clay)):
         obstacle(x, y, 0.76 * s, 0.76 * s)
         plant(x, y, 0, s, pot)
@@ -678,7 +680,8 @@ def lounge():
         post(bronze, 5.42, y, 3.96, 0.32, 0.102)
         post(opal, 5.42, y, 3.955, 0.012, 0.095)
         light((5.3, y, 3.93), (5.83, y, 2.3), 32, honey, 0.36)
-    for x, y, covers in ((3.64, -3.79, (rust, velvet)), (4.66, 1.48, (velvet, gold))):
+    coffee_table = (3.64, -3.79)
+    for (x, y), covers in ((coffee_table, (rust, velvet)), ((4.66, 1.48), (velvet, gold))):
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
@@ -688,7 +691,8 @@ def lounge():
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
         books(x + 0.096, y + 0.155, 0.58, len(covers), -pi / 2, covers=covers)
-        mug(x - 0.13, y - 0.138, 0.58)
+        if (x, y) == coffee_table:
+            mug(x - 0.13, y - 0.138, 0.58)
 
 
 def entrance():

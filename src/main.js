@@ -95,7 +95,7 @@ async function start() {
   const mechanics = createMechanics(invalidate);
   const fixture = document.getElementById('fixture');
   const editor = createEditor(scene, invalidate, resize);
-  const stage = document.querySelector('#stage');
+  const stage = document.querySelector('#surface');
   function resize() {
     invalidate();
     const editing = editor.active();
@@ -173,6 +173,10 @@ async function start() {
     }
     return false;
   }
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const mobile = matchMedia('(max-width: 810px), (any-pointer: coarse)');
+  let advanceLake;
+  let lastRoomDraw = 0;
   let previous = 0;
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.06, (now - previous) / 1000);
@@ -188,20 +192,26 @@ async function start() {
       dirty = false;
       return;
     }
-    if (!dirty && !forward && !right && !dx && !dy && !turn) return;
-    dirty = false;
-    const rotation = camera.rotation;
-    rotation.y -= dx * 0.004 + turn * dt * 1.8;
-    rotation.x = THREE.MathUtils.clamp(rotation.x - dy * 0.004, -1.45, 1.45);
-    const speed = dt * 2.65;
-    const cos = Math.cos(rotation.y),
-      sin = Math.sin(rotation.y);
-    const p = camera.position;
-    const x = p.x + speed * (right * cos - forward * sin);
-    const z = p.z - speed * (forward * cos + right * sin);
-    if (!blocked(x, p.z)) p.x = x;
-    if (!blocked(p.x, z)) p.z = z;
-    updateLandscape(camera);
+    const idle = !dirty && !forward && !right && !dx && !dy && !turn;
+    const rippling = !document.hidden && !reducedMotion.matches && advanceLake?.(dt);
+    if (idle) {
+      if (!rippling || now - lastRoomDraw < 1000 / (mobile.matches ? 3 : 6)) return;
+    } else {
+      dirty = false;
+      const rotation = camera.rotation;
+      rotation.y -= dx * 0.004 + turn * dt * 1.8;
+      rotation.x = THREE.MathUtils.clamp(rotation.x - dy * 0.004, -1.45, 1.45);
+      const speed = dt * 2.65;
+      const cos = Math.cos(rotation.y),
+        sin = Math.sin(rotation.y);
+      const p = camera.position;
+      const x = p.x + speed * (right * cos - forward * sin);
+      const z = p.z - speed * (forward * cos + right * sin);
+      if (!blocked(x, p.z)) p.x = x;
+      if (!blocked(p.x, z)) p.z = z;
+      advanceLake = updateLandscape(camera);
+    }
+    lastRoomDraw = now;
     renderer.render(scene, camera);
   });
   connectLibrary();
