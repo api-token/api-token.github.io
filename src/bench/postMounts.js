@@ -90,6 +90,63 @@ mount('LCP06', '60 mm cage plate');
 mount('PRM1', 'Precision rotation mount', [-1.35026, -1.09533, 31.45], undefined, 90);
 mount('PRM1/M', 'Precision rotation mount', [81.22185, -62.23, -9.017]);
 
+// Each pack STEP contains one iris. Seat the housing on the post, with
+// one shared setscrew at the joint. The stud tip sits below this face.
+for (const suffix of ['', '/M']) {
+  for (const [size, origin] of [
+    [12, [0, -12.827, -0.4064]],
+    [15, [0, -14.9098, 0.3175]],
+    [20, [0, -17.907, -0.21]],
+    [25, suffix ? [0, -21.463, -0.1143] : [-39.46273, -39.51498, 68.32535]],
+  ]) {
+    const code = 'IDA' + size + suffix + '-P5';
+    mount(code, 'Post-mountable iris', origin);
+    postMounts[code].base = suffix ? 'M4' : '8-32';
+  }
+}
+
+for (const [code, origin] of [
+  ['MLH05', [-0.39455, 6.31728, 14.42472]],
+  ['MLH05/M', [-7.13933, 2.14145, 20.82085]],
+  ['MLH8/M', [0, -10, -3.81]],
+]) {
+  mount(code, 'Mini-series lens mount', origin);
+  postMounts[code].base = code.endsWith('/M') ? 'M3' : '4-40';
+}
+mount('PC2/M', 'Flexure plate clamp', [0, 0, 0]);
+postMounts['PC2/M'].base = 'M6';
+postMounts['PC2/M'].rotationXYZ = [0, 0, -90];
+mount('FOFMS/M-UV', 'Fiber optic filter mount', [-27.77415, -7.54576, 5.67542]);
+postMounts['FOFMS/M-UV'].base = 'M6';
+
+mount('NX1N', 'Indexing mount', [-60.58096, -38.67167, 32.93235]);
+mount('NX1N/M', 'Indexing mount', [-8.88644, -21.7355, 15.61649]);
+mount('RSP1X225/M', 'Indexed rotation mount', [-9.27326, 36.68555, 45.89284]);
+postMounts['RSP1X225/M'].rotationXYZ = [0, 0, 90];
+mount('SM1ZB/M', 'Z-axis translation mount', [0, 31.75, 5.588], undefined, 180);
+mount('SCL04/M', 'Self-centering lens mount', [-17.88419, -71.48133, 14.18424]);
+postMounts['SCL04/M'].rotationXYZ = [0, 0, 8.82209];
+
+// Use the center tap of the three on the fixed plate. The KC1 piezo
+// mounts have this row on +X, the PIM and PGM mounts on +Z.
+for (const code of ['KC1-PZ/M', 'KC1-T-PZ', 'KC1-T-PZ/M']) {
+  mount(code, 'Piezoelectric optic mount', [22.43039, 27.43073, 21.92655]);
+  postMounts[code].rotationXYZ = [0, 0, -90];
+}
+for (const code of ['PIM05', 'PIM05/M', 'PIM1', 'PIM1/M'])
+  mount(code, 'Piezo motor mirror mount', [-134.60452, 14.37631, 53.23412], undefined, 90);
+mount('PGM1SE', 'Piezo gimbal mount', [29.33385, 55.55184, 94.98368], undefined, 90);
+mount('PGM1SE/M', 'Piezo gimbal mount', [-92.8365, 28.93374, 64.67666], undefined, 90);
+
+// The post bears on the +Z cage plate, offset from the wheel axis.
+for (const [code, origin] of [
+  ['NDM2', [0.52461, -39.19863, 14.155]],
+  ['NDM2/M', [0.53356, -39.2382, 13.303]],
+  ['NDM4', [0.58799, -39.29258, 13.303]],
+  ['NDM4/M', [0.5359, -39.24054, 13.303]],
+])
+  mount(code, 'Variable ND filter wheel', origin);
+
 // Several slip rings have the same CAD pilot as their imperial equivalents,
 // or no cylindrical pilot. The mounting flat is centered through the ring.
 for (const [code, origin] of [

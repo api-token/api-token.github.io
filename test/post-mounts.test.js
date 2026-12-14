@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Euler, Vector3 } from 'three';
 import { attach, detachTop, forBoard, mounts, onBoard, stack, tapAt } from '../src/bench/mounts.js';
 import { fits, makePart, restoreBoard, validLayout } from '../src/bench/layout.js';
-import { benchCatalog, readBenchModel } from '../src/bench/models.js';
+import { benchCatalog, previewRotation, readBenchModel } from '../src/bench/models.js';
 import { cubeTaps, postMounts } from '../src/bench/postMounts.js';
 
 function part(code, id = 1) {
@@ -25,6 +26,17 @@ test('short post taps and multi-bore mounts use the thread on the post face', ()
     'RSP1',
     'PRM1',
     'SM1RC',
+    'NX1N',
+    'KC1-PZ',
+    'KC1-T-PZ',
+    'PIM05',
+    'PIM1',
+    'PGM1SE',
+    'NDM2',
+    'NDM4',
+    'SCL04',
+    'RSP1X225',
+    'SM1ZB',
   ]) {
     const metric = part(code + '/M');
     assert.ok(attach(part('TR30/M'), metric), code);
@@ -34,10 +46,16 @@ test('short post taps and multi-bore mounts use the thread on the post face', ()
       assert.equal(attach(part('TR30/M'), part(code)), null, code);
     }
   }
+  const posts = {
+    M3: 'MS1R/M',
+    '4-40': 'MS1R',
+    M4: 'TR30/M',
+    '8-32': 'TR2',
+    M6: 'RS25/M',
+    '1/4-20': 'RS1',
+  };
   for (const code of Object.keys(postMounts)) {
-    const post = postMounts[code].clearance
-      ? 'TR30/M'
-      : { M4: 'TR30/M', '8-32': 'TR2', M6: 'RS25/M', '1/4-20': 'RS1' }[postMounts[code].base];
+    const post = postMounts[code].clearance ? 'TR30/M' : posts[postMounts[code].base];
     const assembly = attach(part(post), { ...part(code), angle: 45 });
     assert.ok(assembly, code);
     assert.equal(stack(assembly.cad).top.angle, 45, code);
@@ -47,6 +65,50 @@ test('short post taps and multi-bore mounts use the thread on the post face', ()
   const plate = attach(part('TR30/M'), part('CP45/M'));
   assert.equal(stack(attach(plate, part('KM05/M')).cad).top.y, 70.64);
   assert.equal(attach(plate, part('KM05')), null);
+});
+
+test('iris packs seat on the housing flat and retain the thread before the pack suffix', () => {
+  for (const size of [12, 15, 20, 25]) {
+    const metric = part('IDA' + size + '/M-P5');
+    const imperial = part('IDA' + size + '-P5');
+    assert.ok(attach(part('TR30/M'), metric));
+    assert.ok(attach(part('TR2'), imperial));
+    assert.equal(attach(part('TR2'), metric), null);
+    assert.equal(attach(part('TR30/M'), imperial), null);
+  }
+  assert.deepEqual(mounts['IDA25-P5'].origin, [-39.46273, -39.51498, 68.32535]);
+  assert.deepEqual(mounts['IDA25/M-P5'].origin, [0, -21.463, -0.1143]);
+});
+
+test('mini lens mounts and M6 accessories require their own post sizes', () => {
+  for (const [code, post, wrong] of [
+    ['MLH05', 'MS1R', 'MS1R/M'],
+    ['MLH05/M', 'MS1R/M', 'MS1R'],
+    ['MLH8/M', 'MS1R/M', 'MS1R'],
+    ['PC2/M', 'RS25/M', 'RS1'],
+    ['FOFMS/M-UV', 'RS25/M', 'RS1'],
+  ]) {
+    assert.ok(attach(part(post), part(code)), code);
+    assert.equal(attach(part(wrong), part(code)), null, code);
+    assert.equal(attach(part('TR30/M'), part(code)), null, code);
+  }
+});
+
+test('the inward axis of each rotated post bore points up in the CAD preview', () => {
+  for (const [code, inside] of [
+    ['PC2/M', [-7.1628, 0, 0]],
+    ['RSP1X225/M', [-3.55826, 36.68555, 45.89284]],
+    ['SM1ZB/M', [0, 25.4, 5.588]],
+    ['SCL04/M', [-16.91031, -65.20645, 14.18424]],
+    ['KC1-PZ/M', [14.09919, 27.43073, 21.92655]],
+    ['PGM1SE/M', [-92.8365, 28.93374, 55.67666]],
+    ['PIM1', [-134.60452, 14.37631, 44.6963]],
+  ]) {
+    const degrees = previewRotation({ info: { code } });
+    const axis = new Vector3(...inside).sub(new Vector3(...mounts[code].origin));
+    axis.applyEuler(new Euler(...degrees.map((n) => (n * Math.PI) / 180)));
+    assert.ok(axis.y > 0 && Math.hypot(axis.x, axis.z) < 0.001, code);
+  }
 });
 
 test('kinematic platforms seat on narrow posts with the payload taps facing up', () => {
