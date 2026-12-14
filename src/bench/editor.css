@@ -468,11 +468,8 @@
   #examples {
     max-width: none;
   }
-  #benchDesign {
-    grid-row: 1;
-  }
   #leave {
-    grid-area: 1 / 2 / 2 / 4;
+    grid-area: 1 / 1 / 2 / 4;
     justify-self: start;
   }
   #editor #theory {

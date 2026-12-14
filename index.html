@@ -17,13 +17,6 @@
       <div id="status" role="status">Opening observatory…</div>
       <div id="hud" hidden>
         <div class="tools">
-          <button id="labDesign" title="Lens design" aria-label="Lens design">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <ellipse cx="12" cy="12" rx="4" ry="10" />
-              <path d="M1 7h7m-7 10h7M1 12h22m-7-5 7 5-7 5" />
-            </svg>
-            <span>Lens design</span>
-          </button>
           <button id="reset" aria-label="Reset view" title="Reset view (R)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 6" /></svg>
           </button>
@@ -76,7 +69,6 @@
       <section id="editor" hidden aria-label="Optical workbench">
         <div class="bar">
           <strong><img src="/mark.svg" alt="" />Breadboard</strong>
-          <button id="benchDesign">Lens design</button>
           <button id="leave" title="Walk the lab (Esc)">Walk lab ↗</button>
           <button id="clear" title="Start an empty board">+ Blank board</button>
           <select aria-label="Load an example" id="examples">
@@ -215,7 +207,6 @@
       </section>
       <section id="mechanics" hidden aria-label="Mechanical assembly">
         <nav>
-          <button id="closeMounts">Lens design</button>
           <button id="rigBench">Breadboard</button>
           <strong>Mechanical assembly</strong>
           <button id="unboltUndo" disabled>Undo</button>
@@ -301,175 +292,6 @@
             engagement and access before building.
           </p>
         </div>
-      </section>
-      <section id="studio" hidden aria-label="Optical design studio">
-        <nav class="studio-nav">
-          <div class="identity"><img src="/mark.svg" alt="" />Ryan Brown</div>
-          <div class="workspace">
-            <strong>Lens design</strong>
-            <button id="toBench">Breadboard</button>
-            <button id="toLab">Walk lab <span>↗</span></button>
-          </div>
-          <div class="files">
-            <button
-              id="revert"
-              title="Undo (Ctrl or ⌘ Z)"
-              aria-label="Undo design edit"
-              disabled
-              data-icon="undo"
-            ></button>
-            <button
-              id="load-file"
-              title="Open prescription"
-              aria-label="Open prescription"
-              data-icon="open"
-            ></button>
-            <input type="file" id="file" accept=".json" hidden />
-            <button
-              id="save-file"
-              title="Export prescription"
-              aria-label="Export prescription"
-              data-icon="export"
-            >
-              Export
-            </button>
-            <button id="manual" title="Design guide" aria-label="Design guide" data-icon="help"></button>
-          </div>
-        </nav>
-        <div id="viewport">
-          <div id="orbit" aria-label="Orbit the lens assembly"></div>
-          <div class="viewport-title">
-            <div class="eyebrow">Optical system</div>
-            <select aria-label="Lens designs" id="designs"></select>
-          </div>
-          <div class="view-actions">
-            <button id="show-rays" data-icon="rays" aria-pressed="true">Rays</button>
-            <button id="cells" data-icon="cell" title="Show or hide optomechanics" aria-pressed="true">
-              Mounts
-            </button>
-            <button
-              id="charts"
-              title="Optical analysis"
-              aria-label="Optical analysis"
-              data-icon="charts"
-              aria-pressed="false"
-            ></button>
-            <button id="fit" title="Reset view" aria-label="Reset view" data-icon="fit"></button>
-          </div>
-          <div id="navigation">
-            <span data-icon="orbit"></span> Drag to orbit <i></i> Scroll to zoom <i></i> Right-drag to
-            pan <span id="slide-hint">· Drag a dial vertically to adjust</span>
-          </div>
-          <div id="source"></div>
-          <div id="task-guide" hidden><strong id="goal"></strong><span id="tolerance"></span></div>
-        </div>
-        <div id="analysis">
-          <div id="keyfigures"></div>
-          <div class="plots">
-            <div class="drawing">
-              <div class="caption" id="section-label">Optical section</div>
-              <svg id="section" aria-label="Meridional ray diagram"></svg>
-            </div>
-            <div class="spot">
-              <div class="caption" id="spot-label">Spot diagram</div>
-              <svg
-                id="spot"
-                viewBox="-57 -57 114 114"
-                aria-label="Geometric spot at the image plane"
-              ></svg
-              ><span id="spotScale"></span><span id="offset"></span>
-            </div>
-          </div>
-        </div>
-        <div id="inspector">
-          <div class="assembly-header">
-            <h2>Lens assembly</h2>
-            <button id="add-element" data-icon="add">Add lens</button>
-          </div>
-          <div id="stack"></div>
-          <div class="terminals">
-            <button data-terminal="emitter">Laser mount</button
-            ><button data-terminal="screen">Screen mount</button>
-          </div>
-          <div id="element-fields"></div>
-          <div id="setup">
-            <div class="setup-title">
-              <h3>Optical setup</h3>
-              <button id="reseat" title="Restart with new mounting errors">Reseat</button
-              ><button id="practice"></button>
-            </div>
-            <div class="inputs">
-              <label
-                >Beam diameter<span><input id="aperture" type="number" step=".5" />mm</span></label
-              >
-              <label
-                >Wavelength<span><input id="wavelength" type="number" step=".1" />nm</span></label
-              >
-              <label
-                >Image distance<span><input id="sensor" type="number" step=".1" />mm</span></label
-              >
-              <button id="auto-focus" data-icon="focus" aria-pressed="true">Best focus</button>
-            </div>
-          </div>
-          <output id="design-message" role="status"></output>
-        </div>
-        <dialog id="lens-menu">
-          <form method="dialog"><button aria-label="Close" data-icon="close"></button></form>
-          <h2>Add a lens</h2>
-          <div id="lens-types"></div>
-        </dialog>
-        <dialog id="handbook">
-          <form method="dialog"><button aria-label="Close" data-icon="close"></button></form>
-          <h2>Designing a lens assembly</h2>
-          <p>
-            Light travels from left to right. Pick a lens in the assembly list, the 3D view or the
-            optical section. Add lenses after the selected element. Drag a post along the rail to change
-            the air gap before its group. The first lens stays fixed. To change spacing within a shared
-            mount, drag the individual lens in the optical section.
-          </p>
-          <h3>Alignment</h3>
-          <p>
-            Select a lens, laser or screen. Attach a slide, lift, tip cradle or tilt turntable beneath
-            its holder. Each stage adds one adjustment. Drag its silver dial vertically or enter a
-            reading. Detaching a stage removes its correction. Cemented lenses move together.
-          </p>
-          <p>
-            On the Alignment bench, fit the missing stages to lens 01. Use the signed errors beside the
-            dials to center and level it. Keep each pair within 0.05 mm or 0.05° in total. Move the
-            screen along the rail to bring RMS below 115 µm with the spot within 0.08 mm of the target
-            and at least 99% transmission. The dials start at zero with a seating error. Free design
-            keeps the current settings and enables automatic focus.
-          </p>
-          <p>
-            For a shifted or rotated lens, the diagram shows a vertical projection. The screen target
-            uses the crosshair as its origin. Free design centers the spot plot on the centroid. Y and Z
-            measure the centroid from the crosshair. Focal lengths describe the centered prescription.
-          </p>
-          <h3>Surface prescription</h3>
-          <p>
-            Enter values in millimeters. A positive radius puts the center of curvature on the right. A
-            negative radius puts it on the left. Enter 0 for a flat surface. The air gap runs from the
-            rear vertex to the next front vertex. For a cemented interface, match both radii and set the
-            gap to zero.
-          </p>
-          <h3>Evaluating the design</h3>
-          <p>
-            Adjust beam diameter and wavelength. Best focus minimizes the geometric RMS spot radius. Drag
-            the screen or enter an image distance from the last nominal vertex to check defocus. EFL and
-            back focus are paraxial. The spot diagram samples rays at the image plane and labels the
-            outer scale radius.
-          </p>
-          <p>
-            The model traces a steerable collimated beam through spherical surfaces with Snell’s law and
-            wavelength-dependent glass indices. Pupil transmission measures clipping and total internal
-            reflection. It excludes coatings, absorption, diffraction and multi-field imaging. The
-            rendered mounts and reflections are illustrative.
-          </p>
-          <p>
-            Designs save locally. Export a JSON prescription to keep a copy or open it on another device.
-            The breadboard is a separate planar experiment.
-          </p>
-        </dialog>
       </section>
     </main>
     <script type="module" src="/src/main.js"></script>

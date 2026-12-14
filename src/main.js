@@ -3,7 +3,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createInput } from './input.js';
 import { installOptics } from './optics.js';
 import './style.css';
-import { createStudio } from './design/studio.js';
 import { connectLibrary } from './mechanics/library.js';
 import { createMechanics } from './mechanics/workspace.js';
 import { createEditor } from './bench/editor.js';
@@ -93,30 +92,24 @@ async function start() {
 
   const camera = new THREE.PerspectiveCamera(64, 1, 0.03, 80);
   camera.rotation.order = 'YXZ';
-  const studio = createStudio(invalidate);
   const mechanics = createMechanics(invalidate);
   const fixture = document.getElementById('fixture');
-  const viewport = document.querySelector('#viewport');
   const editor = createEditor(scene, invalidate, resize);
   const stage = document.querySelector('#stage');
   function resize() {
     invalidate();
     const editing = editor.active();
-    const designing = studio.active();
-    renderer.shadowMap.enabled = designing || editing || mechanics.active();
+    renderer.shadowMap.enabled = editing || mechanics.active();
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const { left, top, width, height } = mechanics.active()
       ? fixture.getBoundingClientRect()
-      : designing
-        ? viewport.getBoundingClientRect()
-        : editing
-          ? stage.getBoundingClientRect()
-          : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+      : editing
+        ? stage.getBoundingClientRect()
+        : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     Object.assign(canvas.style, { left: left + 'px', top: top + 'px' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
     renderer.setSize(width, height);
     if (mechanics.active()) return mechanics.resize(width, height);
-    if (designing) return studio.resize(width, height);
     if (editing) return editor.fitCamera(width, height);
     camera.aspect = width / height;
     camera.fov = camera.aspect < 1 ? 78 : 64;
@@ -127,35 +120,18 @@ async function start() {
     camera.position.set(-1.54, 1.73, 4.81);
     camera.lookAt(0, 1.49, 0);
   }
-  function design(open) {
-    if (editor.active()) document.querySelector('#leave').click();
-    document.querySelector('#studio').hidden = !open;
-    document.querySelector('#hud').hidden = open;
+  function hardware(open) {
+    document.getElementById('mechanics').hidden = !open;
     document.body.classList.toggle('editing', open);
     resize();
   }
-  function hardware(open) {
-    document.getElementById('studio').hidden = open;
-    document.getElementById('mechanics').hidden = !open;
-    resize();
-  }
-  document.getElementById('closeMounts').onclick = () => hardware(false);
   new ResizeObserver(() => {
     if (mechanics.active()) resize();
   }).observe(fixture);
-  document.querySelector('#toLab').onclick = () => design(false);
-  function breadboard() {
-    if (mechanics.active()) hardware(false);
-    design(false);
+  document.getElementById('rigBench').onclick = () => {
+    hardware(false);
     editor.enter();
-  }
-  document.getElementById('toBench').onclick = breadboard;
-  document.getElementById('rigBench').onclick = breadboard;
-  for (const id of ['labDesign', 'benchDesign'])
-    document.getElementById(id).onclick = () => design(true);
-  new ResizeObserver(() => {
-    if (studio.active()) resize();
-  }).observe(viewport);
+  };
   reset();
   window.addEventListener('resize', resize);
   new ResizeObserver(() => {
@@ -167,7 +143,7 @@ async function start() {
     helpButton.setAttribute('aria-expanded', !help.hidden);
   };
   window.addEventListener('keydown', (e) => {
-    if (editor.active() || studio.active() || mechanics.active()) return;
+    if (editor.active() || mechanics.active()) return;
     if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) reset();
     if (e.key === 'Escape' && !help.hidden) helpButton.click();
   });
@@ -207,11 +183,6 @@ async function start() {
       dirty = false;
       return;
     }
-    if (studio.active()) {
-      if (dirty) renderer.render(studio.scene, studio.camera);
-      dirty = false;
-      return;
-    }
     if (editor.active()) {
       if (dirty) renderer.render(editor.scene, editor.camera);
       dirty = false;
@@ -237,10 +208,7 @@ async function start() {
   if (location.hash === '#lab') {
     document.querySelector('#hud').hidden = false;
     resize();
-  } else if (location.hash === '#hardware' || document.getElementById('local-models')) {
-    design(true);
-    hardware(true);
-  } else if (location.hash === '#design') design(true);
+  } else if (location.hash === '#hardware' || document.getElementById('local-models')) hardware(true);
   else editor.enter();
 }
 
