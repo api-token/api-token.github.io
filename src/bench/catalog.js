@@ -17,6 +17,7 @@ import {
   deckCode,
   looseMount,
   attach,
+  attachDroppingSupport,
   detachTop,
   onBoard,
   looseOnly,
@@ -174,36 +175,44 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     rows.after(form);
     form.querySelector('select').focus({ preventScroll: true });
   }
+  function offerAttach(base, fits, run) {
+    const candidates = base ? [selectedIndex, ...base.cad.codes.map((_, i) => i).reverse()] : [];
+    const index = candidates.find(fits);
+    attachButton.hidden = index === undefined;
+    if (attachButton.hidden) return;
+    const { codes } = base.cad;
+    const position = codes.length > 1 ? ` · ${index + 1}/${codes.length}` : '';
+    attachButton.textContent = 'Attach to ' + codes[index] + position;
+    attachButton.onclick = () => {
+      dialog.close();
+      run(index);
+    };
+  }
   function showActions(code, model) {
     const entry = chosen;
+    const base = current();
     $('previewName').textContent = entry.name;
     $('previewCode').textContent = entry.sku;
     if (entry.kind !== 'hardware') {
       $('previewJoint').textContent = entry.description;
-      attachButton.hidden = $('setTaps').hidden = true;
+      $('setTaps').hidden = true;
+      const { part } = entry;
+      const child = entry.kind === 'kit' ? { ...part, cad: looseMount(part.cad) } : part;
+      const fit = (i) => attachDroppingSupport(base, child, undefined, i);
+      offerAttach(base, fit, (i) => replace(fit(i)));
       $('placePreview').textContent = 'Place on board';
       return;
     }
     register(code, model);
-    const base = current();
     const child = hardware(code);
     const tap = definitions.get(code);
     $('previewJoint').textContent = describeJoint(mounts[code], tap);
     if (model && tap) preview.mark([tap, tap.exit]);
-    const candidates = base ? base.cad.codes.map((_, i) => i).reverse() : [];
-    if (base) candidates.unshift(selectedIndex);
-    const index = candidates.find((i) => suggestedFit(base, child, i));
-    const canAttach = index !== undefined;
-    attachButton.hidden = !canAttach;
-    if (canAttach) {
-      const { codes } = base.cad;
-      const position = codes.length > 1 ? ` · ${index + 1}/${codes.length}` : '';
-      attachButton.textContent = 'Attach to ' + codes[index] + position;
-      attachButton.onclick = () => {
-        dialog.close();
-        attachCode(base, code, index);
-      };
-    }
+    offerAttach(
+      base,
+      (i) => suggestedFit(base, child, i),
+      (i) => attachCode(base, code, i),
+    );
     const edit = $('setTaps');
     edit.hidden = !model || !!mounts[code] || code === deckCode;
     edit.textContent = definitions.get(code) ? 'Edit mounting points' : 'Set mounting points';
