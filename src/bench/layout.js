@@ -48,6 +48,14 @@ export function makePart(id, type, x, y, overrides = {}) {
   return { id, type, x, y, angle: 0, ...defaults, ...overrides };
 }
 
+// Catalog hardware is plain unless the part is itself the optic, like a laser module.
+export function catalogPart(id, cad) {
+  const type = mounts[cad.codes.at(-1)]?.head ?? 'hardware';
+  const p = makePart(id, type, 0, 0, { cad });
+  if (type === 'laser') p.width = Math.min(p.width, Math.floor(stack(cad).opening));
+  return p;
+}
+
 export const examples = {
   'Mach–Zehnder': [
     ['laser', -450, -125, { width: 16 }],

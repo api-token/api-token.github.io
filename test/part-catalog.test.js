@@ -45,6 +45,7 @@ test('a bare mount, an empty kit and a mounted optic read differently', () => {
   assert.equal(mirror.sku, 'BB1-E02 · KM100');
   assert.match(mirror.description, /Includes a mount, post and holder/);
   assert.equal(byId.get('optic:laser').sku, 'LDM635');
+  for (const code of ['CPS635R', 'AD11F']) assert.equal(byId.get(code).kind, 'hardware', code);
 });
 
 test('featured parts lead All and their categories', () => {
@@ -83,7 +84,9 @@ test('search matches part numbers exactly, by prefix and by token', () => {
 
 test('category filtering keeps counts for every category', () => {
   const { results, counts } = findParts(entries, '', 'optics');
-  assert.equal(results.length, Object.keys(parts).length + 2);
+  const loose = results.filter((e) => e.kind === 'hardware').map((e) => e.code);
+  assert.deepEqual(loose, ['CPS635R']);
+  assert.equal(results.length, Object.keys(parts).length + 2 + loose.length);
   assert.ok(results.every((e) => e.category === 'optics'));
   assert.equal(counts.all, entries.length);
   const sum = Object.entries(counts).reduce((n, [id, c]) => (id === 'all' ? n : n + c), 0);

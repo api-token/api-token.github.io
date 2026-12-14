@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { assemblyGroup } from '../src/bench/model.js';
 import { benchCatalog, readBenchModel } from '../src/bench/models.js';
-import { mounts } from '../src/bench/mounts.js';
+import { synthetic } from '../src/bench/mounts.js';
 import { partEntries } from '../src/bench/partCatalog.js';
 
 test('every optical assembly in the catalog draws each part it places', async (t) => {
-  const assemblies = partEntries(benchCatalog()).filter((e) => e.category === 'optics');
+  const assemblies = partEntries(benchCatalog()).filter((e) => e.kind !== 'hardware');
   assert.ok(assemblies.length);
   for (const entry of assemblies) {
-    assert.ok(entry.part, entry.id);
+    assert.equal(entry.category, 'optics', entry.id);
     const { codes } = entry.part.cad;
     const models = new Map();
     for (const code of codes) {
-      if (!mounts[code]?.head) models.set(code, await readBenchModel(code));
+      if (!synthetic(code)) models.set(code, await readBenchModel(code));
     }
     t.after(() => models.forEach((model) => model.geometry.dispose()));
     const group = assemblyGroup(entry.part, models);

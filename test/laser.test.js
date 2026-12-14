@@ -2,13 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Raycaster, Vector3 } from 'three';
 import {
+  catalogPart,
   examples,
   makePart,
   mountedExample,
   mountedOptic,
   restoreBoard,
+  validLayout,
 } from '../src/bench/layout.js';
-import { attach, deckBounds, detachTop, opticalLayout } from '../src/bench/mounts.js';
+import { attach, deckBounds, detachTop, opticalLayout, stack } from '../src/bench/mounts.js';
 import { createBoard, scale, tableHeight } from '../src/bench/model.js';
 import { readBenchModel } from '../src/bench/models.js';
 import { trace } from '../src/physics.js';
@@ -68,6 +70,39 @@ test('tipping a mounted mirror redraws the rising beam and separates interferome
   assert.ok(rise > 1);
   mirror.tip = 0;
   assert.ok(Math.abs(power() - 1) < 1e-8);
+});
+
+const part = (id, code) => catalogPart(id, { codes: [code] });
+function post(id = 1) {
+  const holder = { ...part(id, 'PH40/M'), x: 100, y: -50 };
+  return attach(attach(holder, part(0, 'TR30/M')), part(0, 'LMR1/M'));
+}
+
+test('a lone CPS635R snaps into an AD11F on a post and becomes the laser', () => {
+  const source = part(2, 'CPS635R');
+  assert.equal(source.type, 'laser');
+  assert.equal(source.width, 11);
+  assert.equal(attach(post(), source), null);
+  const adapter = attach(post(), part(0, 'AD11F'));
+  assert.equal(adapter.type, 'hardware');
+  const laser = attach(adapter, source);
+  assert.equal(laser.type, 'laser');
+  assert.deepEqual(
+    [laser.id, laser.x, laser.y, laser.cad.codes],
+    [1, 100, -50, ['PH40/M', 'TR30/M', 'LMR1/M', 'AD11F', 'CPS635R']],
+  );
+  assert.ok(validLayout([laser]));
+  assert.deepEqual(restoreBoard(JSON.parse(JSON.stringify([laser]))), [laser]);
+  const { center, opening, top } = stack(laser.cad);
+  assert.equal(opening, 11);
+  assert.equal(center, stack(post().cad).center);
+  // The output face sits flush with the front of the AD11F.
+  const [beam] = opticalLayout([laser]);
+  assert.ok(Math.abs(beam.x - 100 - 5.08 - 2.413 - 7.493) < 1e-9);
+  assert.equal(top.insertion.label, 'Tube offset (mm)');
+  assert.equal(attach(laser, part(0, 'CPS635R')), null);
+  assert.equal(validLayout([{ ...laser, type: 'hardware' }]), false);
+  assert.equal(validLayout([{ ...laser, cad: { ...laser.cad, yaw: 1 } }]), false);
 });
 
 test('detaching a laser head removes the barrel and its beam', () => {

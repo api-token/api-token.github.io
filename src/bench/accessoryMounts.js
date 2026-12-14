@@ -142,6 +142,16 @@ for (const code of ['K10CR1', 'K10CR2'])
 
 // Use the central tapped hole, not either of the platform counterbores.
 pair('BSH1', 'Beamsplitter platform', [0, -4.1275, 0]);
+// A 25.4 mm cube sits on the 8.255 mm platform over the tap. Its faces are
+// square to the platform, at 45° to the splitting plane normal (+X). The
+// diagonal plane is 35.921 mm wide.
+for (const code of ['BSH1', 'BSH1/M'])
+  Object.assign(accessoryMounts[code], {
+    center: 20.955,
+    diameter: 35.921,
+    optics: ['splitter', 'pbs'],
+    rotationXYZ: [0, -45, 0],
+  });
 pair('BSH2', 'Beamsplitter platform', [0, -5.715, 0]);
 tapped('BSH20/M', 'Beamsplitter platform', [0, -4.1275, 3.302]);
 for (const code of ['VBC1', 'VBC2']) pair(code, 'Band V-clamp', [0, -12.7, 0]);

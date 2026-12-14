@@ -68,6 +68,15 @@ test('tray optics share a beam height and reopen with their own hardware', () =>
   check(result.readings.get(source.id).incident, 1);
 });
 
+test('an empty beamsplitter platform takes either cube and nothing else', () => {
+  const empty = makePart(1, 'hardware', 0, 0, { cad: kit('BSH1/M') });
+  assert.ok(validLayout([empty]));
+  for (const type of Object.keys(parts)) {
+    const fits = validLayout([{ ...makePart(1, type, 0, 0), cad: empty.cad }]);
+    assert.equal(fits, ['splitter', 'pbs'].includes(type), type);
+  }
+});
+
 test('a saved mirror on a lens cell retains its original alignment', () => {
   const old = makePart(1, 'mirror', 50, -25, {
     cad: { ...kit('LMR1/M'), yaw: 2.5 },

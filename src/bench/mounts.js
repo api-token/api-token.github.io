@@ -48,6 +48,9 @@ const openings = {
   KM100: 23.876,
   'KM100-E02': 23.876,
   KS1: 23.876,
+  'BSH1/M': 25.4,
+  BSH1: 25.4,
+  CPS635R: 11,
 };
 
 export const mounts = Object.assign(Object.create(null), parts, stages, {
@@ -265,8 +268,12 @@ for (const type of inserts) {
   openings[code] = openings['LMR1/M'];
 }
 
+// Illustrated heads have no catalog code or model.
+export const synthetic = (code) => code.startsWith('head:');
+
 export function mountOptics({ top, opening }) {
   if (!opening || top.part.head) return [];
+  if (top.part.optics) return top.part.optics;
   if (top.part.clearance) return ['mirror'];
   // Keep the illustrated one-inch filters and plates on one-inch seats.
   return opening === openings['LMR1/M'] ? cellOptics : ['lens'];
@@ -284,7 +291,8 @@ export function kit(code) {
 
 // Clock the loose mount once. This is a starting adjustment, not a vendor tolerance.
 export function looseMount(cad) {
-  if (!Object.hasOwn(openings, cad.codes.at(-1))) return cad;
+  const code = cad.codes.at(-1);
+  if (!Object.hasOwn(openings, code) || mounts[code].head) return cad;
   const yaw = ((Math.random() < 0.5 ? -1 : 1) * (5 + Math.floor(Math.random() * 26))) / 10;
   return { ...cad, yaw };
 }
@@ -613,8 +621,9 @@ export function stack(cad) {
     });
   }
   const top = items.at(-1);
+  // A clamped source keeps its aperture. A clamped mount is not an optic seat.
   const opening =
-    top.part && Object.hasOwn(openings, top.code) && !top.pair?.locked
+    top.part && Object.hasOwn(openings, top.code) && (top.part.head || !top.pair?.locked)
       ? openings[top.code]
       : undefined;
   const center = opening ? aperturePose(cad, { top }).height : null;
@@ -727,16 +736,20 @@ export function validMount(p) {
   try {
     const { top, opening, maxDepth } = stack(cad);
     if (cad.depth !== undefined && !maxDepth) return false;
-    if (cad.yaw !== undefined && (!opening || !Number.isFinite(cad.yaw) || Math.abs(cad.yaw) > 180))
+    if (
+      cad.yaw !== undefined &&
+      (!opening || top.pair?.locked || !Number.isFinite(cad.yaw) || Math.abs(cad.yaw) > 180)
+    )
       return false;
-    if (top.part?.head) return cad.codes.length > 1 && p.type === top.part.head;
+    if (top.part?.head) return p.type === top.part.head;
     if (p.type === 'hardware') return true;
     // Older saved boards allowed any optical role on a lens cell.
     return (
       cad.codes.length > 1 &&
       !!opening &&
       inserts.includes(p.type) &&
-      (!top.part.clearance || p.type === 'mirror')
+      (!top.part.clearance || p.type === 'mirror') &&
+      (!top.part.optics || top.part.optics.includes(p.type))
     );
   } catch {
     return false;

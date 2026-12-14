@@ -26,12 +26,15 @@ for (const [code, part] of Object.entries(mounts)) {
       (half ? [-half, half].flatMap((x) => [-half, half].map((z) => [x, z])) : []);
     illustrated.set(code, { ...part, kind: 'platform', bolts });
   }
-  if (
+  if (part.kind === 'tube' && part.head) illustrated.set(code, { ...part, kind: 'module' });
+  else if (
     part.kind === 'tube' ||
     ['rod', 'rail'].includes(part.kind) ||
     (part.kind === 'carrier' && !part.cage)
   )
     illustrated.set(code, part);
+  if (part.optics)
+    illustrated.set(code, { ...part, kind: 'cubePlatform', width: 38.1, height: 8.255 });
   if (/^BA[12](?:\/M)?$/.test(code)) illustrated.set(code, { ...part, kind: 'slotted' });
   if (code === 'MB1015/M' || code === 'MB4') illustrated.set(code, { ...part, kind: 'board' });
   if (part.shaft || /^P[.\d]+(?:\/M)?$/.test(code)) {
@@ -129,8 +132,9 @@ export function benchCatalog() {
     catalog.set(code, {
       title: mounts[code].name,
       illustrated: true,
-      category:
-        mounts[code].kind === 'stage'
+      category: mounts[code].head
+        ? 'optics'
+        : mounts[code].kind === 'stage'
           ? 'stages'
           : mounts[code].kind === 'tube'
             ? 'cage'

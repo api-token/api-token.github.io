@@ -349,6 +349,46 @@ for (const [code, yaw, shoulder, projection] of [
   };
 }
 
+// The SM1 flange threads fully into the parent. Two setscrews in the
+// Ø17.78 mm nose clamp a Ø11 mm housing. STEP axis is Y with the nose at -Y.
+axialParts.AD11F = {
+  kind: 'tube',
+  name: 'SM1 adapter for Ø11 mm housings',
+  thread: 'SM1',
+  sleeved: true,
+  origin: [0, 0, 0],
+  rotationXYZ: [-90, 0, 90],
+  diameter: 26.289,
+  rest: 13.1445,
+  length: 14.986,
+  sockets: [
+    end('SM1', -2.413, 0, true),
+    {
+      type: 'tubeClamp',
+      thread: 'Ø11',
+      width: 9.906,
+      x: 2.54,
+      y: 0,
+      z: 0,
+      label: 'Front · Ø11 mm setscrew clamp',
+    },
+  ],
+};
+
+// The housing is the optic. The beam leaves the front face along +X.
+axialParts.CPS635R = {
+  kind: 'tube',
+  name: 'Collimated laser diode module',
+  head: 'laser',
+  thread: 'Ø11',
+  diameter: 11,
+  length: 58,
+  rest: 5.5,
+  center: 0,
+  faceOffset: 29,
+  sockets: [],
+};
+
 axialParts['SM1F1-250'] = {
   kind: 'tube',
   name: 'SM1 fiber clamp',
