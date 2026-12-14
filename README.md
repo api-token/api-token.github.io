@@ -144,7 +144,7 @@ sh tools/denoise.sh
 
 The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. To regenerate the mountain panorama or the wood grain, rug and prints, run `python tools/horizon.py` or `python tools/finishes.py` with NumPy and Pillow 10.4 or newer before saving the Blender scene.
 
-The prints above the sofa illustrate two-source interference, transmission through a rotating polarizer and the 350 mm focal length from the **Thin lens** example. Regenerating the prints with `tools/finishes.py` requires the P052 OpenType fonts (Roman, Italic and Bold) from [URW Base 35](https://github.com/ArtifexSoftware/urw-base35-fonts).
+The prints above the sofa illustrate [Young’s double-slit experiment](https://openstax.org/books/university-physics-volume-3/pages/3-1-youngs-double-slit-interference), the **Quarter-wave plate** example and the 350 mm focal length from **Thin lens**. The [quarter-wave plate](https://www.rp-photonics.com/waveplates.html) converts linear polarization to circular polarization when its fast axis is at 45° to the incoming electric field. Regenerating the prints with `tools/finishes.py` requires the P052 OpenType fonts (Italic and Bold) from [URW Base 35](https://github.com/ArtifexSoftware/urw-base35-fonts).
 
 The room enlarges the 1,200 × 600 mm breadboard fourfold for visibility and uses the same 48 × 24 hole pattern as the editor. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.
 

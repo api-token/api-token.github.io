@@ -156,7 +156,6 @@ def plates():
     scale = 3
     title = ImageFont.truetype("P052-Bold.otf", 54 * scale)
     formula = ImageFont.truetype("P052-Italic.otf", 32 * scale)
-    label = ImageFont.truetype("P052-Roman.otf", 34 * scale)
     image = Image.new("RGB", (1904, 544), paper)
 
     def line(points, color, width=3):
@@ -165,49 +164,77 @@ def plates():
     def disc(x, y, r, color, outline=None, width=2):
         draw.circle((x * scale, y * scale), r * scale, fill=color, outline=outline, width=width * scale)
 
-    def text(x, y, s, color, font=label):
-        draw.text((x * scale, y * scale), s, font=font, anchor="mm", fill=color)
+    def text(x, y, s, color):
+        draw.text((x * scale, y * scale), s, font=formula, anchor="mm", fill=color)
 
     def interference():
-        # Equal-amplitude, in-phase sources separated by 190 px. A path
-        # difference of one wavelength (55 px) restores full brightness.
-        y, x = np.mgrid[-169 * scale : 169 * scale, -270 * scale : 270 * scale].astype("f") / scale
-        r1, r2 = np.hypot(x + 95, y), np.hypot(x - 95, y)
-        phase = 2 * pi * (r1 - r2) / 55
-        power = np.cos(phase / 2) ** 2
-        colors = ["#0a2136", "#0e354a", "#125268", "#13757c", "#3eaaa1", "#a8d6b4", "#ffdb81", "#ffac38"]
-        palette = np.array([ImageColor.getrgb(c) for c in colors], dtype="uint8")
-        bands = (power * len(colors)).clip(0, len(colors) - 1).astype("uint8")
-        art = Image.fromarray(palette[bands])
-        plate.paste(art, (42 * scale, 43 * scale))
-        for x in (312 - 95, 312 + 95):
-            disc(x, 212, 15, ink, cream, 3)
-            disc(x, 212, 6, cream)
+        # Young's double slit. Gold marks wave crests, teal the regions where
+        # the two waves reinforce. The screen shows time-averaged intensity.
+        slit, screen, wavelength = 162, 496, 33
+        top, bottom = 141, 283
+        for x in range(slit - wavelength, 59, -wavelength):
+            line([(x, 73), (x, 351)], gold, 4)
+        for y in (top, bottom):
+            line([(58, y), (144, y)], cream)
+            line([(132, y - 8), (144, y), (132, y + 8)], cream)
 
-    def polarizer(x, degree, light):
-        text(x, 90, f"{degree}°", cream)
-        disc(x, 210, 77, light, aqua, 3)
-        a = degree * pi / 180
-        c, s = cos(a), sin(a)
+        x = np.arange((screen - slit) * scale + 1, dtype="f") / scale
+        y = np.arange(71 * scale, 353 * scale, dtype="f")[:, None] / scale
+        a = np.hypot(x, y - top) * (2 * pi / wavelength)
+        b = np.hypot(x, y - bottom) * (2 * pi / wavelength)
+        power = np.cos((a - b) / 2) ** 2
+        field = np.empty((*power.shape, 3), dtype="uint8")
+        field[:] = ImageColor.getrgb(ink)
+        field[power > 0.65] = ImageColor.getrgb("#134b57")
+        field[power > 0.9] = ImageColor.getrgb("#196565")
+        field[(np.cos(a) > 0.95) | (np.cos(b) > 0.95)] = ImageColor.getrgb(gold)
+        plate.paste(Image.fromarray(field), (slit * scale, 71 * scale))
 
-        def rotate(d, h):
-            return (x + d * c + h * s, 210 - d * s + h * c)
-
-        hatch = "#914124" if degree != 90 else "#21616e"
-        for h in range(-60, 61, 15):
-            r = sqrt(70**2 - h * h)
-            line([rotate(-r, h), rotate(r, h)], hatch, 2)
-        arrow = ink if degree == 0 else cream
-        line([rotate(-60, 0), rotate(60, 0)], arrow, 7)
-        for k in (-1, 1):
-            line([rotate(k * 46, -12), rotate(k * 60, 0), rotate(k * 46, 12)], arrow, 6)
-        text(x, 338, f"{round(100 * c * c)}%", gold)
+        for lo, hi in [(69, top - 8), (top + 8, bottom - 8), (bottom + 8, 355)]:
+            line([(slit, lo), (slit, hi)], aqua, 10)
+        line([(screen, 69), (screen, 355)], aqua, 4)
+        fringes = Image.fromarray((power[:, -1:, None] * ImageColor.getrgb(gold)).astype("uint8"))
+        plate.paste(fringes.resize((49 * scale, fringes.height)), (507 * scale, 71 * scale))
 
     def polarization():
-        # Rotate the transmission axis relative to horizontal input polarization.
-        polarizer(139, 0, "#ffb632")
-        polarizer(312, 45, "#bd792e")
-        polarizer(485, 90, "#071e30")
+        # Project the two transverse electric field components onto the print.
+        period, radius = 106, 62
+
+        def project(x, u=0, v=0):
+            return x + 0.62 * u, 212 + (x - 305) * 0.18 - 0.19 * u - v
+
+        def linear(x):
+            return project(x, 0, radius * sqrt(2) * sin(2 * pi * (x - 66) / period))
+
+        def circular(t):
+            x = 305 + period * t / (2 * pi)
+            return project(x), project(x, radius * cos(t), radius * sin(t))
+
+        line([project(60), project(566)], cream)
+        line([(553, 247), project(566), (550, 265)], cream)
+        for x in range(66, 247, 6):
+            line([project(x), linear(x)], "#bf8539")
+        line([linear(x) for x in range(66, 247)], gold, 6)
+
+        # A quarter-wave plate at 45° splits the input into equal components
+        # and delays one by a quarter cycle, giving a constant-magnitude field.
+        for x, fill, border in [(311, "#0c4d63", "#31878b"), (300, "#155565", aqua)]:
+            rim = [project(x, 111 * cos(t), 111 * sin(t)) for t in np.linspace(0, 2 * pi, 150)]
+            draw.polygon([(u * scale, v * scale) for u, v in rim], fill, outline=border, width=4 * scale)
+        line([project(300), project(300, -68, 68)], aqua, 4)
+        line([project(300, -45, 63), project(300, -68, 68), project(300, -65, 53)], aqua, 4)
+        text(289, 272, "λ/4", cream)
+
+        line([project(300), project(550)], cream)
+        for t in np.linspace(0, 3.75 * pi, 61):
+            line(circular(t), "#db9537" if cos(t) > 0 else "#427d81", 2.5)
+        # Shade the back half of each turn to distinguish the helix from a sine wave.
+        for i in range(5):
+            start, end = max(0, i - 0.5), min(3.75, i + 0.5)
+            tips = [circular(t)[1] for t in np.linspace(start * pi, end * pi, 90)]
+            line(tips, gold if i % 2 == 0 else "#d87f30", 6)
+        text(141, 335, "Linear", cream)
+        text(466, 89, "Circular", cream)
 
     def focus():
         # Plano-asphere. From the flat entrance to F every ray has the same
@@ -229,18 +256,18 @@ def plates():
             line([(65, cy + h), (x, cy + h), (557, cy - h * (557 - fx) / (fx - x))], gold, 5)
             line([(106, cy + h - 8), (119, cy + h), (106, cy + h + 8)], gold, 4)
         disc(fx, cy, 9, cream)
-        text(fx, cy - 40, "F", cream, formula)
+        text(fx, cy - 40, "F", cream)
         # Focal length dimension, measured from the rear vertex.
         for x in (vertex, fx):
             for yy in range(205, 331, 14):
                 line([(x, yy), (x, yy + 6)], aqua, 2)
             line([(x, 335), (x, 357)], aqua, 2)
         line([(vertex, 346), (fx, 346)], aqua, 2)
-        text(vertex + f / 2, 315, "f", cream, formula)
+        text(vertex + f / 2, 315, "f", cream)
 
     prints = [
         ("Interference", "I ∝ cos²(Δφ / 2)", interference),
-        ("Polarization", "T = cos² θ", polarization),
+        ("Polarization", "Δφ = π / 2", polarization),
         ("Focusing", "f = 350 mm", focus),
     ]
     for i, (name, equation, draw_art) in enumerate(prints):
