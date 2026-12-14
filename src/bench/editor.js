@@ -130,6 +130,7 @@ export function createEditor(scene, invalidate, resize) {
         layout.map((p) => (p.id === next.id ? next : p)),
         next.id,
       ),
+    update,
   );
 
   function record(before) {
@@ -412,7 +413,7 @@ export function createEditor(scene, invalidate, resize) {
   let sliderStart;
   panel.oninput = (e) => {
     const el = e.target;
-    if (el.type !== 'range') return;
+    if (el.type !== 'range' || !el.dataset.field) return;
     sliderStart ??= JSON.stringify(layout);
     const p = current(),
       k = el.dataset.field;

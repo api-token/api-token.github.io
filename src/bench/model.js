@@ -44,62 +44,70 @@ function imported(part, models, skip = 0) {
       continue;
     }
     if (!model) continue;
-    const { geometry, info } = model;
+    const { geometry, info, stage } = model;
     const kind = item.part?.kind;
-    const mesh = new THREE.Mesh(
-      geometry,
-      model.material ?? (['board', 'post', 'riser'].includes(kind) ? cadSteel : cadBlack),
-    );
-    mesh.castShadow = mesh.receiveShadow = true;
-    if (tap) {
-      const mount =
-        item.part ??
-        customPart(
-          info,
-          model.taps.find(
-            (b) => b.index === tap.index && b.side === tap.side && b.type === tap.type,
-          ),
+    const pieces = stage ? [stage.fixed, stage.carriage] : [geometry];
+    for (const piece of pieces) {
+      const mesh = new THREE.Mesh(
+        piece,
+        model.material ?? (['board', 'post', 'riser'].includes(kind) ? cadSteel : cadBlack),
+      );
+      mesh.castShadow = mesh.receiveShadow = true;
+      if (tap) {
+        const mount =
+          item.part ??
+          customPart(
+            info,
+            model.taps.find(
+              (b) => b.index === tap.index && b.side === tap.side && b.type === tap.type,
+            ),
+          );
+        mesh.quaternion.copy(mount.rotation);
+        mesh.position.fromArray(mount.origin).negate().applyQuaternion(mesh.quaternion);
+      } else if (!item.part || kind === 'board' || part.cad.face !== undefined) {
+        const up = new THREE.Vector3(...upAxes[part.cad.face ?? 0]);
+        mesh.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+        const bounds = new THREE.Box3(
+          new THREE.Vector3(...info.min),
+          new THREE.Vector3(...info.max),
         );
-      mesh.quaternion.copy(mount.rotation);
-      mesh.position.fromArray(mount.origin).negate().applyQuaternion(mesh.quaternion);
-    } else if (!item.part || kind === 'board' || part.cad.face !== undefined) {
-      const up = new THREE.Vector3(...upAxes[part.cad.face ?? 0]);
-      mesh.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
-      const bounds = new THREE.Box3(new THREE.Vector3(...info.min), new THREE.Vector3(...info.max));
-      bounds.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(mesh.quaternion));
-      bounds.getCenter(mesh.position).negate();
-      mesh.position.y = -bounds.min.y;
-    } else {
-      mesh.position.fromArray(model.origin).negate();
-      if (item.part.rotationXYZ && !model.illustrated)
-        mesh.rotation.set(...item.part.rotationXYZ.map(rad));
-      else if (item.part.rotateX && !model.illustrated) mesh.rotation.x = rad(item.part.rotateX);
-      else if (kind === 'mount') mesh.rotation.y = Math.PI / 2;
-      if (item === top && part.cad.yaw)
-        mesh.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), rad(part.cad.yaw));
-      mesh.position.applyQuaternion(mesh.quaternion);
-    }
-    if (item.angle) {
-      const up = new THREE.Vector3(0, 1, 0);
-      mesh.rotateOnWorldAxis(up, rad(item.angle));
-      mesh.position.applyAxisAngle(up, rad(item.angle));
-    }
-    mesh.position.x += item.x;
-    mesh.position.y += item.y;
-    mesh.position.z += item.z;
-    if (item.part?.pack && item.part.cage) {
-      const { holes, y } = item.part.cage;
-      for (const hole of holes) {
-        const copy = mesh.clone();
-        copy.position.add(
-          new THREE.Vector3(0, hole.y - y, hole.z).applyAxisAngle(
-            new THREE.Vector3(0, 1, 0),
-            rad(item.angle),
-          ),
-        );
-        group.add(copy);
+        bounds.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(mesh.quaternion));
+        bounds.getCenter(mesh.position).negate();
+        mesh.position.y = -bounds.min.y;
+      } else {
+        mesh.position.fromArray(model.origin).negate();
+        if (item.part.rotationXYZ && !model.illustrated)
+          mesh.rotation.set(...item.part.rotationXYZ.map(rad));
+        else if (item.part.rotateX && !model.illustrated) mesh.rotation.x = rad(item.part.rotateX);
+        else if (kind === 'mount') mesh.rotation.y = Math.PI / 2;
+        if (item === top && part.cad.yaw)
+          mesh.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), rad(part.cad.yaw));
+        mesh.position.applyQuaternion(mesh.quaternion);
       }
-    } else group.add(mesh);
+      const up = new THREE.Vector3(0, 1, 0);
+      if (piece === stage?.carriage && item.travel) {
+        const { x = 0, y = 0, z = 0, yaw = 0 } = item.travel;
+        mesh.rotateOnWorldAxis(up, rad(yaw));
+        mesh.position.applyAxisAngle(up, rad(yaw)).add(new THREE.Vector3(x, y, z));
+      }
+      if (item.angle) {
+        mesh.rotateOnWorldAxis(up, rad(item.angle));
+        mesh.position.applyAxisAngle(up, rad(item.angle));
+      }
+      mesh.position.x += item.x;
+      mesh.position.y += item.y;
+      mesh.position.z += item.z;
+      if (item.part?.pack && item.part.cage) {
+        const { holes, y } = item.part.cage;
+        for (const hole of holes) {
+          const copy = mesh.clone();
+          copy.position.add(
+            new THREE.Vector3(0, hole.y - y, hole.z).applyAxisAngle(up, rad(item.angle)),
+          );
+          group.add(copy);
+        }
+      } else group.add(mesh);
+    }
   }
   return group;
 }

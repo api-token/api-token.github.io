@@ -11,6 +11,7 @@ import { postHolders } from './postHolders.js';
 import { posts } from './posts.js';
 import { postMounts } from './postMounts.js';
 import { mirrorMounts } from './mirrorMounts.js';
+import { validTravel } from './travel.js';
 
 export const deckBounds = { x: 600, y: 300, center: 12.5 };
 export const deckCode = 'B60120L';
@@ -332,13 +333,23 @@ export function boardPattern(cad) {
 }
 
 // Project a socket through any rotations below it, in local Y-up coordinates.
+// A stage carriage first slides along its own axes, then turns about its center.
 export function seatPosition(parent, socket) {
-  const a = (parent.angle * Math.PI) / 180;
-  return {
-    x: parent.x + socket.x * Math.cos(a) + socket.z * Math.sin(a),
-    y: parent.y + socket.y,
-    z: parent.z + socket.z * Math.cos(a) - socket.x * Math.sin(a),
+  const turn = (angle, { x = 0, z = 0 }) => {
+    const a = (angle * Math.PI) / 180;
+    return [x * Math.cos(a) + z * Math.sin(a), z * Math.cos(a) - x * Math.sin(a)];
   };
+  const [cx, cz] = turn(parent.angle, parent.travel ?? {});
+  const [sx, sz] = turn(carriageAngle(parent), socket);
+  return {
+    x: parent.x + cx + sx,
+    y: parent.y + (parent.travel?.y ?? 0) + socket.y,
+    z: parent.z + cz + sz,
+  };
+}
+
+export function carriageAngle(item) {
+  return item.angle + (item.travel?.yaw ?? 0);
 }
 
 // Legacy stacks omit parents entirely. New branches reference an earlier
@@ -452,6 +463,7 @@ export function stack(cad) {
         z: offset(first[1]),
         y: part?.rest ?? 0,
         angle: 0,
+        travel: cad.travel?.[index] ?? undefined,
       });
       continue;
     }
@@ -466,7 +478,7 @@ export function stack(cad) {
     for (const foot of pair.feet ?? []) (parent.feet ??= []).push({ ...foot, index });
     for (const s of pair.inlets ?? []) used.set(s, parentIndex);
     if (part?.kind === 'rod') part = rodAssembly(parent, part, pair, items);
-    const angle = parent.angle + (pair.angle ?? turn);
+    const angle = carriageAngle(parent) + (pair.angle ?? turn);
     let insertion;
     const seat = { ...pair.seat };
     const saved = cad.depths?.[index - 1];
@@ -503,6 +515,7 @@ export function stack(cad) {
       ...seatPosition(parent, seat),
       angle,
       insertion,
+      travel: cad.travel?.[index] ?? undefined,
     });
   }
   const top = items.at(-1);
@@ -580,6 +593,14 @@ export function validMount(p) {
           Math.abs(turn) <= 180 &&
           (!mounts[cad.codes[i + 1]]?.pattern || turn % 90 === 0),
       ))
+  )
+    return false;
+  if (
+    cad.travel !== undefined &&
+    (!Array.isArray(cad.travel) ||
+      cad.travel.length !== cad.codes.length ||
+      !cad.travel.some(Boolean) ||
+      !cad.travel.every((travel, i) => validTravel(cad.codes[i], travel)))
   )
     return false;
   if (cad.taps !== undefined) {
@@ -700,8 +721,12 @@ export function attach(base, child, port, parentIndex = base.cad?.codes.length -
     const taps = (c) => c.taps ?? Array(c.codes.length).fill(null);
     cad.taps = [...taps(a), ...taps(b)];
   }
+  if (a.travel || b.travel) {
+    const travel = (c) => c.travel ?? Array(c.codes.length).fill(null);
+    cad.travel = [...travel(a), ...travel(b)];
+  }
   if (isMount && (child.angle || b.yaw !== undefined)) {
-    const relative = child.angle + (b.yaw ?? 0) - base.angle - parent.angle;
+    const relative = child.angle + (b.yaw ?? 0) - base.angle - carriageAngle(parent);
     cad.yaw = wrap(relative);
   }
   const angle = a.codes.length === 1 && a.yaw ? wrap(base.angle + a.yaw) : base.angle;
@@ -712,6 +737,7 @@ export function attach(base, child, port, parentIndex = base.cad?.codes.length -
 export function detachTop(cad) {
   const next = { codes: cad.codes.slice(0, -1) };
   if (cad.taps?.slice(0, -1).some(Boolean)) next.taps = cad.taps.slice(0, -1);
+  if (cad.travel?.slice(0, -1).some(Boolean)) next.travel = cad.travel.slice(0, -1);
   for (const key of ['ports', 'turns', 'depths', 'inlets']) {
     const values = cad[key]?.slice(0, -1);
     if (values?.some((v) => (key === 'depths' || key === 'inlets' ? v != null : !!v)))
