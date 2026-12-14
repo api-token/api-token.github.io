@@ -200,8 +200,15 @@ def architecture():
     panel(plaster, (-5.91, -6, 0), (0, 12, 0), (0, 0, 4.66))
     panel(plaster, (-6, 5.91, 0), (3, 0, 0), (0, 0, 4.66))
     panel(plaster, (5.91, -1.5, 0), (0, -4.5, 0), (0, 0, 4.66))
-    for z, h, m in ((0.44, 0.88, walnut), (0.88, 0.07, oak), (0.1, 0.19, teak), (4.2, 0.32, walnut)):
-        slab(m, 0, -5.86, z, 11.8, 0.14, h)
+    # Butt the boards together vertically and at the corners to avoid coplanar faces.
+    for bottom, top, m in (
+        (0, 0.195, teak),
+        (0.195, 0.845, walnut),
+        (0.845, 0.915, oak),
+        (4.04, 4.36, walnut),
+    ):
+        z, h = (bottom + top) / 2, top - bottom
+        slab(m, 0, -5.86, z, 2 * 5.79, 0.14, h)
         slab(m, -5.86, 0, z, 0.14, 11.8, h)
         slab(m, 5.86, -3.7, z, 0.14, 4.45, h)
     for i in range(25):

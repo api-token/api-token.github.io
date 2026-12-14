@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { deckBounds } from '../src/bench/mounts.js';
 
@@ -10,6 +11,19 @@ const { scene } = await new GLTFLoader().parseAsync(
   '',
 );
 const shell = scene.getObjectByName('Architecture');
+
+test('the wall trim has a single exposed surface along the paneling and at corners', () => {
+  // Probe just the trim, stopping before the plaster behind it.
+  const probe = (origin, direction) => {
+    const ray = new Raycaster(new Vector3(...origin), new Vector3(...direction), 0, 0.15);
+    assert.equal(ray.intersectObject(shell).length, 1, `trim at ${origin}`);
+  };
+  for (const height of [0.1, 0.86]) {
+    probe([-4, height, 5.7], [0, 0, 1]);
+    for (const side of [-1, 1]) probe([side * 5.7, height, 4], [side, 0, 0]);
+  }
+  for (const side of [-1, 1]) probe([side * 5.83, 1, 5.85], [0, -1, 0]);
+});
 
 test('the Blender export supplies both texture layers, lit furnishings and live display surfaces', () => {
   for (const obj of [shell, scene.getObjectByName('Readout'), scene.getObjectByName('Fringes')]) {
