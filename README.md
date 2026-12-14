@@ -4,13 +4,13 @@ Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere
 
 ## Build an experiment
 
-A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The board and common hardware have built-in illustrations. **Thorlabs parts → Choose folder** adds your local CAD library. Local STEP meshes replace the corresponding illustrations.
+A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The board and common hardware have built-in illustrations. **Thorlabs parts → Choose folder** adds your local CAD library. Catalog previews use local STEP meshes. The bench uses movable illustrations for supported stages and kinematic mounts because the imported mesh is rigid.
 
 Choose **Laser** in the tray and tap a free hole to place a 1 mW source with its mount, post and holder. The red band is near the output end. Select the barrel to change power, wavelength, beam width or polarization. Setting power to zero leaves the source in place and switches off its beam. The same laser is available through **Simulated optical function** on a compatible mount.
 
 Choose a part and tap a hole. Hover over a component to highlight it and pause briefly to open its controls. Click or tap to select it immediately. The selection stays active when you move to the inspector. For a hidden part, Shift-click the stack to cycle through its components or use the numbered selector in the inspector.
 
-Drag any part to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
+Drag the fixed body to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
 
 Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. **Top view** looks straight down for alignment. **Fit** restores the original view.
 
@@ -37,6 +37,12 @@ The green rings show compatible connections throughout the selected assembly. Se
 - **Cage** — Try **TR30/M → CP02/M → ER2-P4 → CP33/M**. A pack places four rods together. Four individual rods of equal length also work. Select the rod set to add another plate and adjust **Plate center** to move it. SR rods fit the 16 mm pattern. ER rods fit 30 or 60 mm patterns. **SP05/M** and **LCP33/M** bridge different spacings.
 - **Empty tubes** — Choose a free SM1 face on **CP02/M** for **SM1L10**, or use **SM1A2** to step up to **SM2L10**. **TR30/M → SM1RC/M → SM1L10** holds the barrel in a slip ring with adjustable **Tube offset**. Threaded fits assume that any obstructing retaining rings have been moved.
 
+### Adjust components in 3D
+
+Drag a knob, carriage, post, carrier, iris lever or optical dial. Drag up or right to increase travel or raise a post. Select a component and drag the labeled controls at the bottom of the view to reach every axis, including those hidden by other parts. **Joint** changes the mounting orientation, **Mount** turns the optic on its post and **Base** rotates the whole assembly. Use the inspector for exact values.
+
+The TTR001 illustration allows ±2° of pitch and roll and ±5° of yaw. GNL and XRNG goniometers tilt by up to 5° around the center of the mounting plane. These pivots, limits and screw turns are illustrative. A single-axis goniometer tilts along its local X axis. Turn its base 90° to tilt across the other axis.
+
 ### Stack stages
 
 Choose **DTS25/M** from the tray and tap a free area of the board. Choose **RP01/M** and hover over the slide. The green preview aligns the four clearance holes with the M6 taps. Click to attach. Use the rotation selector to turn the upper stage without turning the slide. Add **TR30/M** at the center or **LMR1/M** on a side tap. The mounting-hole selector moves the upper part and everything attached to it.
@@ -57,11 +63,13 @@ Each **Simulated optical function** has its own 3D illustration. Hover to see th
 
 Turn the pass or fast axis to move the white index marks. The violet band identifies a quarter-wave plate and amber identifies a half-wave plate. Adjust the iris to move the blades and lever. Switching the focal length sign changes the lens curvature.
 
-Self-contained heads and the kinematic mirror illustration on a lens cell replace the upper mount visually. Choose **None** to see the original mount, including its local STEP mesh when available. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
+Self-contained heads and mirror inserts replace the upper mount visually. Choose **None** to see the empty mount. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
 
-The laser output window sits at the mount aperture. Light travels in a horizontal plane at each source’s height. The tracer uses the aperture chord at that height and approximates the housing as a circular rim. Empty mounts have no optical effect.
+Drag the upper knob on the L-shaped mirror mount to adjust pitch and the lower knob to adjust yaw. Each turns the mirror up to 3° in either direction. Set both angles to zero in the inspector to restore alignment.
 
-The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. Stage travel, full mesh collisions, screw engagement, tool access and support under overhangs remain unchecked. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
+The laser launches a line of rays in the local frame of its aperture. Reflections can steer those rays above or below the launch height. The tracer checks each ray against circular apertures and housing rims. Detector spot width measures the horizontal spread. Empty mounts have no optical effect.
+
+The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. Full mesh collisions during travel, screw engagement, tool access and support under overhangs remain unchecked. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
 
 ### Try an interferometer
 

@@ -1,6 +1,6 @@
 import { library } from '../mechanics/library.js';
 import { opticalReference } from './opticalHeads.js';
-import { benchCatalog, readBenchModel } from './models.js';
+import { benchCatalog, prepareArticulation, readBenchModel } from './models.js';
 import { catalogTap, matchesModel, mountingPoints } from './mountingPoints.js';
 import { cubeTaps } from './postMounts.js';
 import { datum } from '../mechanics/cad.js';
@@ -10,7 +10,6 @@ import {
   inserts,
   faces,
   availableJoint,
-  rotatedPort,
   assemblyLimit,
   stack,
   tapAt,
@@ -26,7 +25,7 @@ import {
 import { makePart, parts } from './layout.js';
 import { createPreview } from './preview.js';
 import { categories } from './categories.js';
-import { motions } from './travel.js';
+import { insertionPosition, jointRotation, stageAxes, stagePosition } from './adjustments.js';
 
 const $ = (id) => document.getElementById(id);
 const featured = [
@@ -262,6 +261,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           const part = mounts[code];
           if (part && part.kind !== 'board' && !model.illustrated)
             model.origin = datum(part, model.info);
+          prepareArticulation(code, model);
           models.set(code, model);
         })
         .catch((e) => {
@@ -491,6 +491,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       select.value = value;
       select.onchange = () => fn(select.value);
       box.append(select);
+      return select;
     }
     const { codes } = p.cad;
     const { items, top, opening, center } = stack(p.cad);
@@ -498,6 +499,12 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     const apply = (cad, type = p.type) => {
       const { id, x, y, angle } = p;
       const next = p.type === type ? { ...p } : makePart(id, type, x, y, { angle });
+      if (type !== p.type && cad === p.cad && stageAxes(top.code).some((a) => a.key === 'tip')) {
+        for (const key of ['tip', 'tilt']) {
+          if (type === 'mirror') next[key] = top.travel?.[key] ?? 0;
+          cad = stagePosition(cad, top.index, key, p[key]);
+        }
+      }
       next.cad = cad;
       if (type === 'laser') next.width = Math.min(next.width, Math.floor(opening));
       if (type === 'iris') next.opening = Math.min(next.opening, Math.floor(opening));
@@ -507,7 +514,8 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     const tap = tapAt(p.cad, index);
     const title = name(item.code) || model?.info.title;
     if (title) note(title);
-    stageControls(p, item, apply, box);
+    if (model?.articulated) note('Bench motion uses an articulated illustration.');
+    if (item !== top || p.type !== 'mirror') stageControls(p, item, apply, box);
     if (index > 0) {
       const i = index - 1;
       const parent = items[item.parentIndex];
@@ -522,33 +530,15 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         parent.part.sockets[item.port].type === 'fork'
       )
         note(parent.code + ' → ' + child + ' · ' + pair.screw);
-      if (
-        !pair.locked &&
-        (item.part?.kind === 'stage' ||
-          item.part?.slot ||
-          (item.part?.kind === 'mount' && (item.part.center == null || item !== top)) ||
-          tap?.point)
-      ) {
-        const step = pair.holes ? 90 : 45;
-        const angles = Array.from({ length: 360 / step + 1 }, (_, i) => i * step - 180).filter(
-          (v) => rotatedPort(parent, item, v) !== -1,
-        );
-        const current = p.cad.turns?.[i] ?? 0;
-        if (!angles.includes(current)) angles.push(current);
-        choice(
+      const joint = jointRotation(p.cad, items, item);
+      if (joint) {
+        const rotation = choice(
           'Joint rotation ' + index,
-          angles.map((angle) => [angle, child + ' · ' + angle + '°']),
-          p.cad.turns?.[i] ?? 0,
-          (v) => {
-            const turns = p.cad.turns?.slice() ?? Array(codes.length - 1).fill(0);
-            turns[i] = +v;
-            const port = rotatedPort(parent, item, +v);
-            if (port === item.port) return apply({ ...p.cad, turns });
-            const ports = p.cad.ports?.slice() ?? Array(codes.length - 1).fill(0);
-            ports[i] = port;
-            apply({ ...p.cad, turns, ports });
-          },
+          joint.angles.map((angle) => [angle, child + ' · ' + angle + '°']),
+          joint.value,
+          (v) => apply(joint.turn(+v)),
         );
+        rotation.dataset.motion = 'joint';
       }
       if (parent.part.kind !== 'rail') {
         const seats = parent.part.sockets
@@ -619,6 +609,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = 'number';
+      input.dataset.motion = 'depth';
       input.min = minimum;
       input.max = maximum;
       input.step = 'any';
@@ -628,12 +619,9 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           input.value = depth;
           return;
         }
-        const { depth: legacy, ...cad } = p.cad;
-        const depths = items
-          .slice(1)
-          .map((part) => (part === item ? input.valueAsNumber : (part.insertion?.depth ?? null)));
+        const next = insertionPosition(p.cad, items, index, input.valueAsNumber);
         input.value = depth;
-        apply({ ...cad, depths });
+        apply(next);
       };
       label.append(item.insertion.label ?? 'Insertion (mm)', input);
       box.append(label);
@@ -647,11 +635,16 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           ' mm clear',
       );
       if (codes.length === 1 && available(kit(top.code)))
-        action('Add holder & post', () => apply({ ...kit(top.code), yaw: p.cad.yaw ?? 0 }));
+        action('Add holder & post', () => {
+          const cad = { ...kit(top.code), yaw: p.cad.yaw ?? 0 };
+          if (top.travel) cad.travel = [null, null, top.travel];
+          apply(cad);
+        });
       if (codes.length > 1) {
         const label = document.createElement('label');
         const input = document.createElement('input');
         input.type = 'number';
+        input.dataset.motion = 'mount';
         input.min = -180;
         input.max = 180;
         input.step = 'any';
@@ -736,30 +729,17 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   // releasing records a single undo step.
   function stageControls(p, item, apply, box) {
     const original = p.cad;
-    const moved = (axis, value) => {
-      const travel = original.travel?.slice() ?? Array(original.codes.length).fill(null);
-      const own = { ...travel[item.index] };
-      if (value) own[axis] = value;
-      else delete own[axis];
-      travel[item.index] = Object.keys(own).length ? own : null;
-      const { travel: _, ...cad } = original;
-      return travel.some(Boolean) ? { ...cad, travel } : cad;
-    };
-    for (const { axis, min, max } of motions(item.code)) {
-      const turn = axis === 'yaw';
-      const axisName = turn
-        ? 'Rotation'
-        : axis === 'y'
-          ? 'Lift'
-          : motions(item.code).filter((m) => m.axis === 'x' || m.axis === 'z').length > 1
-            ? (axis === 'x' ? 'X' : 'Y') + ' travel'
-            : 'Travel';
+    const moved = (axis, value) => stagePosition(original, item.index, axis, value);
+    for (const { key: axis, label: axisName, min, max, step, unit: symbol } of stageAxes(
+      item.code,
+    )) {
       const title = item.code + ' · ' + axisName;
       const value = item.travel?.[axis] ?? 0;
       const field = document.createElement('div');
       field.className = 'field';
       const attrs = (input) => {
-        Object.assign(input, { min, max, step: turn ? 0.1 : 0.01, value });
+        Object.assign(input, { min, max, step, value });
+        input.dataset.motion = axis;
         input.setAttribute('aria-label', title);
       };
       const number = document.createElement('input');
@@ -769,7 +749,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       range.type = 'range';
       attrs(range);
       const unit = document.createElement('span');
-      unit.textContent = turn ? '°' : 'mm';
+      unit.textContent = symbol;
       const label = document.createElement('label');
       label.append(number, unit);
       const row = document.createElement('div');

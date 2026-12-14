@@ -16,6 +16,7 @@ import {
   validLayout,
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
+import { adjustments, dragValue } from './adjustments.js';
 import { createCatalog } from './catalog.js';
 import {
   attach,
@@ -26,6 +27,7 @@ import {
   boardPattern,
   onBoard,
   looseOnly,
+  validMount,
   tapAt,
   mounts,
 } from './mounts.js';
@@ -364,7 +366,7 @@ export function createEditor(scene, invalidate, resize) {
 
   function opticalProperties(p) {
     const keys = Object.keys(controls).filter(
-      (key) => key in p && key !== 'phase' && key !== 'piston' && key !== 'angle',
+      (key) => key in p && !['phase', 'piston', 'angle'].includes(key),
     );
     return `
       ${p.type === 'phase' ? '<p>Sweep from 0° to 180° to swap the outputs of a balanced interferometer.</p>' : ''}
@@ -380,6 +382,23 @@ export function createEditor(scene, invalidate, resize) {
 
   function properties() {
     const p = current();
+    const handles = $('adjustments');
+    handles.replaceChildren();
+    if (p) {
+      for (const { key, label } of adjustments(p, component)) {
+        const handle = document.createElement('button');
+        handle.dataset.adjust = key;
+        handle.textContent = '↔ ' + label;
+        handle.title = 'Drag to adjust ' + label;
+        handle.onclick = () => {
+          const field =
+            panel.querySelector('[data-motion="' + key + '"]') ??
+            panel.querySelector('[data-field="' + key + '"]');
+          field?.focus();
+        };
+        handles.append(handle);
+      }
+    }
     hint();
     document.querySelectorAll('#palette button').forEach((b) => {
       const active =
@@ -685,14 +704,20 @@ export function createEditor(scene, invalidate, resize) {
     tip.style.left = e.offsetX + 'px';
     tip.style.top = e.offsetY + 'px';
     tip.style.transform = `translate(${x}, ${y})`;
-    if (hovered?.id !== hit.id || hovered.index !== hit.index) {
+    if (
+      hovered?.id !== hit.id ||
+      hovered.index !== hit.index ||
+      hovered.adjuster !== hit.adjuster
+    ) {
       hovered = hit;
-      tip.textContent = componentName(
-        layout.find((p) => p.id === hit.id),
-        hit.index,
-      );
+      const part = layout.find((p) => p.id === hit.id);
+      const control =
+        hit.adjuster && adjustments(part, hit.index).find((a) => a.key === hit.adjuster);
+      tip.textContent = control
+        ? control.label + ' · Drag up or right'
+        : componentName(part, hit.index);
       tip.hidden = false;
-      surface.style.cursor = 'pointer';
+      surface.style.cursor = hit.adjuster ? 'ns-resize' : 'pointer';
       focusComponent();
       invalidate();
     }
@@ -714,6 +739,7 @@ export function createEditor(scene, invalidate, resize) {
   surface.addEventListener(
     'pointerdown',
     (e) => {
+      if (drag?.adjuster) return e.stopImmediatePropagation();
       tappedBoard = false;
       clearHover();
       if (e.button !== 0 || !e.isPrimary) return;
@@ -736,7 +762,8 @@ export function createEditor(scene, invalidate, resize) {
         replace([...layout, p], p.id);
         return;
       }
-      const hit = board.pick(ray);
+      const handle = e.target.dataset.adjust;
+      const hit = handle ? { id: selected, index: component, adjuster: handle } : board.pick(ray);
       const p =
         layout.find((q) => q.id === hit?.id) ||
         layout.find((q) => Math.hypot(q.x - point.x, q.y - point.y) <= 11);
@@ -749,10 +776,15 @@ export function createEditor(scene, invalidate, resize) {
           select(p.id, null, (start + count - 1) % count);
           return;
         }
-        select(p.id, null, hit?.index ?? 0);
+        if (!handle) select(p.id, null, hit?.index ?? 0);
+        const adjuster =
+          hit?.adjuster && adjustments(p, component).find((a) => a.key === hit.adjuster);
         surface.setPointerCapture(e.pointerId);
+        if (adjuster) surface.style.cursor = handle ? 'ew-resize' : 'ns-resize';
         drag = {
           id: e.pointerId,
+          adjuster,
+          handle: handle ? e.target : null,
           dx: point.x - p.x,
           dy: point.y - p.y,
           before: JSON.stringify(layout),
@@ -768,8 +800,32 @@ export function createEditor(scene, invalidate, resize) {
   };
   surface.onpointermove = (e) => {
     if (!e.isPrimary) return;
+    if (drag?.adjuster) {
+      if (drag.id !== e.pointerId) return;
+      const control = drag.adjuster;
+      const dx = e.clientX - drag.startX;
+      const dy = drag.startY - e.clientY;
+      if (drag.horizontal === undefined) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 2) return;
+        drag.horizontal = Math.abs(dx) > Math.abs(dy);
+      }
+      const value = dragValue(control, drag.horizontal ? dx : dy);
+      const p = current();
+      if (value === drag.lastValue) return;
+      const next = control.change(value);
+      const trial = { ...p, ...next };
+      if (!validMount(trial) || !fits(layout, trial)) return;
+      drag.lastValue = value;
+      Object.assign(p, next);
+      const attr = next.cad ? 'data-motion' : 'data-field';
+      for (const input of panel.querySelectorAll('[' + attr + '=' + control.key + ']'))
+        input.value = value;
+      $('hint').textContent = control.label + ' · ' + value + control.unit;
+      update();
+      return;
+    }
     if (!placing && !drag) {
-      if (e.shiftKey) return clearHover();
+      if (e.shiftKey || e.target.dataset.adjust) return clearHover();
       if (e.pointerType === 'touch' || e.buttons) return;
       gridPoint(e);
       return hover(board.pick(ray), e);
@@ -836,6 +892,7 @@ export function createEditor(scene, invalidate, resize) {
     surface.onpointercancel =
       (e) => {
         if (drag?.id !== e.pointerId) return;
+        if (drag.adjuster) surface.style.cursor = '';
         if (e.type === 'pointerup' && join && !join.error) return connect(join, true);
         if (e.type !== 'pointerup' || drag.invalid || join?.error) {
           const message = join?.error ?? (drag.invalid ? 'Choose unoccupied board holes.' : '');
@@ -846,6 +903,10 @@ export function createEditor(scene, invalidate, resize) {
           return;
         }
         record(drag.before);
+        if (drag.adjuster) {
+          catalog.inspect(current(), component);
+          if (drag.handle && drag.horizontal === undefined) drag.handle.click();
+        }
         showTargets(null);
         drag = null;
         hint();
@@ -916,7 +977,7 @@ export function createEditor(scene, invalidate, resize) {
       return;
     }
     if (e.key === 'Escape') return placing ? select(null) : toggle(false);
-    if (e.target.matches('input,select')) return;
+    if (drag?.adjuster || e.target.matches('input,select')) return;
     if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
       e.preventDefault();
       undo();
