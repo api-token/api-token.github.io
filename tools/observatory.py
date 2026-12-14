@@ -371,9 +371,9 @@ def rounded_rect(w, h, radius, segments):
             yield sx * (w / 2 - radius) + radius * cos(a), sy * (h / 2 - radius) + radius * sin(a)
 
 
-def join_rings(bm, inner, outer):
+def join_rings(bm, inner, outer, *, smooth=False):
     for i in range(len(inner)):
-        bm.faces.new((inner[i - 1], outer[i - 1], outer[i], inner[i]))
+        bm.faces.new((inner[i - 1], outer[i - 1], outer[i], inner[i])).smooth = smooth
 
 
 def rounded_plate(mat, x, y, w, d, profile, radius=0.012, segments=3):
@@ -435,6 +435,29 @@ def keyboard():
             rounded_plate(mat, x, y, w, pitch, keycap, radius=0.002, segments=1)
 
 
+def mouse():
+    x, y = -1.59, 4.79
+    rounded_plate(black, x, y, 0.094, 0.160, ((0, 0.941), (0.003, 0.925)), radius=0.043)
+    bm = mesh(paper)
+    prev = None
+    for w, d, offset, z in (
+        (0.032, 0.048, -0.022, 0.988),
+        (0.072, 0.104, -0.017, 0.980),
+        (0.096, 0.146, -0.007, 0.963),
+        (0.100, 0.168, 0, 0.940),
+    ):
+        outline = rounded_rect(w, d, w * 0.46, 5)
+        ring = [bm.verts.new((x + dx, y + offset + dy, z)) for dx, dy in outline]
+        if prev is None:
+            bm.faces.new(ring).smooth = True
+        else:
+            join_rings(bm, prev, ring, smooth=True)
+        prev = ring
+    shaft(black, (x, y + 0.035, 0.980), (x, y + 0.066, 0.963), 0.0016, 8)
+    shaft(black, (x, y + 0.066, 0.963), (x, y + 0.084, 0.940), 0.0016, 8)
+    shaft(black, (x - 0.006, y + 0.028, 0.977), (x + 0.006, y + 0.028, 0.977), 0.015)
+
+
 def workstation():
     for x in [-0.1, 0.65]:
         post(black, x, 5.25, 0.94, 0.61, 0.046)
@@ -468,6 +491,7 @@ def workstation():
     # Center the monitor and keyboard on the stool.
     monitor()
     keyboard()
+    mouse()
     light((-2, 5.04, 1.48), (-2, 4.56, 0.87), 18, (0.26, 0.59, 1), 0.9)
 
     post(black, -2, 3.7, 0.03, 0.44, 0.05)
