@@ -1,6 +1,6 @@
 import os
 from itertools import pairwise
-from math import cos, pi, radians, sin, sqrt
+from math import cos, pi, radians, sin, sqrt, tau
 from pathlib import Path
 from random import Random
 
@@ -64,6 +64,11 @@ brass = material("Brass", "f1b965", 0.72, 0.32)
 bronze = material("Bronze", "ad6b36", 0.63, 0.38)
 paper = material("Vellum", "ecdaba")
 glass = material("Lens", "244768", 0.82, 0.12)
+ivory = material("Porcelain", "fff6dd", 0.08, 0.26)
+celadon = material("Celadon", "63b4a5", 0.16, 0.22)
+maple = material("Maple", "e2a659")
+rosewood = material("Rosewood", "793426", 0.05, 0.35)
+persimmon = material("Persimmon", "ff541c")
 warm = material("Filament", "ffaf55", emit=2.2)
 opal = material("Opaline", "ffc28e", emit=1.49)
 display = material("Fringes", "42100b", emit=1)
@@ -428,10 +433,10 @@ def monitor():
     bm.faces.new(prev[::-1])
 
 
-def place_on_desk(build, x, y, degrees):
+def place_prop(build, position, degrees):
     existing = {v for bm in geometry.values() for v in bm.verts}
     build()
-    transform = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(radians(degrees), 4, "Z")
+    transform = Matrix.Translation(position) @ Matrix.Rotation(radians(degrees), 4, "Z")
     for bm in geometry.values():
         verts = [v for v in bm.verts if v not in existing]
         if verts:
@@ -514,8 +519,8 @@ def workstation():
             block(brass, (x, desk_y - 0.44, z + 0.035), (0.31, 0.052, 0.018))
 
     monitor()
-    place_on_desk(keyboard, -2.035, desk_y - 0.30, -5)
-    place_on_desk(mouse, -1.60, desk_y - 0.25, 12)
+    place_prop(keyboard, (-2.035, desk_y - 0.30, 0), -5)
+    place_prop(mouse, (-1.60, desk_y - 0.25, 0), 12)
     light((-2, desk_y - 0.04, 1.48), (-2, desk_y - 0.52, 0.87), 18, (0.26, 0.59, 1), 0.9)
 
     post(black, -2, 3.7, 0.03, 0.44, 0.05)
@@ -921,6 +926,63 @@ def library():
     slab(walnut, -5.55, 0.32, 3.62, 0.61, 7.72, 0.14)
 
 
+def slr_camera():
+    block(rubber, (0, 0, 0.064), (0.225, 0.084, 0.12), 0.014)
+    block(silver, (0, 0, 0.006), (0.223, 0.083, 0.012), 0.005)
+    block(silver, (0, 0, 0.116), (0.226, 0.086, 0.029), 0.007)
+    block(black, (0.081, -0.042, 0.057), (0.046, 0.035, 0.093), 0.012)
+    block(silver, (0, -0.004, 0.135), (0.085, 0.076, 0.018), 0.006)
+    for side in (-1, 1):
+        shaft(steel, (0.039 * side, 0.024, 0.13), (0.019 * side, 0.024, 0.16), 0.005, 10)
+        shaft(bronze, (0.103 * side, -0.042, 0.107), (0.103 * side, -0.052, 0.107), 0.007)
+        torus(silver, (0.112 * side, -0.049, 0.103), 0.009, 0.0018, True, 16)
+
+    bm = mesh(silver)
+    base, top = [
+        [bm.verts.new((x, y, z)) for x, y in ((-w, -0.045), (w, -0.045), (w, 0.031), (-w, 0.031))]
+        for w, z in ((0.044, 0.134), (0.022, 0.161))
+    ]
+    join_rings(bm, top, base)
+    bm.faces.new(top)
+    block(black, (0, 0, 0.163), (0.034, 0.04, 0.004))
+    for x in (-0.015, 0.015):
+        block(silver, (x, 0, 0.166), (0.006, 0.04, 0.004))
+    for x, r in ((-0.081, 0.019), (0.056, 0.016), (0.092, 0.009)):
+        post(black, x, 0, 0.13, 0.012, r, 20)
+        post(silver, x, 0, 0.142, 0.004, r * 0.95, 20)
+        post(black, x, 0, 0.146, 0.0008, r * 0.64)
+        for i in range(12):
+            a = i * pi / 6
+            post(paper, x + 0.81 * r * cos(a), 0.81 * r * sin(a), 0.146, 0.0004, 0.00075, 6)
+
+    for mat, start, end, radius in (
+        (silver, 0.04, 0.054, 0.057),
+        (rubber, 0.054, 0.125, 0.052),
+        (steel, 0.064, 0.069, 0.053),
+        (black, 0.076, 0.1, 0.053),
+        (silver, 0.11, 0.114, 0.053),
+        (rubber, 0.125, 0.138, 0.055),
+        (glass, 0.138, 0.139, 0.039),
+    ):
+        shaft(mat, (-0.009, -start, 0.063), (-0.009, -end, 0.063), radius, 32)
+    for i in range(56):
+        a = i * tau / 56
+        x, z = -0.009 + 0.053 * cos(a), 0.063 + 0.053 * sin(a)
+        shaft(rubber, (x, -0.076, z), (x, -0.1, z), 0.0016, 6)
+    center = (-0.009, -0.139, 0.063)
+    for radius, mat in ((0.049, steel), (0.041, rubber), (0.034, black), (0.025, rubber)):
+        torus(mat, center, radius, 0.0014, True, 32)
+    globe(glass, center, 1, 8, 24, Matrix.Diagonal((0.024, 0.005, 0.024)))
+    glint = Euler((0, 0.6, 0)).to_matrix() @ Matrix.Diagonal((0.006, 0.001, 0.003))
+    globe(silver, (-0.016, -0.1435, 0.071), 1, 6, 12, glint)
+    shaft(persimmon, (-0.066, -0.042, 0.093), (-0.066, -0.047, 0.093), 0.006)
+
+    post(rubber, 0.165, -0.057, 0, 0.012, 0.055, 32)
+    torus(black, (0.165, -0.057, 0.012), 0.048, 0.002, count=32)
+    for side in (-1, 1):
+        block(black, (0.165 + side * 0.026, -0.057, 0.013), (0.019, 0.052, 0.005), 0.002)
+
+
 def desk_details():
     slab(walnut, -4.41, 5.8, 2.53, 1.81, 0.127, 2.21)
     slab(oak, -4.41, 5.723, 2.53, 1.74, 0.045, 2.14)
@@ -995,6 +1057,97 @@ def seat(y, count):
         cushion(linen, (x - 0.338, y - w / 2 + 0.79, 0.755), (0.22, 0.55, 0.35), (0, 0.28, -0.27))
 
 
+def turned_profile(mat, x, y, profile, sides):
+    bm = mesh(mat)
+    circle = [(cos(i * tau / sides), sin(i * tau / sides)) for i in range(sides)]
+    prev = None
+    for radius, z in profile:
+        ring = [bm.verts.new((x + radius * dx, y + radius * dy, z)) for dx, dy in circle]
+        if prev is None:
+            bm.faces.new(ring[::-1])
+        else:
+            join_rings(bm, ring, prev, smooth=True)
+        prev = ring
+    bm.faces.new(prev)
+
+
+def go_board():
+    foot = ((0.011, 0), (0.016, 0.007), (0.018, 0.016), (0.016, 0.023))
+    for x in (-0.12, 0.12):
+        for y in (-0.12, 0.12):
+            turned_profile(walnut, x, y, foot, 12)
+    block(walnut, (0, 0, 0.031), (0.332, 0.349, 0.021), 0.005)
+    block(maple, (0, 0, 0.052), (0.332, 0.349, 0.027), 0.004)
+    board_top = 0.052 + 0.027 / 2
+    line_height = 0.0003
+    for i in range(-4, 5):
+        block(walnut, (0.036 * i, 0, board_top + line_height / 2), (0.002, 0.306, line_height))
+        block(walnut, (0, 0.038 * i, board_top + line_height), (0.29, 0.002, 2 * line_height))
+    for x, y in ((-2, -2), (2, 2), (2, -2), (-2, 2), (0, 0)):
+        post(rubber, x * 0.036, y * 0.038, board_top + 2 * line_height, line_height, 0.0034, 12)
+    stones = (
+        (rubber, ((-2, -2), (2, 2), (-2, -1), (-2, 0), (-1, 1), (3, -1), (1, -2), (2, 1), (0, 2))),
+        (ivory, ((-2, 2), (2, -2), (-1, -2), (-1, -1), (0, 0), (1, 1), (1, 2), (2, -1))),
+    )
+    shape = Matrix.Diagonal((0.0168, 0.0168, 0.0086))
+    for mat, points in stones:
+        for x, y in points:
+            globe(mat, (x * 0.036, y * 0.038, 0.074), 1, 8, 16, shape)
+
+
+def poppies():
+    vase = (
+        (0.063, 0), (0.067, 0.009), (0.067, 0.019), (0.086, 0.055), (0.095, 0.11),
+        (0.093, 0.135), (0.082, 0.156), (0.058, 0.18), (0.037, 0.194), (0.032, 0.222),
+        (0.032, 0.252), (0.04, 0.257), (0.04, 0.263), (0.028, 0.263), (0.026, 0.207),
+    )
+    turned_profile(celadon, 0, 0, vase, 36)
+    torus(brass, (0, 0, 0.016), 0.066, 0.002)
+    torus(brass, (0, 0, 0.26), 0.04, 0.002)
+    torus(green, (0, 0, 0.208), 0.035, 0.003)
+    for i in range(9):
+        torus(celadon, (0, 0, 0.088 + i * 0.005), 0.095 - (5 - i) ** 2 * 0.00024, 0.001)
+
+    flowers = (
+        (-0.166, 0.018, 0.436, 0.92, persimmon),
+        (0.015, 0.046, 0.584, 1, clay),
+        (0.126, 0.025, 0.502, 0.83, gold),
+        (-0.044, -0.052, 0.464, 0.82, ivory),
+        (0.093, -0.073, 0.39, 0.8, persimmon),
+        (-0.117, 0.03, 0.535, 0.46, None),
+    )
+    random = Random(8)
+    _, sage, myrtle = leaves
+    for j, (x, y, z, scale, color) in enumerate(flowers):
+        def branch(t):
+            return Vector((x * t**1.5, y * t, 0.207 + (z - 0.207) * (1.38 * t - 0.38 * t * t)))
+
+        stem = [branch(i / 10) for i in range(11)]
+        for a, b in pairwise(stem):
+            shaft(myrtle, a, b, 0.0024, 6)
+        for t in (0.32, 0.56):
+            angle = random.uniform(0, tau)
+            d = Vector((0.05 * cos(angle), 0.05 * sin(angle), 0.048))
+            shape = Euler((0, 0.82, angle)).to_matrix() @ Matrix.Diagonal((0.017, 0.006, 0.042))
+            globe(sage if j % 2 else myrtle, branch(t) + d * 0.48, 1, 6, 12, shape)
+        tip = stem[-1]
+        if color is None:
+            bud = Euler((0, -0.56, 0)).to_matrix() @ Matrix.Diagonal((0.012, 0.014, 0.026))
+            globe(sage, tip, 1, 8, 12, bud)
+            continue
+        rot = Euler((random.uniform(0.4, 1.25), random.uniform(-0.36, 0.36), random.uniform(-0.75, 0.75))).to_matrix()
+        for i in range(6):
+            a = i * tau / 6 + j
+            center = tip + rot @ Vector((0.024 * cos(a), 0.024 * sin(a), 0.017 if i % 2 else 0.012)) * scale
+            shape = rot @ Euler((0, -0.44, a)).to_matrix() @ Matrix.Diagonal((0.029, 0.027, 0.008))
+            globe(color, center, scale, 6, 12, shape)
+        globe(rubber, tip + rot @ Vector((0, 0, 0.016 * scale)), 0.012 * scale, 6, 12)
+        for i in range(9):
+            a = i * tau / 9
+            center = tip + rot @ Vector((0.012 * cos(a), 0.012 * sin(a), 0.02)) * scale
+            globe(gold, center, 0.002 * scale, 4, 6)
+
+
 def lounge():
     seat(-3.68, 3)
     seat(0.26, 1)
@@ -1053,6 +1206,47 @@ def door_pull(x, face):
     for lower, upper in pairwise(rings):
         for j in range(16):
             bm.faces.new((lower[j - 1], lower[j], upper[j], upper[j - 1])).smooth = True
+
+
+def radio():
+    for x in (-0.141, 0.141):
+        for y in (-0.06, 0.06):
+            post(black, x, y, 0, 0.022, 0.021)
+    block(rosewood, (0, 0, 0.138), (0.397, 0.18, 0.246), 0.032)
+    block(brass, (0, -0.085, 0.138), (0.366, 0.02, 0.218), 0.01)
+    block(walnut, (0, -0.093, 0.138), (0.358, 0.015, 0.21), 0.007)
+
+    block(rubber, (-0.058, -0.1, 0.138), (0.222, 0.008, 0.184), 0.004)
+    for i in range(-21, 22):
+        block(linen, (-0.058 + i * 0.005, -0.104, 0.138), (0.0016, 0.002, 0.182))
+    for i in range(-16, 17):
+        block(oak, (-0.058, -0.105, 0.138 + i * 0.0054), (0.22, 0.001, 0.0022))
+    for i in range(-4, 5):
+        block(rosewood, (-0.058, -0.11, 0.138 + i * 0.021), (0.225, 0.012, 0.007), 0.003)
+
+    block(brass, (0.112, -0.104, 0.173), (0.109, 0.008, 0.114), 0.004)
+    block(green, (0.112, -0.108, 0.173), (0.103, 0.006, 0.108), 0.003)
+    for i in range(-2, 3):
+        z = 0.173 + i * 0.019
+        block(linen, (0.112, -0.11175, z - 0.003), (0.09, 0.0015, 0.001))
+        for j in range(-9, 10):
+            height = 0.006 if j % 3 == 0 else 0.003
+            block(paper, (0.112 + j * 0.0048, -0.112, z), (0.0007, 0.002, height))
+    block(persimmon, (0.13, -0.113, 0.173), (0.002, 0.002, 0.1))
+    for x in (0.083, 0.142):
+        shaft(brass, (x, -0.1, 0.077), (x, -0.117, 0.077), 0.024, 24)
+        shaft(ivory, (x, -0.117, 0.077), (x, -0.132, 0.077), 0.019, 24)
+        block(walnut, (x, -0.13275, 0.089), (0.002, 0.0015, 0.012))
+    for x in (-0.084, 0.084):
+        block(brass, (x, 0, 0.264), (0.033, 0.033, 0.009), 0.003)
+    handle = (
+        (-0.084, 0, 0.265), (-0.077, 0, 0.293), (-0.066, 0, 0.298),
+        (0.066, 0, 0.298), (0.077, 0, 0.293), (0.084, 0, 0.265),
+    )
+    for a, b in pairwise(handle):
+        shaft(rosewood, a, b, 0.009, 12)
+    for point in handle[1:-1]:
+        globe(rosewood, point, 0.009, 6, 12)
 
 
 def entrance():
@@ -1395,6 +1589,10 @@ desk_details()
 library()
 lounge()
 entrance()
+place_prop(slr_camera, (-4.02, desk_y - 0.25, 0.925), 46)
+place_prop(go_board, (3.736, -3.635, 0.579), -72)
+place_prop(poppies, (4.756, 1.635, 0.579), -65)
+place_prop(radio, (2.76, -5.406, 0.9785), 176)
 bake()
 bpy.ops.export_scene.gltf(
     filepath=str(dest / "observatory.glb"),

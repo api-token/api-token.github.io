@@ -166,17 +166,21 @@ test('stacked books show their spines toward the room and pages on the opposite 
   }
 });
 
-test('the desk, lounge tables and armillary cabinet are clear where loose books stood', () => {
-  for (const [name, x, z, height, surface] of [
-    ['desk', -4.02, -4.79, 0.925, 'Architecture'],
-    ['coffee table', 3.736, 3.635, 0.579, 'Teak'],
-    ['side table', 4.756, -1.635, 0.579, 'Teak'],
-    ['armillary cabinet', 2.76, 5.406, 0.9785, 'Architecture'],
+test('the camera, Go board, vase and radio rest on the furniture', () => {
+  for (const [name, x, z, surface, minHeight] of [
+    ['camera', -4.015, -4.79, 'Architecture', 0.14],
+    ['Go board foot', 3.887, 3.712, 'Teak', 0.06],
+    ['poppies in vase', 4.804, -1.641, 'Teak', 0.5],
+    ['radio foot', 2.618, 5.452, 'Architecture', 0.25],
   ]) {
-    const ray = new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0));
-    const [hit] = ray.intersectObject(scene);
-    assert.equal(hit?.object.name, surface, name);
-    assert.ok(Math.abs(hit.point.y - height) < 1e-5, name);
+    const down = new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0));
+    const [table] = down.intersectObject(scene.getObjectByName(surface));
+    const [top] = down.intersectObject(scene);
+    assert.ok(top.point.y - table.point.y > minHeight, name);
+
+    const up = new Raycaster(new Vector3(x, table.point.y - 0.01, z), new Vector3(0, 1, 0));
+    const base = up.intersectObject(scene).find(hit => hit.face.normal.y < 0);
+    assert.ok(base && Math.abs(base.point.y - table.point.y) < 1e-5, name);
   }
 });
 
