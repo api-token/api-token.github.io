@@ -4,12 +4,15 @@ import {
   example,
   makePart,
   mountedExample,
+  mountedOptic,
+  parts,
   validLayout,
   restoreBoard,
   fits,
 } from '../src/bench/layout.js';
 import {
   kit,
+  mountOptics,
   stack,
   opticalLayout,
   attach,
@@ -35,6 +38,43 @@ test('new assemblies seat the post mechanically without targeting a common optic
     assert.ok(Math.abs(loose.yaw) >= 0.5 && Math.abs(loose.yaw) <= 3);
     assert.deepEqual(stack(loose), stack(cad));
   }
+});
+
+test('tray optics share a beam height and reopen with their own hardware', () => {
+  const tray = Object.keys(parts).map((type, i) => mountedOptic(makePart(i + 1, type, i * 25, 0)));
+  assert.deepEqual(restoreBoard(JSON.parse(JSON.stringify(tray))), tray);
+  const source = tray.find((p) => p.type === 'laser');
+  const mirror = tray.find((p) => p.type === 'mirror');
+  const lens = tray.find((p) => p.type === 'lens');
+  const height = stack(source.cad).center;
+  for (const p of tray) {
+    const assembly = stack(p.cad);
+    check(assembly.center, height);
+    if (assembly.top.part.head) {
+      assert.equal(assembly.top.part.head, p.type);
+      assert.deepEqual(mountOptics(assembly), []);
+      assert.ok(!validLayout([makePart(p.id, 'lens', 0, 0, { cad: p.cad })]));
+    } else {
+      assert.ok(mountOptics(assembly).includes(p.type));
+    }
+  }
+  assert.equal(lens.cad.codes.at(-1), 'LMR1/M');
+  assert.deepEqual(mountOptics(stack(lens.cad)), ['lens', 'polarizer', 'quarter', 'half']);
+  assert.deepEqual(mountOptics(stack(kit('LMR05/M'))), ['lens']);
+  assert.equal(mirror.cad.codes.at(-1), 'KM100');
+  assert.deepEqual(mountOptics(stack(mirror.cad)), ['mirror']);
+  const result = trace(opticalLayout([source, mirror]));
+  check(result.readings.get(mirror.id).incident, 1);
+  check(result.readings.get(source.id).incident, 1);
+});
+
+test('a saved mirror on a lens cell retains its original alignment', () => {
+  const old = makePart(1, 'mirror', 50, -25, {
+    cad: { ...kit('LMR1/M'), yaw: 2.5 },
+    tilt: -0.25,
+  });
+  assert.deepEqual(restoreBoard([old]), [old]);
+  assert.ok(!mountOptics(stack(old.cad)).includes('mirror'));
 });
 
 test('the mounted interferometer preserves both output ports and the phase response after reload', () => {

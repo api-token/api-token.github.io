@@ -250,6 +250,24 @@ mounts['TR20V/M'] = { ...mounts['TR20/M'], origin: [0, 0, 0], rotateX: 180 };
 Object.assign(mounts, breadboards, rails);
 Object.assign(mounts, cageProfiles(mounts));
 
+// Self-contained heads sit directly on the post. Their illustrations use
+// the original reference beam height and aperture, without a hidden lens cell.
+export const cellOptics = ['lens', 'polarizer', 'quarter', 'half'];
+for (const type of inserts) {
+  if (cellOptics.includes(type)) continue;
+  const code = 'head:' + type;
+  const { center, diameter } = mounts['LMR1/M'];
+  mounts[code] = { kind: 'mount', head: type, base: 'M4', center, diameter, sockets: [] };
+  openings[code] = openings['LMR1/M'];
+}
+
+export function mountOptics({ top, opening }) {
+  if (!opening || top.part.head) return [];
+  if (top.part.clearance) return ['mirror'];
+  // Keep the illustrated one-inch filters and plates on one-inch seats.
+  return opening === openings['LMR1/M'] ? cellOptics : ['lens'];
+}
+
 export function kit(code) {
   return {
     codes: [
@@ -660,7 +678,9 @@ export function validMount(p) {
     if (cad.depth !== undefined && !maxDepth) return false;
     if (cad.yaw !== undefined && (!opening || !Number.isFinite(cad.yaw) || Math.abs(cad.yaw) > 180))
       return false;
+    if (top.part?.head) return cad.codes.length > 1 && p.type === top.part.head;
     if (p.type === 'hardware') return true;
+    // Older saved boards allowed any optical role on a lens cell.
     return (
       cad.codes.length > 1 &&
       !!opening &&

@@ -5,10 +5,10 @@ import {
   examples,
   makePart,
   mountedExample,
-  mountLaser,
+  mountedOptic,
   restoreBoard,
 } from '../src/bench/layout.js';
-import { attach, deckBounds, opticalLayout } from '../src/bench/mounts.js';
+import { attach, deckBounds, detachTop, opticalLayout } from '../src/bench/mounts.js';
 import { createBoard, scale, tableHeight } from '../src/bench/model.js';
 import { readBenchModel } from '../src/bench/models.js';
 import { trace } from '../src/physics.js';
@@ -21,7 +21,7 @@ function render(board, layout) {
 
 test('each example has a selectable laser and goes dark without it', async (t) => {
   const models = new Map();
-  for (const code of mountLaser(makePart(1, 'laser', 0, 0)).cad.codes) {
+  for (const code of ['PH40/M', 'TR30/M']) {
     const model = await readBenchModel(code);
     models.set(code, model);
     t.after(() => model.geometry.dispose());
@@ -70,10 +70,10 @@ test('tipping a mounted mirror redraws the rising beam and separates interferome
   assert.ok(Math.abs(power() - 1) < 1e-8);
 });
 
-test('changing the optical function on the same mount adds and removes the barrel', () => {
+test('detaching a laser head removes the barrel and its beam', () => {
   const board = createBoard(new Group(), new Map());
-  const laser = mountLaser(makePart(1, 'laser', 0, 0));
-  const empty = makePart(1, 'hardware', 0, 0, { cad: laser.cad });
+  const laser = mountedOptic(makePart(1, 'laser', 0, 0));
+  const empty = makePart(1, 'hardware', 0, 0, { cad: detachTop(laser.cad) });
   const bounds = () => board.bounds(1, 2);
   render(board, [empty]);
   assert.ok(bounds().isEmpty());
@@ -91,7 +91,7 @@ test('the beam starts at the output window after stage travel and rotation, even
   const board = createBoard(new Group(), new Map());
   const stage = (code) => makePart(1, 'hardware', 0, 0, { cad: { codes: [code] } });
   const base = attach(stage('DTS25/M'), stage('RP01/M'));
-  const source = attach(base, mountLaser(makePart(2, 'laser', 0, 0)));
+  const source = attach(base, mountedOptic(makePart(2, 'laser', 0, 0)));
   source.angle = -45;
   source.cad.yaw = 15;
   source.cad.travel = [{ z: 5 }, { yaw: 90 }, null, null, null];
