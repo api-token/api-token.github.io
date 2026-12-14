@@ -322,6 +322,12 @@ export function createEditor(scene, invalidate, resize) {
       if (!change(p, 'angle', angle)) return;
       properties();
       measurements();
+      if (drag?.moved) {
+        showTargets(p);
+        join = null;
+        board.highlight(p);
+        invalidate();
+      }
     }
   }
 
@@ -562,7 +568,8 @@ export function createEditor(scene, invalidate, resize) {
       if (distance > (base ? 22 : 9) * scale) continue;
       if (!best || distance < best.distance) best = { ...target, distance };
     }
-    if (best) return { ...best, next: attach(best.base, p, best.port, best.parentIndex) };
+    const next = best && attach(best.base, p, best.port, best.parentIndex);
+    if (next) return { ...best, next };
     if (!base) return null;
     return {
       error:

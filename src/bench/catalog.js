@@ -89,6 +89,13 @@ export function createCatalog(models, refresh, current, place, replace) {
   const attachButton = $('attachPreview');
   const rows = $('partResults');
   let definitions = new Map(cubeTaps);
+  // Bumped whenever catalog or definitions change, so cached fit lists go stale.
+  let catalogVersion = 0;
+  let fitCache = null;
+  const define = (code, tap) => {
+    definitions.set(code, tap);
+    catalogVersion++;
+  };
   const hardware = (code) => {
     const cad = { codes: [code] };
     if (definitions.get(code)) cad.taps = [definitions.get(code)];
@@ -114,7 +121,7 @@ export function createCatalog(models, refresh, current, place, replace) {
   function register(code, model) {
     if (!model || mounts[code] || code === deckCode || definitions.has(code)) return;
     const tap = catalogTap(model);
-    if (tap) definitions.set(code, tap);
+    if (tap) define(code, tap);
   }
   function closePoints() {
     $('jointEditor')?.remove();
@@ -130,7 +137,7 @@ export function createCatalog(models, refresh, current, place, replace) {
       matchesModel(model, initial) ? initial : null,
       preview.mark,
       (tap) => {
-        definitions.set(code, tap);
+        define(code, tap);
         closePoints();
         if (existing) {
           const { codes, ...cad } = existing.cad;
@@ -272,7 +279,7 @@ export function createCatalog(models, refresh, current, place, replace) {
           $('cadStatus').textContent = code + ' · saved mounting points do not match this model.';
           return;
         }
-        if (tap.point && !mounts[code] && !definitions.has(code)) definitions.set(code, tap);
+        if (tap.point && !mounts[code] && !definitions.has(code)) define(code, tap);
       }
     }
     for (const code of needed) register(code, models.get(code));
@@ -291,9 +298,12 @@ export function createCatalog(models, refresh, current, place, replace) {
   for (const { id, label } of categories) {
     const tab = document.createElement('button');
     tab.setAttribute('role', 'tab');
+    tab.id = 'partTab-' + id;
     tab.dataset.category = id;
+    tab.dataset.label = label;
     tab.setAttribute('aria-controls', 'partResults');
     const count = document.createElement('small');
+    count.setAttribute('aria-hidden', 'true');
     tab.append(label, count);
     tabs.append(tab);
   }
@@ -337,10 +347,15 @@ export function createCatalog(models, refresh, current, place, replace) {
       const active = tab.dataset.category === category;
       const count = counts[tab.dataset.category] ?? 0;
       tab.setAttribute('aria-selected', active);
+      if (active) rows.setAttribute('aria-labelledby', tab.id);
       tab.tabIndex = active ? 0 : -1;
       tab.hidden = tab.dataset.category !== 'all' && !availableCategories.has(tab.dataset.category);
       tab.dataset.empty = !count;
       tab.lastChild.textContent = count.toLocaleString('en-US');
+      tab.setAttribute(
+        'aria-label',
+        tab.dataset.label + ', ' + tab.lastChild.textContent + (count === 1 ? ' model' : ' models'),
+      );
     }
     const first = query
       ? [
@@ -437,6 +452,7 @@ export function createCatalog(models, refresh, current, place, replace) {
     catalog = benchCatalog();
     availableCategories = new Set([...catalog.values()].map((entry) => entry.category));
     definitions = new Map(cubeTaps);
+    catalogVersion++;
     errors.clear();
     for (const model of models.values()) model.geometry.dispose();
     models.clear();
@@ -512,11 +528,15 @@ export function createCatalog(models, refresh, current, place, replace) {
         },
       );
     }
-    const options = owner
-      ? [...Object.keys(mounts), ...definitions.keys()].filter(
+    const key = owner && [JSON.stringify(p.cad), owner.index, catalogVersion].join('|');
+    if (key && fitCache?.key !== key)
+      fitCache = {
+        key,
+        options: [...Object.keys(mounts), ...definitions.keys()].filter(
           (c) => catalog.has(c) && suggestedFit(p, hardware(c), owner.index),
-        )
-      : [];
+        ),
+      };
+    const options = owner ? fitCache.options : [];
     if (options.length) {
       const nextCodes = [
         'PH40/M',
@@ -618,7 +638,7 @@ export function createCatalog(models, refresh, current, place, replace) {
       note('Bottom · ' + tap.type + (tap.exit ? '  /  Top · ' + tap.exit.type : ''));
       if (codes.length === 1 && !mounts[top.code]) {
         action('Clear mounting points', () => {
-          definitions.set(top.code, null);
+          define(top.code, null);
           apply({ codes });
         });
       }
@@ -633,7 +653,7 @@ export function createCatalog(models, refresh, current, place, replace) {
     if (codes.length === 1 && cubeTaps.has(top.code) && !tap?.reversible) {
       action('Use standard mounting points', () => {
         const standard = cubeTaps.get(top.code);
-        definitions.set(top.code, standard);
+        define(top.code, standard);
         apply(forBoard({ codes, taps: [standard] }));
       });
     } else if (
