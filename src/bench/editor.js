@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createDetectorViewer, formatPower } from './detector.js';
+import { frame } from '../exposure.js';
 import { trace } from '../physics.js';
 import {
   boardHoles,
@@ -88,6 +90,13 @@ export function createEditor(scene, invalidate, resize) {
   const history = [];
   let layout = load();
   let result;
+  const viewer = createDetectorViewer();
+  let worker,
+    pending,
+    waveResult,
+    waveError,
+    running = false;
+  let detectors = [];
   let selected = null;
   let component;
   let hovered;
@@ -223,7 +232,11 @@ export function createEditor(scene, invalidate, resize) {
           ? part.power
             ? part.power + ' mW'
             : 'Off'
-          : power(result.readings.get(part.id).detected);
+          : waveResult
+            ? formatPower(waveResult.images.get(part.id).power)
+            : waveError
+              ? '—'
+              : '…';
         const value = crowded ? '' : (compact ? ' ' : ' · ') + reading;
         return `<div class="tag${laser ? ' source' : ''}" style="left:${crowded ? x : left}px;top:${top}px">${label}${value}</div>`;
       })
@@ -251,9 +264,53 @@ export function createEditor(scene, invalidate, resize) {
     invalidate();
   }
 
+  // Keep only the newest edit while the worker is busy. Never apply an
+  // exposure from a previous layout to a newly placed or moved detector.
+  function requestField() {
+    if (!pending || running) return;
+    if (!worker) {
+      worker = new Worker(new URL('./field.worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => {
+        running = false;
+        if (pending) return requestField();
+        waveResult = data;
+        for (const meter of detectors) meter.image = frame(data.images.get(meter.id));
+        detectorReadings();
+      };
+      worker.onerror = () => {
+        worker.terminate();
+        worker = null;
+        running = false;
+        waveError = true;
+        detectorReadings();
+      };
+    }
+    running = true;
+    worker.postMessage({ parts: pending, limits });
+    pending = null;
+  }
   function simulate() {
     const trial = experiment();
-    result = trace(opticalLayout(trial), limits);
+    const optics = opticalLayout(trial);
+    result = trace(optics, limits);
+    waveResult = null;
+    waveError = false;
+    detectors = optics
+      .filter((p) => p.type === 'detector')
+      .map((p, i) => ({
+        id: p.id,
+        preview: p.id === preview?.id,
+        diameter: p.clearDiameter,
+        label: 'D' + (i + 1),
+        image: null,
+      }));
+    pending = detectors.length ? optics : null;
+    if (!pending && running) {
+      worker.terminate();
+      worker = null;
+      running = false;
+    }
+    requestField();
     board.update(trial, result.segments);
     invalidate();
   }
@@ -261,39 +318,55 @@ export function createEditor(scene, invalidate, resize) {
     simulate();
     measurements();
   }
-  function measurements() {
-    const meters = experiment().filter((p) => p.type === 'detector');
+  function detectorReadings() {
     const input = experiment().reduce((sum, p) => sum + (p.type === 'laser' ? p.power : 0), 0);
+    const status = waveError
+      ? 'Field calculation failed.'
+      : waveResult?.limited
+        ? 'Wave tracing limit reached. Readings are incomplete.'
+        : waveResult?.undersampled
+          ? 'Sampling or angle limit. Fine detail and peak values may be inaccurate.'
+          : '';
+    for (const meter of detectors) meter.warning = status;
+    viewer(waveError ? [] : detectors);
     $('readings').innerHTML =
       '<h3>Detectors</h3>' +
-      (meters.length
-        ? meters
-            .map((p, i) => {
-              const m = result.readings.get(p.id);
-              return `<button style="--signal:${input ? (100 * m.detected) / input : 0}%" class="meter ${selected === p.id ? 'current' : ''}" data-id="${p.id}">D${i + 1}<b>${power(m.detected)}</b><span class="detail">${m.detected ? m.spot.toFixed(1) + ' mm' : '—'}</span></button>`;
+      (detectors.length
+        ? detectors
+            .map(({ id, label, image }) => {
+              const signal = input && image ? (100 * image.power) / input : 0;
+              const reading = image ? formatPower(image.power) : waveError ? '—' : '…';
+              return `<button style="--signal:${signal}%" class="meter ${selected === id ? 'current' : ''}" data-id="${id}">${label}<b>${reading}</b><span class="detail">View field ↗</span></button>`;
             })
-            .join('') + '<div class="detail">Power · spot width</div>'
-        : '<p>Set a mounted aperture to Detector to measure the beam.</p>');
+            .join('') + '<div class="detail">Integrated power · 2D Fresnel model</div>'
+        : '<p>Set a mounted aperture to Detector to measure the beam.</p>') +
+      (status ? `<p class="warning">${status}</p>` : '');
+    projectLabels();
+    return input;
+  }
+  function measurements() {
+    const input = detectorReadings();
     const entries = [
       ['Input', input],
-      ['Detected', meters.reduce((s, p) => s + result.readings.get(p.id).detected, 0)],
+      ['Detected', detectors.reduce((s, p) => s + result.readings.get(p.id).detected, 0)],
       ['Absorbed', result.absorbed],
       ['Off board', result.escaped],
     ];
     const limited = result.truncated > input * 1e-6;
     if (limited) entries.push(['Trace limit', result.truncated]);
+    const open = $('balance').querySelector('details')?.open;
     $('balance').innerHTML =
-      '<h3>Power budget</h3>' +
+      `<details ${open ? 'open' : ''}><summary>Geometric ray budget</summary><p class="detail">Rays sample one line across the laser aperture. Detector images include diffraction and clipping across the full beam.</p>` +
       entries
         .map(([name, value]) => `<div class="row"><span>${name}</span><b>${power(value)}</b></div>`)
-        .join('');
+        .join('') +
+      '</details>';
     if (limited)
       $('balance').innerHTML += '<p class="warning">Some paths reached a tracing limit.</p>';
     const p = current();
     if (p && $('incident')) $('incident').textContent = power(result.readings.get(p.id).incident);
     board.highlight(preview || (drag?.moved ? p : null));
     focusComponent();
-    projectLabels();
   }
 
   function property(key, p) {
@@ -369,7 +442,7 @@ export function createEditor(scene, invalidate, resize) {
       (key) => key in p && !['phase', 'piston', 'angle'].includes(key),
     );
     return `
-      ${p.type === 'phase' ? '<p>Sweep from 0° to 180° to swap the outputs of a balanced interferometer.</p>' : ''}
+      ${p.type === 'phase' ? '<p>Sweep the phase to move the fringes. With aligned arms, 180° swaps the bright and dark outputs.</p>' : ''}
       ${p.type === 'phase' ? property('phase', p) : ''}
       ${p.type === 'mirror' ? property('piston', p) : ''}
       ${p.type === 'lens' ? `<div class="row"><button id="sign" title="Switch focal length sign">${p.focal > 0 ? 'Converging (+)' : 'Diverging (−)'} ⇄</button></div>` : ''}
@@ -377,7 +450,7 @@ export function createEditor(scene, invalidate, resize) {
       ${p.type === 'splitter' ? '<p class="detail">At −45°, a rightward beam splits right and up. Use another splitter to recombine the arms.</p>' : ''}
       ${p.type === 'mirror' ? '<p class="detail">Positive travel increases the optical path. At normal incidence the path changes by twice the travel.</p>' : ''}
       ${p.type === 'detector' || p.type === 'mirror' ? '<div class="detail">Point the mount normal toward the incoming beam.</div>' : ''}
-      ${p.type !== 'laser' ? '<div class="row detail">Incident power <span id="incident"></span></div>' : ''}`;
+      ${p.type !== 'laser' ? '<div class="row detail">Ray estimate · incident <span id="incident"></span></div>' : ''}`;
   }
 
   function properties() {
@@ -577,7 +650,11 @@ export function createEditor(scene, invalidate, resize) {
   };
   $('readings').onclick = (e) => {
     const button = e.target.closest('button');
-    if (button) select(+button.dataset.id);
+    if (button) {
+      const id = +button.dataset.id;
+      select(id);
+      if (!waveError) viewer(detectors, id);
+    }
   };
 
   function gridPoint(e) {

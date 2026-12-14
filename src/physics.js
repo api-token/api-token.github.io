@@ -17,7 +17,7 @@ const RADIANS = Math.PI / 180;
 
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
-const intensity = ([pr, pi, sr, si]) => pr * pr + pi * pi + sr * sr + si * si;
+export const intensity = ([pr, pi, sr, si]) => pr * pr + pi * pi + sr * sr + si * si;
 const scale = (jones, factor) => jones.map((value) => value * factor);
 const flipS = ([pr, pi, sr, si]) => [pr, pi, -sr, -si];
 
@@ -72,7 +72,7 @@ function retard([pr, pi, sr, si], angle, phase) {
 }
 
 // The axis is fixed to the part, so a ray travelling against the normal sees it mirrored.
-const seenAxis = (part, dn = 1) =>
+export const seenAxis = (part, dn = 1) =>
   Math.sign(dn) * ((part.axis ?? 0) * RADIANS + (part.frame?.roll ?? 0));
 
 const pass = (ray, jones = ray.jones) => ({ dx: ray.dx, dy: ray.dy, dz: ray.dz, jones });
@@ -94,7 +94,7 @@ function refract(ray, { x, y, z, part }, dn) {
 }
 
 // What leaves the clear aperture of each part. Power that does not leave is absorbed there.
-const optics = {
+export const optics = {
   laser: () => [],
   stop: () => [],
   detector: () => [],
@@ -143,7 +143,7 @@ function freeFrame(part) {
   };
 }
 
-function place(part) {
+export function place(part) {
   if (!Object.hasOwn(optics, part.type)) throw new TypeError(`Unknown part type: ${part.type}`);
   const aperture = part.clearDiameter ?? APERTURE;
   return {
@@ -161,7 +161,7 @@ function place(part) {
   };
 }
 
-const toEdge = (position, direction, limit) =>
+export const toEdge = (position, direction, limit) =>
   direction === 0 ? Infinity : (Math.sign(direction) * limit - position) / direction;
 
 function propagate(elements, source, displayPower, result, wavelength, board) {
