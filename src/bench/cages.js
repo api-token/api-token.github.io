@@ -196,22 +196,30 @@ export function rodAssembly(parent, part, pair, items) {
 
 const locked = (screw, seat, extra) => ({ locked: true, depth: 0, screw, seat, ...extra });
 
-export function axialJoint(parent, socket, part, taken) {
+export function axialJoint(parent, socket, part, taken, inletIndex = null) {
   if (socket.type === 'thread') {
     if (parent.kind !== 'tube' && part.kind !== 'tube') return null;
-    const inlet = part.sockets?.find(
-      (s) =>
-        s.type === 'thread' &&
-        !taken?.has(s) &&
-        s.male !== socket.male &&
-        s.thread === socket.thread,
+    const fitsInlet = (s) =>
+      s?.type === 'thread' &&
+      !taken?.has(s) &&
+      s.male !== socket.male &&
+      s.thread === socket.thread;
+    const defaultInlet = part.sockets?.find(
+      (s) => s.type === 'thread' && s.male !== socket.male && s.thread === socket.thread,
     );
-    if (!inlet) return null;
+    const inlet =
+      inletIndex != null ? part.sockets?.[inletIndex] : part.sockets?.find(fitsInlet);
+    if (!fitsInlet(inlet)) return null;
     const sign = socket.x * inlet.x > 0 ? -1 : 1;
     return locked(
       socket.thread + ' thread',
       { x: socket.x - sign * inlet.x, y: socket.y - inlet.y, z: 0 },
-      { angle: sign < 0 ? 180 : 0, inlets: [inlet], target: socket },
+      {
+        angle: sign < 0 ? 180 : 0,
+        inlets: [inlet],
+        inlet: inlet === defaultInlet ? null : part.sockets.indexOf(inlet),
+        target: socket,
+      },
     );
   }
   if (socket.type === 'tubeClamp') {

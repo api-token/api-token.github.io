@@ -248,6 +248,13 @@ test('an offset post holder reserves the tap under its post in either order', ()
   const first = attach(part('MB1015/M'), part('TR30/M'), 0);
   assert.equal(attach(first, build('UPH40/M', 'TR30/M'), 4, 0), null);
   assert.ok(attach(first, build('UPH40/M', 'TR30/M'), 5, 0));
+  const inchHolder = attach(part('MB4'), part('UPH1'), 4);
+  const inchPost = attach(inchHolder, part('TR2'));
+  assert.ok(inchPost);
+  assert.equal(attach(inchPost, part('TR2'), 0, 0), null);
+  const inchFirst = attach(part('MB4'), part('TR2'), 0);
+  assert.equal(attach(inchFirst, build('UPH1', 'TR2'), 4, 0), null);
+  assert.ok(attach(inchFirst, build('UPH1', 'TR2'), 5, 0));
 });
 
 test('pillar posts keep their full diameter clear of each other', () => {
@@ -286,6 +293,15 @@ test('a cage plate with one SM tube attaches by its free threaded face', () => {
   );
   close(items[1].x, -13.081 - 4.445);
   close(items[2].x, items[1].x - 4.445 - 13.081);
+  const withRods = attach(attach(part('CP02/M'), part('ER2-P4'), 0), part('SM1L10'), 4, 0);
+  const mounted = attach(part('SM1L10'), withRods);
+  assert.ok(mounted);
+  const afterDetach = { ...mounted, cad: detachTop(mounted.cad) };
+  roundTrip(afterDetach);
+  assert.deepEqual(
+    stack(afterDetach.cad).items.map((item) => item.angle),
+    [0, 180, 180],
+  );
   const full = attach(plate, part('SM1L05'), 5, 0);
   assert.ok(full);
   assert.equal(attach(part('SM1L10'), full), null);

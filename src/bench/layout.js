@@ -136,13 +136,10 @@ export function restoreBoard(saved) {
   // A stage, offset holder or board can predate its multi-hole footprint.
   const grown = (p) => {
     const base = mounts[p?.cad?.codes?.[0]];
-    return (
-      p?.type === 'hardware' &&
-      !!(base?.pattern || base?.slot || base?.captive || base?.kind === 'breadboard')
-    );
+    return !!(base?.pattern || base?.slot || base?.captive || base?.kind === 'breadboard');
   };
   const loose = migrated.map((p) =>
-    grown(p) && p.cad.codes.length === 1 && Object.keys(p.cad).length === 1
+    p?.type === 'hardware' && grown(p) && p.cad.codes.length === 1 && Object.keys(p.cad).length === 1
       ? { ...p, cad: { codes: p.cad.codes, face: 0 } }
       : p,
   );

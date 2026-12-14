@@ -208,10 +208,14 @@ test('a conflicting legacy slot base assembly does not discard the rest of a sav
   const unrelated = { ...part('TR30/M'), x: -300 };
   const holder = { ...part('PH40/M', 4), x: 25 };
   const edge = based('PH40/M', 2, 600);
+  const opticalEdge = makePart(5, 'lens', 600, 0, {
+    cad: { codes: ['BA1/M', 'PH40/M', 'TR30/M', 'LMR1/M'] },
+  });
   const adjacent = based('TR30/M', 3, 0);
   assert.ok(validLayout([adjacent]));
   assert.deepEqual(restoreBoard([unrelated, edge, adjacent, holder]), [unrelated, holder]);
   assert.deepEqual(restoreBoard([unrelated, edge]), [unrelated]);
+  assert.deepEqual(restoreBoard([unrelated, opticalEdge]), [unrelated]);
   assert.deepEqual(restoreBoard([unrelated, { ...holder, x: 0 }, holder]), []);
 });
 

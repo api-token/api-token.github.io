@@ -265,13 +265,14 @@ export function looseMount(cad) {
   return { ...cad, yaw };
 }
 
-export function connection(parent, code, tap, port = 0, turn = 0, taken) {
+export function connection(parent, code, tap, port = 0, turn = 0, taken, inlet = null) {
   const part = tap ? { base: tap.type } : mounts[code];
   const socket = parent?.sockets[port];
   if (!part || !socket || parent.kind === 'board') return null;
+  if (inlet != null && socket.type !== 'thread') return null;
   if (part.sockets?.[0]?.type === 'fork' && parent.kind !== 'breadboard') return null;
   if (socket.type === 'dovetail') return carrierJoint(parent, socket, part);
-  const axial = axialJoint(parent, socket, part, taken);
+  const axial = axialJoint(parent, socket, part, taken, inlet);
   if (axial !== undefined) return axial;
   const fit = supportJoint(socket, code, part);
   if (fit !== undefined) return fit;
@@ -346,8 +347,8 @@ export const assemblyLimit = 48;
 const parentOf = (cad, i) => cad.parents?.[i - 1] ?? i - 1;
 
 // `taken` holds the child's own sockets that its upper parts already occupy.
-export function availableJoint(parent, code, tap, port, turn = 0, editing = -1, taken) {
-  const pair = connection(parent.part, code, tap, port, turn, taken);
+export function availableJoint(parent, code, tap, port, turn = 0, editing = -1, taken, inlet = null) {
+  const pair = connection(parent.part, code, tap, port, turn, taken, inlet);
   if (!pair) return null;
   const socket = parent.part.sockets[port];
   let claims = pair.claims ?? [socket];
@@ -379,34 +380,39 @@ export function availableJoint(parent, code, tap, port, turn = 0, editing = -1, 
         ? code.endsWith('/M')
           ? 12.5
           : 12.7
-        : part?.kind === 'riser' && /^P[.\d]+(?:\/M)?$/.test(code)
-          ? 18.87
-          : part?.kind === 'holder' && /^PH/.test(code) && part.base
-            ? 12.5
-            : 0);
-  // An offset base also covers the tap under its post.
+        : part?.kind === 'holder' && /^PH/.test(code) && part.base
+          ? 12.5
+          : 0);
+  const feet = [];
+  if (radius && (socket.type === 'counterbore' || Object.hasOwn(threads, socket.type)))
+    feet.push({ x: socket.x, y: socket.y, z: socket.z, radius });
+  // An offset base also covers any tap under its post or sleeve.
   const post = (part?.slot || part?.captive) && part.sockets[0];
   if (post && (post.x || post.z)) {
     const seat = pair.seat ?? socket;
     const at = seatPosition({ ...seat, angle: pair.angle ?? turn }, post);
-    const below = parent.part.sockets.find(
+    const span = post.type === 'miniClamp' ? 6 : 12.5;
+    const covered = parent.part.sockets.filter(
       (s) =>
-        s !== socket && Math.abs(s.y - seat.y) < 1e-4 && Math.hypot(s.x - at.x, s.z - at.z) < 1e-4,
+        s !== socket &&
+        Math.abs(s.y - seat.y) < 1e-4 &&
+        Math.hypot(s.x - at.x, s.z - at.z) < span - 1e-5,
     );
-    if (below) claims = [...claims, below];
+    if (covered.length) claims = [...claims, ...covered];
+    feet.push({ x: at.x, y: seat.y, z: at.z, radius: span });
   }
-  if (radius && (socket.type === 'counterbore' || Object.hasOwn(threads, socket.type))) {
+  for (const foot of feet) {
     if (
       parent.feet?.some(
         (f) =>
           f.index !== editing &&
-          f.y === socket.y &&
-          Math.hypot(f.x - socket.x, f.z - socket.z) < f.radius + radius - 1e-5,
+          Math.abs(f.y - foot.y) < 1e-4 &&
+          Math.hypot(f.x - foot.x, f.z - foot.z) < f.radius + foot.radius - 1e-5,
       )
     )
       return null;
-    pair.radius = radius;
   }
+  if (feet.length) pair.feet = feet;
   if (claims.some((s) => parent.used.has(s) && parent.used.get(s) !== editing)) return null;
   return { ...pair, claims, seat: pair.seat ?? socket };
 }
@@ -453,13 +459,11 @@ export function stack(cad) {
     const parent = items[parentIndex];
     const port = cad.ports?.[index - 1] ?? 0;
     const turn = cad.turns?.[index - 1] ?? 0;
-    const taken = new Set();
-    for (let j = index + 1; j < cad.codes.length; j++)
-      if (parentOf(cad, j) === index) taken.add(part?.sockets?.[cad.ports?.[j - 1] ?? 0]);
-    const pair = availableJoint(parent, code, tapAt(cad, index), port, turn, index, taken);
+    const inlet = cad.inlets?.[index - 1] ?? null;
+    const pair = availableJoint(parent, code, tapAt(cad, index), port, turn, index, undefined, inlet);
     if (!pair || (pair.locked && turn)) throw Error('Incompatible mounting points.');
     for (const s of pair.claims) parent.used.set(s, index);
-    if (pair.radius) (parent.feet ??= []).push({ ...pair.seat, radius: pair.radius, index });
+    for (const foot of pair.feet ?? []) (parent.feet ??= []).push({ ...foot, index });
     for (const s of pair.inlets ?? []) used.set(s, parentIndex);
     if (part?.kind === 'rod') part = rodAssembly(parent, part, pair, items);
     const angle = parent.angle + (pair.angle ?? turn);
@@ -552,6 +556,13 @@ export function validMount(p) {
     (!Array.isArray(cad.ports) ||
       cad.ports.length !== cad.codes.length - 1 ||
       !cad.ports.every((v) => Number.isInteger(v) && v >= 0))
+  )
+    return false;
+  if (
+    cad.inlets !== undefined &&
+    (!Array.isArray(cad.inlets) ||
+      cad.inlets.length !== cad.codes.length - 1 ||
+      !cad.inlets.every((v) => v === null || (Number.isInteger(v) && v >= 0)))
   )
     return false;
   if (
@@ -672,6 +683,10 @@ export function attach(base, child, port, parentIndex = base.cad?.codes.length -
   if (a.turns || b.turns || turn || previous.some(Boolean))
     cad.turns = [...previous, turn, ...turns(b)];
   if (b.yaw === undefined || (locked && b.codes.length === 1)) delete cad.yaw;
+  if (a.inlets || b.inlets || match.inlet != null) {
+    const inlets = (c) => c.inlets ?? Array(c.codes.length - 1).fill(null);
+    cad.inlets = [...inlets(a), match.inlet ?? null, ...inlets(b)];
+  }
   if (a.depths || b.depths || b.depth !== undefined) {
     const depths = (c) =>
       c.depths ??
@@ -697,9 +712,10 @@ export function attach(base, child, port, parentIndex = base.cad?.codes.length -
 export function detachTop(cad) {
   const next = { codes: cad.codes.slice(0, -1) };
   if (cad.taps?.slice(0, -1).some(Boolean)) next.taps = cad.taps.slice(0, -1);
-  for (const key of ['ports', 'turns', 'depths']) {
+  for (const key of ['ports', 'turns', 'depths', 'inlets']) {
     const values = cad[key]?.slice(0, -1);
-    if (values?.some((v) => (key === 'depths' ? v != null : !!v))) next[key] = values;
+    if (values?.some((v) => (key === 'depths' || key === 'inlets' ? v != null : !!v)))
+      next[key] = values;
   }
   if (cad.parents?.slice(0, -1).some((v, i) => v !== i)) next.parents = cad.parents.slice(0, -1);
   if (cad.depth !== undefined && stack(next).maxDepth) next.depth = cad.depth;
