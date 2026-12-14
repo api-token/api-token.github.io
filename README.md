@@ -6,7 +6,9 @@ Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere
 
 A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The board and common hardware have built-in illustrations. **Thorlabs parts → Choose folder** adds your local CAD library. Local STEP meshes replace the corresponding illustrations.
 
-Choose a part and tap a hole. Drag an assembly to move it, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
+Choose a part and tap a hole. Hover over a component to highlight it and pause briefly to open its controls. Click or tap to select it immediately. The selection stays active when you move to the inspector. For a hidden part, Shift-click the stack to cycle through its components or use the numbered selector in the inspector.
+
+Drag any part to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
 
 Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. **Top view** looks straight down for alignment. **Fit** restores the original view.
 
@@ -26,7 +28,7 @@ With the local CAD library, **UPH40/M** anchors through its slot with the post 2
 
 ### Use the remaining holes
 
-The green rings show compatible connections throughout the selected assembly. In the inspector, use **Attach to** to pick an earlier part and **All compatible parts** to add a branch. Changing a mounting hole moves the children of that connection with it. The other branches stay in place.
+The green rings show compatible connections throughout the selected assembly. Select an earlier component and use **All compatible parts** to add a branch. Changing a mounting hole moves the children of that connection with it. The other branches stay in place.
 
 - **Shared base** — Place **MB1015/M**, add **DTS25/M → RP01/M**, then select **MB1015/M** again and add a post at an unused tap. An imperial **MB4** can be set down loose and takes ¼-20 hardware.
 - **Dovetail rail** — Try **RLA150/M → RC2/M → PH40/M → TR30/M**. Select the rail again to add another carrier. Adjust **Rail position** to slide each carrier along the rail.

@@ -18,6 +18,10 @@ const denied = paint(0xff392a);
 const connected = paint(0x51ffca);
 const cadSteel = metal(0xa7b3be);
 const cadBlack = metal(0x39414a, 0.52);
+const focusMaterial = metal(0xffa568, 0.35);
+focusMaterial.emissive.setHex(0x8a3614);
+focusMaterial.side = THREE.DoubleSide;
+focusMaterial.flatShading = true;
 
 cadBlack.side = cadSteel.side = THREE.DoubleSide;
 cadBlack.flatShading = cadSteel.flatShading = true;
@@ -52,6 +56,8 @@ function imported(part, models, skip = 0) {
         piece,
         model.material ?? (['board', 'post', 'riser'].includes(kind) ? cadSteel : cadBlack),
       );
+      // Both halves of a stage and every copy in a rod pack belong to one item.
+      mesh.userData.index = i;
       mesh.castShadow = mesh.receiveShadow = true;
       if (tap) {
         const mount =
@@ -214,6 +220,18 @@ export function createBoard(room, models) {
     guides.add(rings);
   }
   const mounted = new Map();
+  const highlighted = new Map();
+
+  function focus(id, index) {
+    // Finishes are shared between assemblies. Swap only the selected meshes.
+    for (const [mesh, material] of highlighted) mesh.material = material;
+    highlighted.clear();
+    for (const mesh of mounted.get(id)?.children ?? []) {
+      if (mesh.userData.index !== index) continue;
+      highlighted.set(mesh, mesh.material);
+      mesh.material = focusMaterial;
+    }
+  }
 
   function update(layout, segments) {
     const model = models.get(deckCode);
@@ -274,14 +292,20 @@ export function createBoard(room, models) {
   }
   function pick(ray, exclude) {
     const targets = [...mounted.values()].filter((m) => m.userData.part !== exclude);
-    return ray.intersectObjects(targets)[0]?.object.parent.userData.part;
+    const mesh = ray.intersectObjects(targets)[0]?.object;
+    if (mesh) return { id: mesh.parent.userData.part, index: mesh.userData.index };
   }
-  function bounds(id) {
-    return new THREE.Box3().setFromObject(mounted.get(id));
+  function bounds(id, index) {
+    const box = new THREE.Box3();
+    for (const mesh of mounted.get(id).children) {
+      if (mesh.userData.index === index) box.expandByObject(mesh);
+    }
+    return box;
   }
   return {
     update,
     highlight,
+    focus,
     pick,
     group,
     edit,
