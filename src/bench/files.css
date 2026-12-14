@@ -1,0 +1,100 @@
+#benchFile {
+  gap: 6px;
+  min-width: 0;
+  max-width: 22rem;
+  justify-content: start;
+}
+#designName {
+  color: var(--soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: 4px;
+}
+#benchFile.unsaved #designName,
+#editor #deleteDesign {
+  color: #ff927b;
+}
+#fileMenu,
+#designDialog {
+  box-sizing: border-box;
+  background: #16191f;
+  color: #fff;
+  border: 1px solid #393e47;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px #0008;
+  max-height: 86dvh;
+}
+#fileMenu {
+  max-height: calc(100dvh - 60px);
+  margin: 0;
+  padding: 6px;
+  width: 184px;
+}
+#fileMenu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+#fileMenu button {
+  background: transparent;
+  border: 0;
+  justify-content: start;
+  width: 100%;
+  min-height: 40px;
+}
+#fileMenu button:hover {
+  background: #2a2e36;
+}
+#designDialog {
+  padding: 20px;
+  width: min(94vw, 420px);
+  overflow-wrap: anywhere;
+}
+#designDialog::backdrop {
+  background: #03060bbd;
+}
+#editor #designInput {
+  width: 100%;
+  border: 1px solid #555b67;
+  border-radius: 7px;
+  background: #101215;
+  padding: 10px;
+  font-size: 16px;
+}
+#designList {
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+#designList button {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  white-space: normal;
+  text-align: left;
+  margin-bottom: 5px;
+}
+#editor #designList button:disabled {
+  border-color: var(--accent);
+  color: #ff927b;
+}
+#designList small {
+  color: var(--soft);
+}
+#designDialog #designNote {
+  color: var(--soft);
+  font-size: 13px;
+}
+.designActions {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+  margin-top: 18px;
+}
+#editor #confirmDesign {
+  background: var(--accent);
+  color: #190e0b;
+  font-weight: 600;
+}
+#confirmDesign[hidden] {
+  display: none;
+}
