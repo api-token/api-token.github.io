@@ -341,8 +341,8 @@
   container-type: inline-size;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
+  gap: 4px;
+  padding: 6px;
   background: #111317;
   border-top: 1px solid var(--line);
   overflow-x: auto;
@@ -351,8 +351,18 @@
 #editor #benchTools button {
   flex-shrink: 0;
   min-width: 44px;
+  gap: 7px;
   font-size: 13px;
   padding: 6px 12px;
+}
+#benchTools svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
 }
 #editor #benchTools #openParts {
   margin-right: 6px;
@@ -369,11 +379,16 @@
   border-color: #49796b;
   background: #15292a;
 }
-@container (max-width: 395px) {
+@container (max-width: 570px) {
   #editor #benchTools button {
-    padding-inline: clamp(3px, calc(10cqw - 27px), 10px);
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 0;
+    font-size: 11px;
   }
   #editor #benchTools #openParts {
+    flex-grow: 1.45;
     margin-right: 0;
   }
 }

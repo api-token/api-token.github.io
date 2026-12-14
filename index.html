@@ -100,12 +100,31 @@
           <div id="readings" aria-label="Detector readings"></div>
           <div id="balance"></div>
         </div>
-        <div id="benchTools" role="toolbar" aria-label="Board tools">
-          <button id="openParts" aria-haspopup="dialog">+ Add part</button>
-          <button id="selectTool" aria-pressed="true" title="Select parts · Esc cancels placement">Select</button>
-          <button id="rotateTool" title="Rotate (R)" disabled>Rotate</button>
-          <button id="copyTool" title="Copy selection" disabled>Copy</button>
-          <button id="removeTool" title="Remove selection (Delete)" disabled>Remove</button>
+        <div id="benchTools" role="group" aria-label="Board tools">
+          <button id="openParts" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+            Add part
+          </button>
+          <button id="selectTool" aria-pressed="true" title="Select parts · Esc cancels placement">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3l16 9-7 1-3 7z"/></svg>
+            Select
+          </button>
+          <button id="rotateTool" title="Rotate (R)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg>
+            Rotate
+          </button>
+          <button id="copyTool" title="Copy selection" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h12v13H8zM4 16H3V3h12v1"/></svg>
+            Copy
+          </button>
+          <button id="pasteTool" title="Paste on a free spot nearby" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6M9 16h4"/></svg>
+            Paste
+          </button>
+          <button id="removeTool" title="Remove selection (Delete)" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
+            Remove
+          </button>
         </div>
         <dialog id="partsDialog" aria-labelledby="partsTitle">
           <div class="partsHead">
@@ -164,7 +183,8 @@
             Your layout saves in this browser.
           </p>
           <p>
-            Select a part and choose Duplicate, or press Ctrl+C then Ctrl+V (Cmd+C then Cmd+V on Mac).
+            Select a part and choose Duplicate, or use Copy and Paste on the toolbar.
+            The shortcuts are Ctrl+C and Ctrl+V (Cmd+C and Cmd+V on Mac).
             The copy snaps to a free position nearby. Duplicate and Delete both include everything
             mounted on the selected part. Select the base to act on the whole assembly.
             Undo reverses the last paste or deletion.

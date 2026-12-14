@@ -24,6 +24,7 @@ import {
 } from './mounts.js';
 import { makePart, parts } from './layout.js';
 import { createPreview } from './preview.js';
+import { icon } from './partIcons.js';
 import { categories } from './categories.js';
 import { findParts, partEntries, plainTitle } from './partCatalog.js';
 import { insertionPosition, jointRotation, stageAxes, stagePosition } from './adjustments.js';
@@ -63,15 +64,7 @@ function describeJoint(profile, tap) {
   return '';
 }
 
-export function createCatalog(
-  models,
-  refresh,
-  current,
-  place,
-  replace,
-  adjust,
-  { placeOptic, icon },
-) {
+export function createCatalog(models, refresh, current, place, replace, adjust) {
   const dialog = $('partsDialog');
   const field = $('partQuery');
   const attachButton = $('attachPreview');
@@ -197,8 +190,9 @@ export function createCatalog(
   let chosen;
   function add(entry) {
     dialog.close();
-    if (entry.kind === 'optic') return placeOptic(entry.type);
-    place(looseMount(entry.kind === 'kit' ? kit(entry.code) : forBoard(hardware(entry.code).cad)));
+    if (entry.kind === 'optic') return place.optic(entry.type);
+    const cad = entry.kind === 'kit' ? kit(entry.code) : forBoard(hardware(entry.code).cad);
+    place.hardware(looseMount(cad));
   }
   $('placePreview').onclick = () => add(chosen);
   field.onkeydown = (event) => {
