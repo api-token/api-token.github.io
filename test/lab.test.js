@@ -12,6 +12,33 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
+test('stacked books show their spines toward the room and pages on the opposite edge', () => {
+  // Cast through each book at mid-height, clear of its top and bottom covers.
+  function stack(x, z, base, count, dx, dz) {
+    for (let i = 0; i < count; i++) {
+      const center = new Vector3(x, base + 0.029 + i * 0.057, z);
+      function edge(side) {
+        const out = new Vector3(dx * side, 0, dz * side);
+        const origin = center.clone().addScaledVector(out, 0.2);
+        const ray = new Raycaster(origin, out.negate(), 0, 0.2);
+        return ray.intersectObject(scene)[0]?.object.name;
+      }
+      const location = `book ${i + 1} at ${x}, ${z}`;
+      assert.ok(['Furnishings', 'Graphite'].includes(edge(1)), location);
+      assert.equal(edge(-1), 'Vellum', location);
+    }
+  }
+
+  for (const z of [2.68, -3.32]) stack(-5.28, z, 1.025, 4, 1, 0);
+  for (const [z, base] of [[2.41, 2.978], [0.91, 2.388], [-0.59, 1.798], [-3.59, 2.978]]) {
+    stack(-5.48, z, base, 5, 1, 0);
+  }
+  stack(-4.02, -4.83, 0.925, 3, 0, 1);
+  stack(3.736, 3.635, 0.58, 2, -1, 0);
+  stack(4.756, -1.635, 0.58, 2, -1, 0);
+  stack(2.76, 5.406, 0.981, 5, 0, -1);
+});
+
 test('the wall trim has a single exposed surface along the paneling and at corners', () => {
   // Probe just the trim, stopping before the plaster behind it.
   const probe = (origin, direction) => {
