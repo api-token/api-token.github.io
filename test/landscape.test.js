@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Line3, Matrix4, PerspectiveCamera, Raycaster, Scene, Texture, Vector3 } from 'three';
+import { plantFirs } from '../src/firs.js';
 import { installLandscape } from '../src/landscape.js';
 
 function fixture() {
@@ -142,6 +143,33 @@ test('near pines and far grove centers clear the nearest waterline by five metre
       );
     }
   }
+});
+
+test('equal-height firs have distinct crowns wrapping all the way around their trunks', () => {
+  const grove = new Scene();
+  const trees = [-10, 10].map((x) => ({ x, y: 0, z: 0, h: 6 }));
+  let seed = 19;
+  plantFirs(grove, trees, new Texture(), () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  });
+
+  // Measure the permanent silhouette in twelve directions, without the close-up shoots.
+  const profiles = trees.map(({ x }) => {
+    const radius = Array(12).fill(0);
+    for (const mesh of grove.getObjectsByProperty('name', 'Fir boughs')) {
+      const { position } = mesh.geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        const dx = position.getX(i) - x, dz = position.getZ(i);
+        if (Math.abs(dx) > 4) continue;
+        const sector = Math.floor((Math.atan2(dz, dx) / Math.PI + 1) * 6) % 12;
+        radius[sector] = Math.max(radius[sector], Math.hypot(dx, dz));
+      }
+    }
+    assert.ok(radius.every((r) => r > 0.6));
+    return radius;
+  });
+  assert.notDeepEqual(profiles[0], profiles[1]);
 });
 
 test('a walk from the entrance to the window adds detail to the nearest trees', () => {
