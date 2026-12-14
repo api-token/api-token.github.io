@@ -19,7 +19,6 @@ import {
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
 import { adjustments, dragValue, rotationControl } from './adjustments.js';
-import { opticalReference } from './opticalHeads.js';
 import { createCatalog } from './catalog.js';
 import {
   attach,
@@ -152,6 +151,10 @@ export function createEditor(scene, invalidate, resize) {
     (cad) => select(null, makePart(nextId(), 'hardware', 0, 0, { cad })),
     replacePart,
     update,
+    {
+      placeOptic: (type) => select(null, mountedOptic(makePart(nextId(), type, 0, 0))),
+      icon,
+    },
   );
 
   function record(before) {
@@ -341,7 +344,7 @@ export function createEditor(scene, invalidate, resize) {
               return `<button style="--signal:${signal}%" class="meter ${selected === id ? 'current' : ''}" data-id="${id}">${label}<b>${reading}</b><span class="detail">View field ↗</span></button>`;
             })
             .join('') + '<div class="detail">Integrated power · 2D Fresnel model</div>'
-        : '<p>Choose Detector in the tray and place it facing the beam.</p>') +
+        : '<p>Add a mounted detector and place it facing the beam.</p>') +
       (status ? `<p class="warning">${status}</p>` : '');
     projectLabels();
     return input;
@@ -398,7 +401,7 @@ export function createEditor(scene, invalidate, resize) {
         ? moveHint
         : layout.length
           ? 'Hover or tap a part to edit · Drag the board to orbit'
-          : 'Choose an optic or hardware · Drag the board to orbit';
+          : 'Add a part or drag the board to orbit';
   }
   function rotationButtons({ step }) {
     return `<div class="row"><button id="rotateBack">↻ ${step}°</button><button id="rotate">↺ ${step}°</button><button id="flip">Flip</button></div>`;
@@ -474,14 +477,9 @@ export function createEditor(scene, invalidate, resize) {
       }
     }
     hint();
-    document.querySelectorAll('#palette button').forEach((b) => {
-      const active =
-        !!placing &&
-        (placing.type === 'hardware'
-          ? b.dataset.code === placing.cad.codes[0]
-          : b.dataset.optic === placing.type);
-      b.setAttribute('aria-pressed', active);
-    });
+    $('selectTool').setAttribute('aria-pressed', !placing);
+    $('rotateTool').disabled = !placing && !p;
+    $('copyTool').disabled = $('removeTool').disabled = !p;
     surface.style.cursor = placing ? 'crosshair' : hovered ? 'pointer' : '';
     if (!p) {
       const needsJoint = placing && !onBoard(placing.cad) && !allowLoose;
@@ -496,14 +494,15 @@ export function createEditor(scene, invalidate, resize) {
               : 'Tap a hole or a compatible assembly. Green marks a connection.';
       panel.innerHTML = placing
         ? `<h2>${icon(placing.type)}<span id="placingName"></span></h2><p>${guidance}</p>${needsJoint ? '<button id="loose">Set down loose</button>' : ''}${rotationButtons(rotationControl(placing))}<button id="cancel">Cancel placement</button>`
-        : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Choose an optic in the tray, then tap a free hole. Mirror and Lens include their mounts, posts and holders. Choose More optics for the full set.</p>
+        : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Open <strong>Add part</strong> to search or browse. Choose a mounted optic and tap a free hole to place it with its post and holder.</p>
         <p class="detail">${layout.length} / 48 assemblies · M6 holes</p>
         <button id="interferometer">Load reference interferometer</button>`;
       if (placing) {
         const code = placing.cad.codes.at(-1);
-        $('placingName').textContent =
-          partName(placing) +
-          (placing.type !== 'hardware' && !mounts[code]?.head ? ' · ' + code : '');
+        const label = parts[placing.type]?.name ?? catalog.partName(code);
+        $('placingName').textContent = [label, !mounts[code]?.head && code]
+          .filter(Boolean)
+          .join(' · ');
       }
       return;
     }
@@ -659,6 +658,10 @@ export function createEditor(scene, invalidate, resize) {
         break;
     }
   };
+  $('selectTool').onclick = () => placing && select(null);
+  $('rotateTool').onclick = () => rotate(1);
+  $('copyTool').onclick = () => panel.querySelector('#copy, #duplicate').click();
+  $('removeTool').onclick = () => $('remove').click();
   $('readings').onclick = (e) => {
     const button = e.target.closest('button');
     if (button) {
@@ -816,8 +819,7 @@ export function createEditor(scene, invalidate, resize) {
       if (
         document.activeElement.matches('#properties input[type=number]') ||
         $('guide').open ||
-        $('partsDialog').open ||
-        opticsDialog.open
+        $('partsDialog').open
       )
         return;
       inspectComponent(hit.id, hit.index);
@@ -1014,23 +1016,6 @@ export function createEditor(scene, invalidate, resize) {
     save();
   }
   $('undo').onclick = undo;
-  const opticsDialog = $('opticsDialog');
-  $('moreOptics').onclick = () => opticsDialog.showModal();
-  for (const [type, { name }] of Object.entries(parts)) {
-    const optic = mountedOptic(makePart(0, type, 0, 0));
-    const code = optic.cad.codes.at(-1);
-    const detail = mounts[code]?.head ? 'Post-mounted' : code;
-    const button = document.createElement('button');
-    button.dataset.optic = type;
-    button.innerHTML = `${icon(type)}<span>${name}<small>${opticalReference(optic)} · ${detail}</small></span>`;
-    $('opticChoices').append(button);
-  }
-  for (const button of document.querySelectorAll('[data-optic]')) {
-    button.onclick = () => {
-      button.closest('dialog')?.close();
-      select(null, mountedOptic(makePart(nextId(), button.dataset.optic, 0, 0)));
-    };
-  }
   $('clear').onclick = () => {
     replace([]);
     resetCamera();
@@ -1076,14 +1061,7 @@ export function createEditor(scene, invalidate, resize) {
   $('openBench').onclick = () => toggle(true);
   $('leave').onclick = () => toggle(false);
   window.addEventListener('keydown', (e) => {
-    if (
-      !$('mechanics').hidden ||
-      $('guide').open ||
-      $('partsDialog').open ||
-      opticsDialog.open ||
-      e.altKey
-    )
-      return;
+    if (!$('mechanics').hidden || $('guide').open || $('partsDialog').open || e.altKey) return;
     if (!active()) {
       if (e.code === 'KeyB' && !e.metaKey && !e.ctrlKey) toggle(true);
       return;

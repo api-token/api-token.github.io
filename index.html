@@ -94,70 +94,64 @@
         </div>
         <div id="panel">
           <div id="modelShelf">
-            <button id="openParts">＋ Thorlabs parts <span id="libraryCount"></span></button>
             <output id="cadStatus" role="status"></output>
           </div>
           <div id="properties"></div>
           <div id="readings" aria-label="Detector readings"></div>
           <div id="balance"></div>
         </div>
-        <div id="palette" aria-label="Optics and hardware">
-          <button id="addLaser" data-optic="laser">Laser<small>Source</small></button>
-          <button data-optic="mirror">Mirror<small>KM100</small></button>
-          <button data-optic="lens">Lens<small>LMR1/M</small></button>
-          <button data-optic="splitter">Splitter<small>Plate</small></button>
-          <button data-optic="detector">Detector<small>Sensor</small></button>
-          <button id="moreOptics">More<small>Optics…</small></button>
+        <div id="benchTools" role="toolbar" aria-label="Board tools">
+          <button id="openParts" aria-haspopup="dialog">+ Add part</button>
+          <button id="selectTool" aria-pressed="true" title="Select parts · Esc cancels placement">Select</button>
+          <button id="rotateTool" title="Rotate (R)" disabled>Rotate</button>
+          <button id="copyTool" title="Copy selection" disabled>Copy</button>
+          <button id="removeTool" title="Remove selection (Delete)" disabled>Remove</button>
         </div>
-        <dialog id="opticsDialog" aria-labelledby="opticsTitle">
-          <form method="dialog"><button aria-label="Close optics">×</button></form>
-          <h2 id="opticsTitle">Mounted optics</h2>
-          <p>Each optic comes with a post and holder. Thorlabs numbers identify the drawing references for these illustrations.</p>
-          <div id="opticChoices"></div>
-        </dialog>
         <dialog id="partsDialog" aria-labelledby="partsTitle">
-          <form method="dialog"><button aria-label="Close parts library">×</button></form>
-          <h2 id="partsTitle">Thorlabs parts</h2>
-          <div class="sourceRow">
+          <div class="partsHead">
+            <h2 id="partsTitle">Add part</h2>
             <span id="partCount"></span>
             <button id="chooseParts">Choose folder</button>
+            <form method="dialog"><button aria-label="Close parts">×</button></form>
           </div>
-          <input id="partQuery" type="search" placeholder="Search by part number or description" aria-label="Find Thorlabs parts">
-          <div id="partTabs" role="tablist" aria-label="Part categories"></div>
-          <div id="quickParts">
-            <button data-optic="mirror">Mirror + KM100</button>
-            <button data-optic="lens">Lens + LMR1/M</button>
-            <button data-code="KM100">KM100 + post &amp; holder</button>
-            <button data-code="LMR1/M">LMR1/M + post &amp; holder</button>
+          <div class="partsSearch">
+            <input id="partQuery" type="search" placeholder="Search by name or part number" aria-label="Find parts" autocomplete="off" enterkeyhint="done">
+            <select id="partCategory" aria-label="Part category"></select>
           </div>
-          <p id="partMessage"></p>
-          <div id="partBrowser" hidden>
-            <div id="partResults" role="tabpanel" aria-labelledby="partTab-all"></div>
-            <section id="partPreview" aria-label="Part preview">
-              <div id="previewStage">
-                <canvas id="partCanvas" aria-label="3D model. Drag to rotate and scroll to zoom."></canvas>
-                <span id="previewState" role="status"></span>
-                <button id="loadPreview" hidden>Load large preview</button>
-                <button id="resetPreview" hidden>Fit</button>
-              </div>
-              <div id="previewInfo">
-                <strong id="previewCode"></strong>
-                <span id="previewJoint"></span>
-                <span id="previewSize"></span>
-              </div>
-              <div id="partActions">
-                <button id="setTaps" hidden>Set mounting points</button>
-                <button id="attachPreview" hidden></button>
-                <button id="placePreview">Place on board</button>
-              </div>
-            </section>
+          <div id="partTabs" role="tablist" aria-orientation="vertical" aria-label="Part categories"></div>
+          <div class="partsMain">
+            <p id="partMessage"></p>
+            <div id="partBrowser" hidden>
+              <div id="partResults" role="tabpanel" aria-labelledby="partTab-all"></div>
+              <section id="partPreview" aria-label="Part preview">
+                <div id="previewStage">
+                  <canvas id="partCanvas" aria-label="3D model. Drag to rotate and scroll to zoom."></canvas>
+                  <div id="previewIcon" hidden></div>
+                  <span id="previewState" role="status"></span>
+                  <button id="loadPreview" hidden>Load large preview</button>
+                  <button id="resetPreview" hidden>Fit</button>
+                </div>
+                <div id="previewInfo">
+                  <strong id="previewName"></strong>
+                  <span id="previewCode"></span>
+                  <span id="previewJoint"></span>
+                  <span id="previewSize"></span>
+                </div>
+                <div id="partActions">
+                  <button id="setTaps" hidden>Set mounting points</button>
+                  <button id="attachPreview" hidden></button>
+                  <button id="placePreview">Place on board</button>
+                </div>
+              </section>
+            </div>
           </div>
         </dialog>
         <dialog id="guide">
           <form method="dialog"><button aria-label="Close guide">×</button></form>
           <h2>Using the breadboard</h2>
           <p>
-            Choose a part, then tap the board. Hover briefly over a component to edit it, or click
+            Open Add part. Browse a category or search by name or part number. Tap + beside a
+            result, then tap the board. Hover briefly over a component to edit it, or click
             or tap it to select it immediately. Shift-click the stack to cycle through hidden parts,
             or use the numbered selector in the inspector.
           </p>
@@ -191,8 +185,8 @@
             bottom hole and optional top tap against the drawing before attaching.
           </p>
           <p>
-            Choose Laser, Mirror, Lens, Splitter or Detector in the tray and tap a free hole.
-            More optics includes wave plates, polarizers and beam stops. Select the laser barrel
+            Choose a mounted optic and tap a free hole. The post and holder come with it.
+            Search for a wave plate, polarizer or beam stop by name. Select the laser barrel
             to adjust the beam or set power to zero. A KM100 mirror starts facing the source.
             Its face is 16 mm ahead of the post, so check where the beam strikes it after a turn.
             To build by hand, install a lens in an empty LMR1/M or a mirror in a KM100.
