@@ -334,9 +334,6 @@ def bench():
         for i in range(15):
             x = i * 0.33 - 2.26
             shaft(brass, (x, y - 0.009, 0.84), (x, y + 0.009, 0.84), 0.012, 8)
-    block(bronze, (0.05, -1.163, 0.84), (0.76, 0.019, 0.146), 0.007)
-    block(green, (0.05, -1.175, 0.84), (0.734, 0.008, 0.127))
-    letters("R. BROWN", (0.05, -1.182, 0.812), 0.088, paper)
     bm = mesh(rubber)
     for i in range(48):
         for j in range(24):
