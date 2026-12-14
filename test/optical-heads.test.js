@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Raycaster, Vector3 } from 'three';
 import { makePart } from '../src/bench/layout.js';
-import { inserts, kit, opticalLayout } from '../src/bench/mounts.js';
+import { inserts, kit, mounts, opticalLayout, stack } from '../src/bench/mounts.js';
 import { createBoard, scale, tableHeight } from '../src/bench/model.js';
 import { readBenchModel } from '../src/bench/models.js';
-import { opticalReference } from '../src/bench/opticalHeads.js';
+import { addOpticalHead, opticalReference } from '../src/bench/opticalHeads.js';
 
 function part(type, overrides = {}) {
   return makePart(1, type, 0, 0, { cad: kit('LMR1/M'), ...overrides });
@@ -65,6 +65,128 @@ test('the lever and iris blades track the opening, including on a rotated smalle
   board.update([iris], []);
   assert.equal(board.pick(fromFront(iris, 0.01)).index, 2);
   assert.notDeepEqual(board.bounds(1, 2), open);
+
+  const { opening } = stack(iris.cad);
+  iris.opening = opening / 2;
+  board.update([iris], []);
+  for (const r of [25, 31]) {
+    assert.deepEqual(board.pick(fromFront(iris, (r * opening) / 22.9108)), {
+      id: 1,
+      index: 2,
+      adjuster: 'opening',
+    });
+  }
+  assert.deepEqual(board.pick(fromFront(iris, 4)), { id: 1, index: 2 });
+});
+
+function mirrorHead(settings) {
+  const p = part('mirror', settings);
+  const group = new Group();
+  assert.equal(addOpticalHead(group, p, stack(p.cad)), true);
+  group.updateMatrixWorld();
+  return group;
+}
+
+test('each mirror knob turns and travels with its screw, leaving the other knob fixed', () => {
+  const rest = mirrorHead();
+  const board = createBoard(new Group(), new Map());
+  board.update([part('mirror', { angle: 0 })], []);
+  const { center } = stack(kit('LMR1/M'));
+  for (const [axis, y, z, degrees] of [
+    ['tip', center + 17, 18, 0.15],
+    ['tilt', center - 16.5, -17, -0.15],
+  ]) {
+    const origin = new Vector3(-50 * scale, tableHeight + y * scale, z * scale);
+    const pick = board.pick(new Raycaster(origin, new Vector3(1, 0, 0)));
+    assert.deepEqual(pick, { id: 1, index: 2, adjuster: axis });
+    const moved = mirrorHead({ [axis]: degrees });
+    const rear = (dy) => new Raycaster(new Vector3(-50, y + dy, z), new Vector3(1, 0, 0));
+    const cap = rear(0).intersectObject(rest)[0].object;
+    assert.equal(cap.userData.adjuster, axis);
+    const stripe = rear(5).intersectObject(rest)[0].object;
+    assert.equal(stripe.userData.adjuster, axis);
+    assert.ok(stripe.material.isMeshBasicMaterial);
+    assert.ok(!rear(5).intersectObject(moved)[0].object.material.isMeshBasicMaterial);
+    rest.children.forEach((mesh, i) => {
+      const next = moved.children[i];
+      assert.ok(mesh.isMesh && mesh.userData.optic && mesh.userData.index === 2);
+      if (mesh.position.y === y && mesh.position.z === z && mesh.position.x < -10) {
+        assert.equal(mesh.userData.adjuster, axis);
+        assert.ok((next.position.x - mesh.position.x) * degrees < 0);
+        assert.ok(next.quaternion.angleTo(mesh.quaternion) > 0.1);
+      } else if (mesh.userData.adjuster) {
+        assert.deepEqual(next.matrix, mesh.matrix);
+      }
+    });
+  }
+});
+
+test('every mirror insert has both knobs and a reflecting face at the traced pose', () => {
+  const up = new Vector3(0, 1, 0);
+  const rad = Math.PI / 180;
+  for (const code of Object.keys(mounts)) {
+    if (!stack({ codes: [code] }).opening) continue;
+    const cad = { ...kit(code), yaw: 27 };
+    const p = part('mirror', { cad, angle: 0, tip: 2, tilt: -3 });
+    assert.equal(opticalReference(p), code.startsWith('LMR') ? 'KM100-E02' : 'BB1-E02');
+    const head = mirrorHead(p);
+    const handles = new Set(head.children.map((m) => m.userData.adjuster).filter(Boolean));
+    assert.deepEqual(handles, new Set(['tip', 'tilt']), code);
+
+    const [face] = opticalLayout([p]);
+    const angle = (face.angle + face.tilt) * rad;
+    const normal = new Vector3(Math.cos(face.tip * rad), Math.sin(face.tip * rad), 0);
+    normal.applyAxisAngle(up, angle);
+    const origin = new Vector3(face.x, face.height, -face.y)
+      .add(new Vector3(0, 0, 1).applyAxisAngle(up, angle))
+      .addScaledVector(normal, 50);
+    const [hit] = new Raycaster(origin, normal.clone().negate()).intersectObject(head);
+    assert.ok(Math.abs(hit.distance - 50) < 1e-6, code);
+    const rendered = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    assert.ok(rendered.distanceTo(normal) < 1e-6, code);
+
+    const { top } = stack(cad);
+    if (top.part.faceOffset) {
+      const post = new Raycaster(new Vector3(top.x, top.y - 1, top.z), up);
+      assert.ok(Math.abs(post.intersectObject(head)[0].distance - 1) < 1e-6, code);
+    }
+  }
+});
+
+test('the mirror face pivots about the scaled L corner while the rear plate stays on its post', () => {
+  const cad = { ...kit('LMR2/M'), yaw: 37 };
+  const { center, opening, top } = stack(cad);
+  const size = opening / 22.9108;
+  const head = mirrorHead({ cad, tip: 3, tilt: -2 });
+  const up = new Vector3(0, 1, 0);
+  const rad = Math.PI / 180;
+  const yaw = (v) => v.applyAxisAngle(up, cad.yaw * rad);
+  const swing = (v) =>
+    v.applyAxisAngle(new Vector3(0, 0, 1), 3 * rad).applyAxisAngle(up, -2 * rad);
+  const pivot = new Vector3(-8 * size, 5.5 * size - top.part.center, 18 * size);
+  const face = yaw(swing(pivot.clone().negate()).add(pivot));
+  face.y += center;
+  const [optic] = opticalLayout([part('mirror', { cad, angle: 0, tip: 3, tilt: -2 })]);
+  assert.ok(face.distanceTo(new Vector3(optic.x, optic.height, -optic.y)) < 1e-6);
+  const normal = yaw(swing(new Vector3(1, 0, 0)));
+  function frontHit(z) {
+    const origin = face.clone().add(yaw(swing(new Vector3(0, 0, z * size))));
+    const front = new Raycaster(origin.addScaledVector(normal, 50), normal.clone().negate());
+    return front.intersectObject(head)[0];
+  }
+  const hitNormal = (h) => h.face.normal.clone().transformDirection(h.object.matrixWorld);
+  const hit = frontHit(1); // Avoid the shared vertex at the center of the disc.
+  assert.ok(Math.abs(hit.distance - 50) < 1e-6);
+  assert.ok(hitNormal(hit).distanceTo(normal) < 1e-6);
+  const frame = frontHit(18);
+  assert.notEqual(frame.object, hit.object);
+  assert.ok(hitNormal(frame).distanceTo(normal) < 1e-6);
+
+  const origin = yaw(new Vector3(-50, 0, 18).multiplyScalar(size));
+  origin.y += center;
+  const rear = new Raycaster(origin, yaw(new Vector3(1, 0, 0)));
+  const fixed = rear.intersectObject(mirrorHead({ cad }))[0];
+  assert.deepEqual(rear.intersectObject(head)[0].object.matrix, fixed.object.matrix);
 });
 
 test('optical surfaces follow sign and axis edits before the mechanical model loads', () => {
@@ -86,9 +208,14 @@ test('optical surfaces follow sign and axis edits before the mechanical model lo
     board.update([p], []);
     assert.equal(marks().length, 2);
     assert.ok(marks().every((m) => Math.abs(m.position.z) > 12));
+    const axis = { id: 1, index: 2, adjuster: 'axis' };
+    assert.deepEqual(board.pick(fromFront(p, 13.5)), axis);
+    assert.deepEqual(board.pick(fromFront(p, 12)), axis);
     p.axis = 90;
     board.update([p], []);
     assert.ok(marks().every((m) => Math.abs(m.position.z) < 1e-6));
+    assert.deepEqual(board.pick(fromFront(p, 13.5)), axis);
+    assert.ok(marks().every((m) => m.userData.adjuster === 'axis'));
   }
 });
 

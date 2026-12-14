@@ -230,6 +230,41 @@ test('a mirror reflects specularly from its face and absorbs from its back', () 
   near(skew.escaped, POWER);
 });
 
+test('mirror tip changes the face intersection and doubles the return angle at normal incidence', () => {
+  for (const tip of [-1, 1]) {
+    const mirror = { id: 2, type: 'mirror', x: 0, y: 0, height: 80, angle: 180, tip };
+    const { segments } = trace([laser({ width: 0, height: 76 }), mirror]);
+    const [incident, reflected] = segments;
+    near(incident.x2, -4 * Math.tan(radians(tip)));
+    near(reflected.x1, incident.x2);
+    near(reflected.height, incident.height2);
+    near(reflected.height2, 76 + (reflected.x1 - reflected.x2) * Math.tan(radians(2 * tip)));
+  }
+});
+
+test('mirror tilt steers across a detector and tip steers vertically through a lens', () => {
+  const mirror = { id: 2, type: 'mirror', x: 0, y: 0, angle: 135 };
+  const detector = meter({ x: 0, y: 200, angle: -90, clearDiameter: 8 });
+  const parts = [laser({ width: 0 }), mirror, detector];
+  near(detected(parts), POWER);
+  mirror.tilt = 1;
+  const tilted = trace(parts);
+  near(tilted.segments[1].x2, -200 * Math.tan(radians(2)));
+  near(tilted.readings.get(9).detected, 0);
+  near(tilted.absorbed, POWER);
+
+  mirror.tilt = 0;
+  mirror.tip = 1;
+  const tipped = trace(parts);
+  const rise = 100 * Math.SQRT2 * Math.tan(radians(1));
+  near(tipped.segments[1].height2, 76 + 2 * rise);
+  near(tipped.readings.get(9).detected, 0);
+  const focused = trace([...parts, { id: 3, type: 'lens', x: 0, y: 100, angle: 90, focal: 100 }]);
+  near(focused.segments[2].height, 76 + rise);
+  near(focused.segments[2].height2, 76 + rise);
+  near(focused.readings.get(9).detected, POWER);
+});
+
 test('a laser absorbs light returned to its face', () => {
   const result = trace([laser(), { id: 2, type: 'mirror', x: 0, y: 0, angle: 180 }]);
   near(result.readings.get(1).incident, POWER);

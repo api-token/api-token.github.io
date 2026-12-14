@@ -81,6 +81,20 @@ test('all four curtains gather inside their brass rings', () => {
   }
 });
 
+test('the full-length curtain lies flat between the desk and window sill', () => {
+  const depth = (x, height) => {
+    const ray = new Raycaster(new Vector3(x, height, -5.3), new Vector3(0, 0, -1), 0, 0.3);
+    return ray.intersectObject(shell).map(hit => hit.distance);
+  };
+  const [hem] = depth(-2.92, 0.1);
+  for (const x of [-2.97, -2.86, -2.72]) {
+    const [desk, cloth] = depth(x, 0.88);
+    const [panel, sill] = depth(x, 0.61);
+    assert.ok(desk < cloth && panel < sill);
+    assert.ok(Math.abs(cloth - hem) < 1e-5 && Math.abs(panel - hem) < 1e-5);
+  }
+});
+
 test('each library cupboard has two vertical brass pulls beside the center seam', () => {
   const brass = scene.getObjectByName('Brass');
   for (let bay = 0; bay < 5; bay++) {
@@ -136,7 +150,7 @@ test('stacked books show their spines toward the room and pages on the opposite 
   for (const [z, base] of [[2.41, 2.978], [0.91, 2.388], [-0.59, 1.798], [-3.59, 2.978]]) {
     stack(-5.48, z, base, 5, 1, 0);
   }
-  stack(-4.02, -4.83, 0.925, 3, 0, 1);
+  stack(-4.02, -4.79, 0.925, 3, 0, 1);
   stack(3.736, 3.635, 0.58, 2, -1, 0);
   stack(4.756, -1.635, 0.58, 2, -1, 0);
   stack(2.76, 5.406, 0.981, 5, 0, -1);
@@ -186,6 +200,8 @@ test('the wall trim has a single exposed surface along the paneling and at corne
     for (const side of [-1, 1]) probe([side * 5.7, height, 4], [side, 0, 0]);
   }
   for (const side of [-1, 1]) probe([side * 5.83, 1, 5.85], [0, -1, 0]);
+  // Follow the ceiling trim above the California map from the corner to the window post.
+  for (const x of [-5.78, -4.41, -3.08]) probe([x, 4.16, -5.7], [0, 0, -1]);
 });
 
 test('both ends of the optical table have bronze and brass rails and brass studs', () => {
