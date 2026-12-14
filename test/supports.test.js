@@ -26,6 +26,16 @@ test('support datums put the selected CAD mounting points in the stack frame', (
     ['SCF1', [0, 40.64, 0]],
     ['PB4R', [-17.99812, 0, 0]],
     ['RB2', [0, 60.071, 22.86]],
+    ['AB90AV/M', [-12.5, -16.51, 16.945]],
+    ['AB90CV', [0, 17.145, -16.51]],
+    ['AB90E/M', [-12.5, 16.9418, -16.51]],
+    ['MAB90L', [20.1422, 4.064, -6.35]],
+    ['AP90RL/M', [-70.53918, 80.22193, -13.73925]],
+    ['BE2/M', [-11.97036, -18.71877, 19.33584]],
+    ['CL3-P5', [-32.96951, 31.89029, -11.12823]],
+    ['FP90', [15.875, 22.225, -15.89405]],
+    ['KB3X3', [30.77898, 18.11676, -12.90105]],
+    ['KB75/M', [-24.51105, 30.83272, 0.5983]],
   ]) {
     const { origin, rotationXYZ, rotateX, sockets } = supports[code];
     const angles = rotationXYZ ?? [rotateX ?? 0, 0, 0];
@@ -34,6 +44,48 @@ test('support datums put the selected CAD mounting points in the stack frame', (
       .applyEuler(new Euler(...angles.map((angle) => (angle * Math.PI) / 180)));
     for (const axis of ['x', 'y', 'z']) close(local[axis], sockets[0][axis]);
   }
+});
+
+test('brackets use the exposed horizontal taps and preserve the mounting thread', () => {
+  for (const code of ['AB90A', 'AB90B', 'AB90CV', 'AB90F', 'AP90RL', 'CL3V-P5']) {
+    const metric = code === 'CL3V-P5' ? 'CL3V/M-P5' : code + '/M';
+    assert.ok(fit(code, 'PH2'));
+    assert.equal(fit(code, 'PH30/M'), null);
+    assert.ok(fit(metric, 'PH30/M'));
+    assert.equal(fit(metric, 'PH2'), null);
+  }
+  assert.ok(onBoard(part('AB90A').cad));
+  assert.equal(onBoard(part('AB90B').cad), false);
+  assert.ok(onBoard(part('AB90B/M').cad));
+  assert.ok(fit('TR30/M', 'AB90E'));
+  assert.ok(fit('AB90E', 'RS1P8'));
+  assert.equal(fit('AB90E', 'RS25P4/M'), null);
+  for (const code of ['MAB90A', 'MAB90L', 'MAB90C']) {
+    assert.ok(fit(code, 'MS1R'));
+    assert.equal(fit(code, 'MS1R/M'), null);
+    const { top } = stack({ codes: ['MS1R/M', code + '/M', 'MS1R/M'] });
+    close(top.x, 10);
+    close(top.y, 24.9936 + 4.064);
+  }
+});
+
+test('flip platforms and kinematic bases seat their two plates independently', () => {
+  const flip = stack({ codes: ['TR2', 'FP90/M', 'RS25P4/M'], ports: [0, 10] });
+  close(flip.top.x, 3.075);
+  close(flip.top.y, 50.8 + 22.225);
+  close(flip.top.z, 6.23095);
+  assert.equal(fit('FP90/M', 'RS1P8'), null);
+  assert.equal(fit('BE2/M', 'FP90/M'), null);
+  for (const code of ['KB1X1', 'KB25/M']) {
+    assert.ok(fit('TR30/M', code));
+    assert.match(fit(code, 'RS1P8').screw, /below/);
+    assert.equal(fit(code, 'PH2'), null);
+  }
+  assert.match(fit('KB75/M', 'PH2').screw, /below/);
+  assert.equal(fit('KB75/M', 'PH2', 1), null);
+  const base = attach(part('KB75/M'), part('PH30/M'), 1);
+  close(stack(base.cad).top.z, -12.4968);
+  assert.deepEqual(restoreBoard([base]), [base]);
 });
 
 test('the table screw goes through the slot and the holder screw comes from below', () => {
@@ -108,6 +160,13 @@ test('a fork seats the matching pedestal on the table regardless of the upper th
 });
 
 test('pedestal adapter shoulder heights exclude projecting studs', () => {
+  for (const code of ['BE2/M', 'BE2T/M']) {
+    close(stack({ codes: ['CF125', code, 'RS25P4/M'] }).top.y, 4.699);
+    assert.equal(fit(code, 'RS1P8'), null);
+    assert.equal(fit('PF125B', code), null);
+  }
+  assert.equal(fit('TR2', 'BE2'), null);
+  assert.ok(fit('TR2', 'BE2T'));
   const metric = stack({ codes: ['CF175', 'BE1/M', 'PH30/M'] });
   close(metric.top.y, 4.699);
   close(metric.top.z, 50);

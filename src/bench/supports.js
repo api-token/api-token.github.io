@@ -127,6 +127,170 @@ plate('PB1', [23.60306, 28.04763, 48.13526], 10.16, 25.273);
 plate('PB2', [25.74994, 21.73049, 47.25511], 12.7, 25, undefined, 0, { type: '1/4-20' });
 plate('PB2/M', [21.43353, 25.20188, 47.17441], 12.7, 25, undefined, 0, { type: 'M6' });
 
+// The flat CL3 seats directly on the table. Put the slot screw 25 mm
+// from the through tap so its head clears the component on the tap.
+for (const [code, origin, type] of [
+  ['CL3', [-7.96951, 22.49229, -11.12823], '1/4-20'],
+  ['CL3/M', [4.3002, -3.88682, 0.3188], 'M6'],
+  ['CL3V-P5', [5.95, -4.699, 0], '1/4-20'],
+  ['CL3V/M-P5', [5.95, -4.699, 0], 'M6'],
+]) {
+  supports[code] = {
+    kind: 'base',
+    name: 'Compact table clamp',
+    slot: true,
+    origin,
+    sockets: [{ x: -25, y: 9.398, z: 0, type, label: 'Through tap' }],
+  };
+}
+supports['CL3-P5'] = supports.CL3;
+supports['CL3/M-P5'] = supports['CL3/M'];
+
+// Use the horizontal leg only. Keep the outer row clear of the upright
+// and the AB90A slot screw, whose shallow recess leaves its head proud.
+for (const suffix of ['', '/M']) {
+  const p = suffix ? 12.5 : 12.7;
+  const base = suffix ? 'M6' : '1/4-20';
+  const type = suffix ? 'M4' : '8-32';
+  const name = 'Right-angle bracket';
+  supports['AB90A' + suffix] = {
+    kind: 'base',
+    name,
+    slot: true,
+    origin: [0, -25.4, -5],
+    sockets: [-p, p].map((x) => ({ x, y: 8.89, z: 9.445 + p, type: base, label: x + ' mm' })),
+  };
+  supports['AB90AV' + suffix] = supports['AB90A' + suffix];
+  // Anchor the slim brackets by the inner tap. The C has its taps on Z.
+  for (const code of ['AB90B', 'AB90F', 'AB90C', 'AB90CV']) {
+    const onZ = code.startsWith('AB90C');
+    supports[code + suffix] = {
+      kind: 'adapter',
+      name,
+      base,
+      origin: onZ ? [0, 4.445 - p, -25.4] : [0, -25.4, 4.445 - p],
+      rotateX: onZ ? -90 : 0,
+      sockets: [{ x: 0, y: 8.89, z: onZ ? -2 * p : 2 * p, type: base, label: 'Outer tap' }],
+    };
+  }
+  supports['AB90E' + suffix] = {
+    kind: 'adapter',
+    name,
+    clearance: true,
+    origin: [0, 4.445, -25.4],
+    rotateX: -90,
+    sockets: [-p, p].map((x) => ({
+      x,
+      y: 8.89,
+      z: suffix ? -12.4968 : -12.7,
+      type,
+      label: x + ' mm',
+    })),
+  };
+
+  const miniThread = suffix ? 'M3' : '4-40';
+  for (const [code, row] of [
+    ['MAB90A', suffix ? 10 : 10.16],
+    ['MAB90L', p / 2],
+    ['MAB90C', 0],
+  ]) {
+    supports[code + suffix] = {
+      kind: 'adapter',
+      name: 'Mini right-angle bracket',
+      base: miniThread,
+      origin: [9.9822, 0, -row],
+      sockets: (row ? [0, 2 * row] : [0]).map((z) => ({
+        x: suffix ? 10 : 10.16,
+        y: 4.064,
+        z,
+        type: miniThread,
+        label: z + ' mm',
+      })),
+    };
+  }
+
+  // The AP90RL end flanges face opposite directions in the two models.
+  const step = suffix ? 12.4968 : 12.7;
+  const rows = suffix ? [-22.4282, -9.9314] : [22.225, 9.525];
+  supports['AP90RL' + suffix] = {
+    kind: 'adapter',
+    name: 'Large rotational angle bracket',
+    base,
+    origin: suffix ? [-20.55198, -97.57807, 8.68895] : [2.84309, -82.52214, 2.42172],
+    sockets: [-4, -3, -2, -1, 1, 2, 3, 4].map((i) => ({
+      x: i * step,
+      y: 177.8,
+      z: rows[Math.abs(i % 2)],
+      type: base,
+      label: Number((i * step).toFixed(4)) + ' mm',
+    })),
+  };
+
+  // The closed FP90 upper plate is shifted 0.01905 mm along -Z from
+  // the lower plate. The center of its grid is 3.175 mm behind the screw.
+  const points = [[0, 0]];
+  for (const sign of [-1, 1]) {
+    for (const x of [-p, 0, p]) points.push([x, sign * p]);
+    for (const x of [-p / 2, p / 2]) points.push([x, (sign * p) / 2]);
+  }
+  supports['FP90' + suffix] = {
+    kind: 'adapter',
+    name: 'Flip platform',
+    clearance: true,
+    origin: [19.05, 0, -15.875],
+    sockets: points.map(([x, z]) => ({
+      x: x - 3.175,
+      y: 22.225,
+      z: z - 0.01905,
+      type,
+      label: [x, z].join(', ') + ' mm',
+    })),
+  };
+}
+
+// The two halves have opposing counterbores. Both cap heads sit inside
+// the assembly, leaving the outside faces available for mounting.
+for (const [code, origin, length] of [
+  ['KB1X1', [9.27549, 10.11751, 19.66606], 12.67254],
+  ['KB25/M', [-3.84229, -17.39308, 11.77335], 12.65884],
+]) {
+  supports[code] = {
+    kind: 'adapter',
+    name: 'Kinematic base',
+    clearance: true,
+    origin,
+    sockets: [{ x: 0, y: length, z: 0, label: 'Center', ...counterbore(small) }],
+  };
+}
+
+// Mount through one lower slot. The two taps alongside the ball seat
+// straddle the centerline by a quarter pitch.
+for (const [code, origin, y, p, type] of [
+  ['KB3X3', [30.77898, 5.41676, -38.31959], 25.41854, 25.4, '1/4-20'],
+  ['KB75/M', [-24.51105, 5.81419, -11.8985], 25.01853, 24.9936, 'M6'],
+]) {
+  const center = code === 'KB3X3' ? -p / 2 : p / 2;
+  const points = [[0, -p]];
+  for (const x of [-p, p]) points.push([x, -p], [x, 0], [x, p], [x / 4, p]);
+  supports[code] = {
+    kind: 'base',
+    name: 'Kinematic base',
+    slot: true,
+    origin,
+    rotateX: code === 'KB3X3' ? -90 : 0,
+    sockets: [
+      { x: 0, y, z: center, label: 'Center', ...counterbore() },
+      ...points.map(([x, z]) => ({
+        x,
+        y,
+        z: z + center,
+        type,
+        label: [x, z].join(', ') + ' mm',
+      })),
+    ],
+  };
+}
+
 // The fork holds a foot against the table, so the socket is at y=0.
 // Put the opening at +Z to keep the short PH20E/M and PH082E knobs
 // pointing away from the fork. Datum is the screw axis at the heel plane.
@@ -177,6 +341,12 @@ function adapter(code, pedestal, origin, length, top, rotationXYZ) {
 }
 
 adapter('MBE1', 'MSC', [0, 0, 0], 6.35, counterbore(mini));
+adapter('BE2', 'CF', [0, -4.2545, 0], 4.699, { ...stud('8-32'), fixed: true });
+adapter('BE2/M', 'CF', [-11.97036, -23.41777, 19.33584], 4.699, { ...stud('M4'), fixed: true });
+adapter('BE2T', 'CF', [-3.6291, -20.63673, 14.3391], 4.699, { type: '8-32' });
+adapter('BE2T/M', 'CF', [0, -2.3495, 0], 4.699, { type: 'M4' });
+supports.BE2T.base = '8-32';
+supports['BE2T/M'].base = 'M4';
 for (const suffix of ['', '/M']) {
   const metric = !!suffix;
   const thread = metric ? 'M6' : '1/4-20';
