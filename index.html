@@ -78,14 +78,18 @@
           <button id="theory" aria-label="How the physics works">?</button>
         </div>
         <div id="stage">
-          <div id="surface" aria-label="Mounting grid" tabindex="0"></div>
+          <div id="surface" aria-label="Mounting grid" tabindex="0">
+            <div id="adjustments"></div>
+          </div>
           <div id="labels"></div>
           <div id="partTip" hidden></div>
           <div id="view">
             <button id="tilt">Top view</button>
             <button id="benchFit">Fit</button>
+            <button id="showDetector" hidden></button>
             <span id="snap">B60120L · M6 · 25 mm</span>
           </div>
+          <div id="detectorViewer" hidden></div>
           <div id="hint" role="status"></div>
         </div>
         <div id="panel">
@@ -145,8 +149,8 @@
             or use the numbered selector in the inspector.
           </p>
           <p>
-            Drag empty space to orbit, scroll to zoom and right-drag to pan. Drag any part to move
-            the whole assembly. Press R to rotate it 45° or 90° for four-bolt bases.
+            Drag empty space to orbit, scroll to zoom and right-drag to pan. Drag a fixed body to move
+            the whole assembly. Drag the labeled controls to adjust the selected part. Press R to rotate it 45° or 90° for four-bolt bases.
             Use the arrow keys to move one hole, Delete to remove the assembly, and Esc to
             cancel placement or return to the room. Your layout saves in this browser.
           </p>
@@ -174,8 +178,7 @@
           <p>
             Choose Laser in the tray to place a complete source, or set a mounted aperture’s
             optical function to Laser. Select the barrel to adjust the beam. Set power to zero
-            to switch it off. Assign Detector to another mount facing the source. Light travels
-            at the source height. Adjust the posts to clear the apertures.
+            to switch it off. Assign Detector to another mount facing the source. Adjust the post heights to align the circular apertures.
           </p>
           <h3>Build an interferometer</h3>
           <p>
@@ -188,29 +191,37 @@
             Change one mirror’s travel by a quarter wavelength to switch the detector from
             bright to dark. The other output returns to the laser.
           </p>
+          <h3>See what reaches the detector</h3>
+          <p>
+            Choose Interference fringes, open Detector and sweep the phase shifter. Switch
+            between D1 and D2. The mirror tilt sets the fringe spacing. Try Thin lens and
+            select Log to see the faint rings around the focus.
+          </p>
+          <p>
+            Point or tap to read a pixel. The origin is the detector center, with positive y
+            upward and positive x to the right as you face the detector. Color scales to the
+            peak of each image. Use Lock scale to compare brightness across edits.
+            Power integrates the entire aperture even when the view zooms into a small spot.
+          </p>
           <h3>What the model measures</h3>
           <p>
-            Each red bundle samples a collimated, linearly polarized source with uniform intensity across
-            its width. The lines show selected rays. Read the detectors for power in milliwatts. Spot
-            width is the span of detected hits. The iris clips a line of rays, so a centered opening half
-            the beam width transmits about half its power.
+            A uniform circular laser beam propagates by two-dimensional Fresnel diffraction.
+            The wave calculation includes aperture clipping, ideal thin lenses, mirror
+            travel, phase and polarization. Overlapping paths from one laser interfere.
+            Different lasers and successive feedback trips add in power.
           </p>
           <p>
-            Lenses use the thin-lens approximation. Positive focal length converges light and negative
-            focal length spreads it. Use small angles and modest beam widths. Mirrors reflect specularly.
-            Splitters divide power between transmitted and reflected paths.
+            Polarization angles run from horizontal P to vertical S. An unrotated polarizing splitter
+            transmits P and reflects S. Wave plates add a quarter or half cycle of relative phase.
+            The detector is ideal across the mount opening. The illustrated sensor and
+            electronics have no effect on the reading.
           </p>
           <p>
-            Polarization angles are relative to the local plane of propagation. 0° is P, 90° is S. A
-            polarizing splitter transmits P and reflects S. Wave plates introduce a quarter or half cycle
-            of relative phase. Two ideal polarizers obey Malus’s law.
-          </p>
-          <p>
-            This is a scaled, single-plane geometric model with ideal elements. Apertures follow the selected mount. Rays from the same laser sample interfere when they leave a splitter at
-            the same point in the same direction. Separate lasers and successive trips around a
-            feedback loop add in power. The model omits spatial fringes, diffraction, aberrations,
-            coating losses and mechanical collisions. Rays end at the board edge. A warning appears
-            if more than a millionth of the input power remains at the tracing limit.
+            Use small beam angles about each path and align lenses and detectors nearly
+            perpendicular to the beam. Finite sampling limits fine detail and weak signals.
+            The model omits aberrations, coating losses, finite coherence, cavity resonances
+            and sensor noise. Red lines and the separate ray budget sample one line across
+            the laser aperture for alignment. They can differ from the wave readings.
           </p>
         </dialog>
       </section>

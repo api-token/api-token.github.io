@@ -22,6 +22,7 @@ glows = []
 obstacles = []
 opening_half_width = 1.26
 casing_edge = 1.38
+desk_y = 5.04
 
 
 def material(name, color, metal=0, rough=0.55, emit=0):
@@ -49,6 +50,8 @@ velvet = material("Velvet", "266664", rough=0.93)
 linen = material("Flax", "ebc891", rough=0.9)
 clay = material("Terracotta", "b45739")
 rust = material("Russet", "a93f26", rough=0.88)
+curtain_cloth = rust.copy()
+curtain_cloth.name = "Curtain"
 gold = material("Saffron", "eda341")
 canvas = material("Cotton", "fff9ef")
 relief = material("California relief", "fff9ef", rough=0.8)
@@ -222,6 +225,9 @@ def architecture():
         z, h = (bottom + top) / 2, top - bottom
         if bottom >= 4:
             slab(m, 0, -5.86, z, 2 * 5.79, 0.14, h)
+            # Above the California map, fit the trim between the side board and first window post.
+            left, right = -5.79, -3 - 0.15 / 2
+            slab(m, (left + right) / 2, 5.86, z, right - left, 0.14, h)
         else:
             for side in (-1, 1):
                 x = side * (5.79 + casing_edge) / 2
@@ -245,19 +251,19 @@ def architecture():
         slab(m, 5.83, 2.1, z, d, 7.34, h)
     light((1.4, 6.18, 2.3), (0, 0, 0.5), 1060, night, 8, 3)
     light((6.18, 2.4, 2.4), (0, 2, 0.3), 750, night, 6, 2.7)
+    curtain(-2.92, 5.45, False, behind_desk=True)
     # Leave room for the two perpendicular curtains to flare at the corner.
-    for x in (-2.92, 4.9):
-        curtain(x, 5.45, False)
+    curtain(4.9, 5.45, False)
     for y in (-1.51, 4.9):
         curtain(5.46, y, True)
 
 
-def curtain(x, y, side):
+def curtain(x, y, side, *, behind_desk=False):
     obstacle(x, y, 0.3 if side else 0.76, 0.76 if side else 0.3)
     tie, radius, tube = 1.46, 0.156, 0.024
     waist = radius - tube - 0.002  # Clear the flat facets of the brass ring.
     rows = [
-        (0.09, 0.46), (0.62, 0.39),
+        (0.09, 0.46), (0.94, 0.29) if behind_desk else (0.62, 0.39),
         (tie - tube, waist), (tie + tube, waist),
         (2.9, 0.4), (4.09, 0.5),
     ]
@@ -268,19 +274,24 @@ def curtain(x, y, side):
         # Fit each pleat to the circular opening throughout the ring's height.
         if spread == waist:
             v = fold * waist * sqrt(1 - u * u)
+        elif behind_desk and z < tie:
+            # Lay the cloth flat between the desk back and the projecting sill.
+            v = desk_y + 0.52 - y
         else:
             v = fold * 0.079 + u * u * 0.052
         return Vector((x + v, y + u * spread, z) if side else (x + u * spread, y + v, z))
 
     for (z, w), (top, wt) in pairwise(rows):
-        for i in range(32):
-            a, b = (point(j, z, w) for j in (i, i + 1))
-            c, d = (point(j, top, wt) for j in (i + 1, i))
-            bm = mesh(rust)
+        # The flat section behind the desk only needs one continuous light map.
+        edges = (0, 32) if behind_desk and top < tie - tube else range(33)
+        for left, right in pairwise(edges):
+            a, b = point(left, z, w), point(right, z, w)
+            c, d = point(right, top, wt), point(left, top, wt)
+            bm = mesh(curtain_cloth)
             f = bm.faces.new([bm.verts.new(p) for p in (a, b, c, d)])
             if side:
                 f.normal_flip()
-            surfaces.append((rust, f, None))
+            surfaces.append((curtain_cloth, f, None))
     torus(brass, (x, y, tie), radius, tube)
 
 
@@ -371,8 +382,8 @@ def bench():
 
 def workstation():
     for x in [-0.1, 0.65]:
-        post(black, x, 5.25, 0.94, 0.61, 0.046)
-        block(black, (x, 5.25, 0.95), (0.22, 0.28, 0.05), 0.01)
+        post(black, x, desk_y + 0.17, 0.94, 0.61, 0.046)
+        block(black, (x, desk_y + 0.17, 0.95), (0.22, 0.28, 0.05), 0.01)
     for mat, y, r in [
         (black, 0.76, 0.586),
         (steel, 0.638, 0.556),
@@ -381,33 +392,33 @@ def workstation():
         (rubber, 0.58, 0.48),
         (display, 0.565, 0.45),
     ]:
-        y += 4.53
+        y += desk_y - 0.55
         depth = 0.3 if r == 0.586 else 0.028
         shaft(mat, (0.275, y + depth / 2, 1.91), (0.275, y - depth / 2, 1.91), r, 96)
     for i in range(48):
         a = i * pi / 24
         x, z = 0.275 + 0.515 * cos(a), 1.91 + 0.515 * sin(a)
-        shaft(silver, (x, 5.129, z), (x, 5.119, z), 0.015 if i % 4 == 0 else 0.005, 8)
-    light((0.28, 4.99, 1.91), (0.28, 4.1, 1), 30, (1, 0.012, 0.003), 0.8)
+        shaft(silver, (x, desk_y + 0.049, z), (x, desk_y + 0.039, z), 0.015 if i % 4 == 0 else 0.005, 8)
+    light((0.28, desk_y - 0.09, 1.91), (0.28, desk_y - 0.98, 1), 30, (1, 0.012, 0.003), 0.8)
 
-    slab(oak, -2, 5.08, 0.88, 5.8, 1, 0.09)
-    obstacle(-2, 5.08, 5.8, 1.03)
+    slab(oak, -2, desk_y, 0.88, 5.8, 1, 0.09)
+    obstacle(-2, desk_y, 5.8, 1.03)
     for x in [-4.43, -3.47, -0.61, 0.36]:
-        slab(walnut, x, 5.13, 0.45, 0.91, 0.84, 0.82)
+        slab(walnut, x, desk_y + 0.05, 0.45, 0.91, 0.84, 0.82)
         for j in range(4):
             z = 0.17 + 0.19 * j
-            slab(green, x, 4.68, z, 0.885, 0.045, 0.174)
-            block(brass, (x, 4.64, z + 0.035), (0.31, 0.052, 0.018))
+            slab(green, x, desk_y - 0.4, z, 0.885, 0.045, 0.174)
+            block(brass, (x, desk_y - 0.44, z + 0.035), (0.31, 0.052, 0.018))
 
     # Center the monitor and keyboard on the stool.
-    block(black, (-2, 5.16, 0.95), (0.48, 0.26, 0.04), 0.018)
-    post(steel, -2, 5.18, 0.96, 0.54, 0.04)
-    block(black, (-2, 5.15, 1.57), (1.5, 0.09, 0.89), 0.028)
-    block(screen, (-2, 5.1, 1.57), (1.44, 0.008, 0.81))
-    block(black, (-2, 4.78, 0.942), (0.52, 0.19, 0.03), 0.012)
+    block(black, (-2, desk_y + 0.08, 0.95), (0.48, 0.26, 0.04), 0.018)
+    post(steel, -2, desk_y + 0.1, 0.96, 0.54, 0.04)
+    block(black, (-2, desk_y + 0.07, 1.57), (1.5, 0.09, 0.89), 0.028)
+    block(screen, (-2, desk_y + 0.02, 1.57), (1.44, 0.008, 0.81))
+    block(black, (-2, desk_y - 0.3, 0.942), (0.52, 0.19, 0.03), 0.012)
     for i in range(5):
-        block(steel, (-2, 4.71 + i * 0.035, 0.96), (0.48, 0.014, 0.006))
-    light((-2, 5.04, 1.48), (-2, 4.56, 0.87), 18, (0.26, 0.59, 1), 0.9)
+        block(steel, (-2, desk_y - 0.37 + i * 0.035, 0.96), (0.48, 0.014, 0.006))
+    light((-2, desk_y - 0.04, 1.48), (-2, desk_y - 0.52, 0.87), 18, (0.26, 0.59, 1), 0.9)
 
     post(black, -2, 3.7, 0.03, 0.44, 0.05)
     for i in range(5):
@@ -678,10 +689,9 @@ def desk_details():
     for x in (-4.79, -4.03):
         shaft(brass, (x, 5.42, 3.73), (x, 5.91, 3.73), 0.018)
     light((-4.41, 5.32, 3.68), (-4.41, 5.69, 2.4), 30, honey, 1.22, 0.12)
-    plant(-4.53, 5.15, 0.925, 0.55)
-    shade(-3.07, 5.11, 0.925, 0.188)
-    books(-4.02, 4.83, 0.925, 3)
-    mug(-0.6, 4.82, 0.925)
+    plant(-4.53, desk_y + 0.07, 0.925, 0.55)
+    shade(-3.07, desk_y + 0.03, 0.925, 0.188)
+    books(-4.02, desk_y - 0.25, 0.925, 3)
     for x, y, s, pot in ((-5.2, -4.46, 1.3, clay), (4.01, 5.11, 0.94, green), (1.33, 5.04, 1.02, clay)):
         obstacle(x, y, 0.76 * s, 0.76 * s)
         plant(x, y, 0, s, pot)
@@ -761,7 +771,8 @@ def lounge():
         post(bronze, 5.42, y, 3.96, 0.32, 0.102)
         post(opal, 5.42, y, 3.955, 0.012, 0.095)
         light((5.3, y, 3.93), (5.83, y, 2.3), 32, honey, 0.36)
-    for x, y, covers in ((3.64, -3.79, (rust, velvet)), (4.66, 1.48, (velvet, gold))):
+    coffee_table = (3.64, -3.79)
+    for (x, y), covers in ((coffee_table, (rust, velvet)), ((4.66, 1.48), (velvet, gold))):
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
@@ -771,7 +782,39 @@ def lounge():
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
         books(x + 0.096, y + 0.155, 0.58, len(covers), -pi / 2, covers=covers)
-        mug(x - 0.13, y - 0.138, 0.58)
+        if (x, y) == coffee_table:
+            mug(x - 0.13, y - 0.138, 0.58)
+
+
+def door_pull(x, face):
+    bottom, top, socket = 1.13, 1.49, 0.029
+    # Stepped rosettes sit flush on the flat stile, clear of the panel molding.
+    for z in (bottom, top):
+        for mat, start, end, base, tip in (
+            (bronze, 0, 0.009, 0.046, 0.044),
+            (brass, 0.009, 0.013, 0.041, 0.037),
+            (bronze, 0.013, socket, 0.033, 0.024),
+        ):
+            shaft(mat, (x, face + start, z), (x, face + end, z), base, 32, tip)
+
+    # Sweep a single round grip through two quarter bends into the sockets.
+    bm = mesh(brass)
+    bend, radius = 0.06, 0.019
+    rings = []
+    for center, start in ((bottom + bend, -pi / 2), (top - bend, 0)):
+        for i in range(9):
+            angle = start + i * pi / 16
+            ring = []
+            for j in range(16):
+                a = j * pi / 8
+                r = bend + radius * sin(a)
+                ring.append(bm.verts.new((
+                    x + radius * cos(a), face + socket + r * cos(angle), center + r * sin(angle)
+                )))
+            rings.append(ring)
+    for lower, upper in pairwise(rings):
+        for j in range(16):
+            bm.faces.new((lower[j - 1], lower[j], upper[j], upper[j - 1])).smooth = True
 
 
 def entrance():
@@ -784,7 +827,7 @@ def entrance():
     # Back the narrow gaps around the closed leaves.
     slab(walnut, 0, -6.08, 1.545, 2.44, 0.02, 3.09)
     face = -5.99
-    obstacle(0, face + 0.08, 0.42, 0.16)  # Brass pulls
+    obstacle(0, face + 0.055, 0.244, 0.11)  # Brass pulls
     for s in (-1, 1):
         slab(walnut, s * 1.24, -5.99, 1.545, 0.04, 0.16, 3.09)
         slab(teak, s * 1.31, -5.894, 1.555, 0.14, 0.032, 3.11)
@@ -794,9 +837,7 @@ def entrance():
             slab(oak, x, face + 0.009, z, 0.937, 0.018, height)
             slab(walnut, x, face + 0.025, z, 0.866, 0.014, height - 0.07)
             slab(green, x, face + 0.038, z, 0.776, 0.012, height - 0.16)
-        for z in (1.127, 1.48):
-            shaft(bronze, (s * 0.17, face, z), (s * 0.17, face + 0.12, z), 0.026)
-        post(brass, s * 0.17, face + 0.12, 1.068, 0.48, 0.038)
+        door_pull(s * 0.075, face)
         x = s * 1.976
         slab(walnut, x, -5.815, 2.11, 0.32, 0.19, 0.68)
         shaft(brass, (x, -5.725, 1.91), (x, -5.408, 1.91), 0.031)
@@ -924,16 +965,15 @@ def sculpt_map(atlas, panel, layers):
     bmesh.ops.delete(atlas, geom=list(panel.verts), context="VERTS")
 
 
-def smooth_plaster(img, walls):
-    """Filter the flat plaster in linear light, before tone mapping and WebP compression."""
+def smooth_lighting(img, panels):
+    """Filter each wall and curtain fold in linear light before tone mapping."""
     pixels = np.empty((img.size[1], img.size[0], 4), dtype=np.float32)
     img.pixels.foreach_get(pixels.ravel())
     # A soft falloff over four texels (about 6 cm) keeps the lamp gradients intact.
     kernel = np.array([1, 4, 9, 15, 18, 15, 9, 4, 1], dtype=np.float32)
     radius = len(kernel) // 2
-    for x, y, w, h in walls:
+    for x, y, w, h in panels:
         patch = pixels[y : y + h, x : x + w, :3]
-        # Blur each panel separately so nearby atlas islands cannot bleed into the walls.
         for axis in (0, 1):
             rows = np.moveaxis(patch, axis, 0)
             padded = np.pad(rows, ((radius, radius), (0, 0), (0, 0)), mode="edge")
@@ -958,6 +998,9 @@ def bake():
             coords = [(x, y + dy), (x + dx, y + dy), (x + dx, y), (x, y)]
         else:
             coords = [(1970, 1770)] * 4  # Unprinted white patch
+        if mat == curtain_cloth:
+            # Size tapered pleats by the wider edge, even when the lower end is gathered.
+            w = max(w, (pts[2] - pts[3]).length, 0.08)
         if mat == relief:
             # Keep north up and allocate extra texels for the shadows between ridges.
             w, h = w * 4, h * 4
@@ -989,10 +1032,10 @@ def bake():
         if size <= 0:
             raise ValueError("Increase ATLAS_SIZE")
     print(f"Packing {len(rects)} surfaces at {size} px/m", flush=True)
-    walls = []
+    panels = []
     for (width, _, mat, pts, coords), (x, y, w, h) in zip(rects, packed):
-        if mat == plaster and width > 1:  # The small book covers share the plaster color.
-            walls.append((x, y, w, h))
+        if mat == curtain_cloth or (mat == plaster and width > 1):  # The small book covers share the plaster color.
+            panels.append((x, y, w, h))
         face = atlas.faces.new([atlas.verts.new(p) for p in pts])
         face.material_index = colors.index(mat)
         corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
@@ -1034,7 +1077,7 @@ def bake():
     bpy.ops.object.bake(
         type="DIFFUSE", pass_filter={"COLOR", "DIRECT", "INDIRECT"}, margin=4, margin_type="EXTEND"
     )
-    smooth_plaster(img, walls)
+    smooth_lighting(img, panels)
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.render.image_settings.file_format = "WEBP"

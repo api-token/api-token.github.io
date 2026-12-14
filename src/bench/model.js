@@ -4,7 +4,8 @@ import { customPart } from '../mechanics/cad.js';
 import { gridMaterial } from '../mechanics/gridMaterial.js';
 import { matchesModel } from './mountingPoints.js';
 import { addOpticalHead } from './opticalHeads.js';
-import { stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
+import { motions } from './travel.js';
+import { applyItemPose, stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
 
 export const scale = 0.004;
 export const tableHeight = 1.006;
@@ -56,8 +57,9 @@ function imported(part, models, skip = 0) {
   const skipped = new Set();
   for (const [i, item] of items.entries()) {
     if (i < skip || (item === top && integrated)) continue;
-    const model = models.get(item.code);
+    const source = models.get(item.code);
     const tap = tapAt(part.cad, i);
+    const model = !tap && item.part && source?.articulated ? source.articulated : source;
     if (skipped.has(item.parentIndex) || (model && tap && !matchesModel(model, tap))) {
       skipped.add(i);
       continue;
@@ -65,7 +67,9 @@ function imported(part, models, skip = 0) {
     if (!model) continue;
     const { geometry, info, stage } = model;
     const kind = item.part?.kind;
-    const pieces = stage ? [stage.fixed, stage.carriage] : [geometry];
+    const pieces = stage
+      ? [stage.fixed, stage.carriage, ...stage.adjusters.map((a) => a.geometry)]
+      : [geometry];
     for (const piece of pieces) {
       const mesh = new THREE.Mesh(
         piece,
@@ -73,7 +77,7 @@ function imported(part, models, skip = 0) {
       );
       // Both halves of a stage and every copy in a rod pack belong to one item.
       mesh.userData.index = i;
-      mesh.userData.optic = item === top && !!part.type && part.type !== 'hardware';
+      mesh.userData.detailed = !!stage || (item === top && !!part.type && part.type !== 'hardware');
       mesh.castShadow = mesh.receiveShadow = true;
       if (tap) {
         const mount =
@@ -106,25 +110,22 @@ function imported(part, models, skip = 0) {
           mesh.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), rad(part.cad.yaw));
         mesh.position.applyQuaternion(mesh.quaternion);
       }
-      const up = new THREE.Vector3(0, 1, 0);
-      if (piece === stage?.carriage && item.travel) {
-        const { x = 0, y = 0, z = 0, yaw = 0 } = item.travel;
-        mesh.rotateOnWorldAxis(up, rad(yaw));
-        mesh.position.applyAxisAngle(up, rad(yaw)).add(new THREE.Vector3(x, y, z));
-      }
-      if (item.angle) {
-        mesh.rotateOnWorldAxis(up, rad(item.angle));
-        mesh.position.applyAxisAngle(up, rad(item.angle));
-      }
-      mesh.position.x += item.x;
-      mesh.position.y += item.y;
-      mesh.position.z += item.z;
+      const screw = stage?.adjusters.find((a) => a.geometry === piece);
+      const carriage = piece === stage?.carriage;
+      if (screw) {
+        mesh.userData.adjuster = screw.axis;
+        screw.pose(mesh, item.travel);
+      } else if (carriage) {
+        mesh.userData.adjuster = motions(item.code)[0]?.axis;
+      } else if (item.insertion) mesh.userData.adjuster = 'depth';
+      if (carriage) stage.swing?.(mesh, item.travel);
+      applyItemPose(mesh, item, carriage);
       if (item.part?.pack && item.part.cage) {
         const { holes, y } = item.part.cage;
         for (const hole of holes) {
           const copy = mesh.clone();
           copy.position.add(
-            new THREE.Vector3(0, hole.y - y, hole.z).applyAxisAngle(up, rad(item.angle)),
+            new THREE.Vector3(0, hole.y - y, hole.z).applyQuaternion(item.rotation),
           );
           group.add(copy);
         }
@@ -247,7 +248,10 @@ export function createBoard(room, models) {
     for (const mesh of mounted.get(id)?.children ?? []) {
       if (mesh.userData.index !== index) continue;
       highlighted.set(mesh, mesh.material);
-      mesh.material = mesh.userData.optic ? focusedFinish(mesh.material) : focusMaterial;
+      mesh.material =
+        mesh.userData.optic || mesh.userData.detailed
+          ? focusedFinish(mesh.material)
+          : focusMaterial;
     }
   }
 
@@ -285,8 +289,7 @@ export function createBoard(room, models) {
     const positions = [],
       colors = [];
     for (const seg of segments) {
-      const y = seg.height;
-      positions.push(seg.x1, y, -seg.y1, seg.x2, y, -seg.y2);
+      positions.push(seg.x1, seg.height, -seg.y1, seg.x2, seg.height2, -seg.y2);
       const intensity = Math.min(1, 0.85 * Math.pow(seg.brightness, 0.28));
       for (let i = 0; i < 2; i++) colors.push(1, 0.012, 0.006, intensity);
     }
@@ -297,10 +300,10 @@ export function createBoard(room, models) {
     group.updateMatrixWorld();
   }
 
-  function shapeKey({ cad, type, width, power, axis, opening, focal }) {
+  function shapeKey({ cad, type, width, power, axis, opening, focal, tip, tilt }) {
     const laser = type === 'laser' && [width, power > 0];
     const geometry = cad.codes.map((code) => models.get(code)?.geometry.id);
-    return JSON.stringify([cad, type, laser, axis, opening, focal < 0, geometry]);
+    return JSON.stringify([cad, type, laser, axis, opening, focal < 0, tip, tilt, geometry]);
   }
   function highlight(p, valid = true, seat = null) {
     overlay.clear();
@@ -313,7 +316,10 @@ export function createBoard(room, models) {
   function pick(ray, exclude) {
     const targets = [...mounted.values()].filter((m) => m.userData.part !== exclude);
     const mesh = ray.intersectObjects(targets)[0]?.object;
-    if (mesh) return { id: mesh.parent.userData.part, index: mesh.userData.index };
+    if (!mesh) return;
+    const hit = { id: mesh.parent.userData.part, index: mesh.userData.index };
+    if (mesh.userData.adjuster) hit.adjuster = mesh.userData.adjuster;
+    return hit;
   }
   function bounds(id, index) {
     const box = new THREE.Box3();
