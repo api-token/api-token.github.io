@@ -150,13 +150,6 @@ button:focus-visible {
   stroke-linejoin: round;
   flex-shrink: 0;
 }
-#labDesign {
-  width: auto;
-  padding: 0 16px;
-  font-size: 14px;
-  gap: 10px;
-}
-#labDesign svg,
 #mode svg {
   color: #ffd596;
 }
@@ -282,11 +275,6 @@ kbd {
   .tools {
     gap: 5px;
   }
-  #labDesign {
-    width: 42px;
-    padding: 0;
-  }
-  #labDesign span,
   #mode svg {
     display: none;
   }

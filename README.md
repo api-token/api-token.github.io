@@ -1,6 +1,6 @@
 # Optical Observatory
 
-Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere on the grid to split, steer and recombine beams. **Lens design** opens the thick-lens studio and **Walk lab** enters the room.
+Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere on the grid to split, steer and recombine beams. **Walk lab** enters the room.
 
 ## Build an experiment
 
@@ -101,38 +101,6 @@ python3 tools/step/convert.py --extractor /tmp/optics-step/extract --out ~/optic
 For supported Nexus boards, the viewer removes internal sealing cups from the display mesh. A shader draws the tapped holes on the top plate, including the rim and view-dependent shading inside each bore. The mounting coordinates and body list still come from the original CAD data. The holes are visual and do not cut through the mesh for collision or picking. Unrecognized grids keep the original mesh.
 
 To reduce local transfer and decompression costs, run `node tools/step/boards.js ~/optics-models` after conversion. This writes optional `.optomech.display` files beside the originals. Vite uses a cached mesh when it is at least as new as its source. Browser folder selection can simplify the original files directly.
-
-## Design an objective
-
-Select **Lens design** or open `#design` to start with the **Alignment bench** on a fresh visit. Choose **Air-spaced triplet** from the optical system menu for a centered design, or **Free design** to keep the current adjustments. Orbit by dragging, zoom with the wheel or pinch, and pan with a right drag or two fingers. Toggle **Mounts** to inspect the glass. Select an element in the 3D view, the assembly list or the optical section. On narrow screens, use the chart button to switch between 3D and analysis.
-
-**Add lens** inserts an element after the selection. Build up to 12 elements. Edit a number and press Enter or leave the field to apply it. Drag an element after the first in the optical section to change the preceding air gap. The arrow buttons reorder the stack. Flip exchanges the surfaces and reverses both signs.
-
-Lengths are in millimeters. Light travels from left to right. A positive radius puts the center of curvature on the right and a negative radius on the left. Zero denotes a plane. Thickness and air gaps are axial vertex distances. Set a zero air gap and matching adjacent radii for a cemented interface. The editor checks axial and rim clearance and samples the facing surfaces of misaligned elements. It keeps the previous prescription when it detects an overlap.
-
-The app saves the current design in this browser. Export a JSON file to keep a design, then use the folder button to reopen it. The breadboard stores its own layout.
-
-## Align the mounted optics
-
-Start on the **Alignment bench**. Lens 01 is seated off center and at an angle, and the screen is out of focus. The slide and lift are fitted. Attach the two angular stages under the lens. Choose **Inspect** to zoom in and use the reset-view button to see the whole bench.
-
-Drag any silver dial vertically or type its reading. The signed Δ beside each stage is the remaining error. Dial zero means no correction. Detaching a stage removes only its correction. Work toward a combined center error of at most 0.05 mm and combined angular error of at most 0.05°. Drag the screen along the rail to focus. The spot centroid must land within 80 µm of the crosshair, with RMS radius at most 115 µm and pupil transmission at least 99%.
-
-**Reseat** starts a fresh triplet exercise with new offsets. Changing the prescription, light settings or axial lens spacing switches to free design. In free design, **Best focus** can position the screen automatically. A distant image plane beyond the modeled rail is virtual.
-
-### Modular hardware
-
-Select a lens and choose **Stages**, or select the laser or screen mount. The stack runs from the post adapter up to the optic holder. It accepts a lateral slide (Z), a vertical lift (Y), a tip cradle and a tilt turntable in that order. Tip aims +X toward +Y and tilt aims +X toward +Z. Translations and rotations are limited to ±5 mm and ±5°. Cemented lenses share a stack and rotate about the middle of the group. The laser pivots about its emitting face. The screen accepts both translations and stays perpendicular to the rail.
-
-Drag a lens post along the rail to change the air gap ahead of its group. The source and first lens stay fixed along the rail. Closely spaced lenses share a carrier. Use the optical section for individual air gaps.
-
-The original models use a common M4 interface inspired by Thorlabs’ [MS1/M slide](https://www.thorlabs.com/item/ms1_m), [GN05/M goniometer](https://www.thorlabs.com/item/gn05_m), [RP01/M rotation stage](https://www.thorlabs.com/item/rp01_m), [TR30/M post](https://www.thorlabs.com/item/tr30_m), [PH20/M holder](https://www.thorlabs.com/item/ph20_m) and [LMR1/M retaining-ring mount](https://www.thorlabs.com/item/lmr1_m). The deck, rail and source draw on Standa’s [25 mm pitch M6 breadboard](https://www.standa.lt/products/catalog/optical_tables?item=642), [19 mm dovetail rail](https://www.standa.lt/products/catalog/brackets_rails?item=298), [carriers](https://www.standa.lt/products/catalog/brackets_rails?item=299) and [compact laser heads](https://www.standa.lt/products/catalog/lasers_laser_accessories?item=419). The simulator adapts post length for the nominal stack height. Dimensions and travel are illustrative. It does not model mechanical interference or backlash.
-
-## Lens model
-
-The studio traces a steerable collimated beam through spherical and planar surfaces using Snell’s law. Sellmeier coefficients for N-BK7, N-F2, N-SF11 and fused silica set the glass indices at the chosen wavelength between 400 and 700 nm. Effective focal length and back focus are paraxial. **Best focus** finds the forward plane of minimum geometric RMS spot radius. You can also enter an image distance from the last vertex. A message identifies the reference plane for a system with no forward focus.
-
-For centered lenses the solver samples 1,024 equal-area annuli. Each surviving annulus contributes a point to the spot diagram, distributed in azimuth for display. With alignment offsets, the solver traces individual rays in three dimensions. The section shows a vertical projection. RMS is measured about the centroid. The plot is centered on the crosshair during alignment and the centroid during free design. The Y and Z readout gives the centroid displacement from the crosshair. The focal lengths remain nominal values for the centered system. Pupil transmission is the fraction that clears every aperture and avoids total internal reflection. The rendered glass, cells, beam colors and glow illustrate the layout. The calculation omits diffraction, absorption, Fresnel losses, coatings and multi-field imaging.
 
 ## Walk through the lab
 

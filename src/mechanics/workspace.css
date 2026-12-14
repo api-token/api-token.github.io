@@ -227,29 +227,6 @@
     font-size: 10px;
   }
 }
-@media (max-width: 470px) {
-  #studio .identity {
-    display: none;
-  }
-  #studio .workspace {
-    gap: 1px;
-  }
-  #studio .studio-nav {
-    gap: 1px;
-    padding: 0 4px;
-  }
-  #studio .files {
-    gap: 0;
-  }
-}
-@media (max-width: 355px) {
-  #studio #toLab span {
-    display: none;
-  }
-  #studio .studio-nav button {
-    padding: 0 3px;
-  }
-}
 #bodyList {
   max-height: 170px;
   overflow: auto;

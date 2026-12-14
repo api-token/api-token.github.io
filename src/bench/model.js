@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { softboxes } from '../design/hardware.js';
+import { softboxes } from '../softboxes.js';
 import { customPart } from '../mechanics/cad.js';
 import { gridMaterial } from '../mechanics/gridMaterial.js';
 import { matchesModel } from './mountingPoints.js';

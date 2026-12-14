@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { softboxes } from '../design/hardware.js';
+import { softboxes } from '../softboxes.js';
 import { parts, threads, starter, joint, place, detach } from './joints.js';
 import { makePart, screwFor } from './models.js';
 import { catalog, library, readModel } from './library.js';

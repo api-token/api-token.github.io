@@ -796,7 +796,6 @@ export function createEditor(scene, invalidate, resize) {
   $('leave').onclick = () => toggle(false);
   window.addEventListener('keydown', (e) => {
     if (
-      !$('studio').hidden ||
       !$('mechanics').hidden ||
       $('guide').open ||
       $('partsDialog').open ||
