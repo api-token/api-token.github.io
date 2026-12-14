@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { aperturePose } from './mounts.js';
+import { aperturePose, mirrorAdjustment } from './mounts.js';
 
 // The illustrations use these Thorlabs drawing references. The optical
 // model still uses the selected mount's seat and clear aperture.
@@ -60,6 +60,10 @@ const rounded = new RoundedBoxGeometry(1, 1, 1, 2, 0.085);
 const cylinder = new THREE.CylinderGeometry(1, 1, 1, 48);
 const disc = cylinder.clone().rotateZ(-Math.PI / 2);
 const plane = new THREE.PlaneGeometry();
+const knobIndex = mergeGeometries([
+  new THREE.BoxGeometry(0.3, 4, 1.2).translate(-5, 5, 0),
+  new THREE.BoxGeometry(10, 0.4, 1.2).translate(0, 7, 0),
+]);
 const graduations = mergeGeometries(
   Array.from({ length: 36 }, (_, i) =>
     new THREE.BoxGeometry(0.12, 0.32, i % 3 ? 1.5 : 2.6)
@@ -167,7 +171,6 @@ export function addOpticalHead(group, part, assembly) {
   if (!references[type]) return false;
   const { top, opening } = assembly;
   const pose = aperturePose(part.cad, assembly);
-  const angle = THREE.MathUtils.degToRad(pose.angle);
   // The dimensions below are in mm at the reference LMR1/M aperture.
   // Keep electronics near their catalog size even on an oversize cell.
   const scale = ['detector', 'phase', 'stop'].includes(type)
@@ -175,7 +178,7 @@ export function addOpticalHead(group, part, assembly) {
     : opening / 22.9108;
   const seat = top.part.center / scale;
   const offset = new THREE.Vector3(pose.x, pose.height, pose.z);
-  const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+  const rotation = pose.rotation;
   function piece(geometry, material, x, y, z, dx = 1, dy = 1, dz = 1, rx = 0, ry = 0, rz = 0) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z).multiplyScalar(scale).applyQuaternion(rotation).add(offset);
@@ -187,6 +190,9 @@ export function addOpticalHead(group, part, assembly) {
     mesh.castShadow = mesh.receiveShadow = !material.transparent;
     group.add(mesh);
     return mesh;
+  }
+  function handle(key, ...args) {
+    piece(...args).userData.adjuster = key;
   }
   const tube = (mat, x, radius, length, y = 0, z = 0) =>
     piece(disc, mat, x, y, z, length, radius, radius);
@@ -210,8 +216,8 @@ export function addOpticalHead(group, part, assembly) {
   }
   // Integrated heads take the place of the top ring in the view. Keep the
   // contact face on the selected post, including on smaller and larger mounts.
-  function foot(bottom) {
-    if (seat > bottom) upright(black, 0, -(seat + bottom) / 2, 0, 6.4, seat - bottom);
+  function foot(bottom, x = 0) {
+    if (seat > bottom) upright(black, x, -(seat + bottom) / 2, 0, 6.4, seat - bottom);
   }
 
   switch (type) {
@@ -260,31 +266,45 @@ export function addOpticalHead(group, part, assembly) {
       piece(part.focal < 0 ? concave : convex, clear, 0, 0, 0);
       return false;
     case 'mirror': {
-      // A mirror on a generic lens cell gets a kinematic head. A real
-      // mirror mount already supplies its own adjusters and face offset.
-      const kinematic = opticalReference(part) === 'KM100-E02';
-      if (kinematic) {
-        const base = Math.min(22, seat);
-        piece(rounded, black, -3.8, 0, 0, 6.5, 32, 32);
-        for (const x of [-3.8, -13]) {
-          piece(rounded, black, x, 1, 18, 7, 45, 11);
-          piece(rounded, black, x, -base + 5.5, 0, 7, 11, 46);
-        }
-        for (const [y, z] of [
-          [17, 18],
-          [-base + 5.5, -17],
-        ]) {
-          tube(brass, -15, 3.4, 17, y, z);
-          tube(graphite, -27, 7, 10, y, z);
-          tube(steel, -31, 7.1, 1, y, z);
-          tube(matte, -32, 3, 0.2, y, z);
-        }
-        piece(rounded, black, -4, -base + 3, 0, 21, 6, 15);
-        foot(base);
+      // Replace the static top mesh so it cannot obscure the moving plate or knobs.
+      const { pivot, rotation: swing, shift } = mirrorAdjustment(part, assembly);
+      const base = 5.5 - pivot.y;
+      function frame(x) {
+        piece(rounded, black, x, 1, pivot.z, 7, 45, 11);
+        piece(rounded, black, x, pivot.y, 0, 7, 11, 46);
       }
+      frame(-13);
+      // The head is relative to the reflecting face. The foot stays over
+      // the post even on mounts whose face projects ahead of the seat.
+      const postX = -(top.part.faceOffset ?? 0) / scale;
+      piece(rounded, black, postX / 2 - 4, -base + 3, 0, 21, 6, 15);
+      foot(base, postX);
+      for (const [axis, y, z, arm] of [
+        ['tip', 17, pivot.z, 17 - pivot.y],
+        ['tilt', pivot.y, -17, pivot.z + 17],
+      ]) {
+        const advance = -arm * Math.tan(THREE.MathUtils.degToRad(part[axis] ?? 0));
+        const mmPerTurn = 25.4 / 80;
+        const spin = (2 * Math.PI * advance) / mmPerTurn;
+        for (const mesh of [
+          tube(brass, -15, 3.4, 17, y, z),
+          tube(graphite, -27, 7, 10, y, z),
+          tube(steel, -31, 7.1, 1, y, z),
+          tube(matte, -32, 3, 0.2, y, z),
+          piece(knobIndex, white, -27, y, z),
+        ]) {
+          mesh.userData.adjuster = axis;
+          mesh.translateX(advance * scale).rotateX(spin);
+        }
+      }
+
+      offset.add(shift.applyQuaternion(rotation));
+      rotation.multiply(swing);
+      frame(-3.8);
+      piece(rounded, black, -3.8, 0, 0, 6.5, 32, 32);
       tube(graphite, -3.3, 12.7, 6.3);
       tube(silver, -0.08, 12.6, 0.16);
-      return kinematic;
+      return true;
     }
     case 'phase':
       piece(rounded, brass, 0, -13.1, 0, 66, 4.8, 31.8);
@@ -310,14 +330,15 @@ export function addOpticalHead(group, part, assembly) {
       const finish = polarizer ? tinted : type === 'quarter' ? violet : amber;
       const x = (top.part.depth ?? 10) / (2 * scale);
       tube(finish, 0, 12.6, 3.3);
-      piece(polarizer ? dial : bezel, black, x + 5, 0, 0, 10);
-      piece(rim, steel, x + 10.2, 0, 0, 0.6);
-      if (!polarizer) piece(stripe, waveBands[type], x + 1.3, 0, 0, 1.7);
+      handle('axis', polarizer ? dial : bezel, black, x + 5, 0, 0, 10);
+      handle('axis', rim, steel, x + 10.2, 0, 0, 0.6);
+      if (!polarizer) handle('axis', stripe, waveBands[type], x + 1.3, 0, 0, 1.7);
       const r = polarizer ? 20 : 15.25;
       const axis = THREE.MathUtils.degToRad(part.axis);
       for (const side of [-1, 1]) {
         const d = (side * (r + 12)) / 2;
-        piece(
+        handle(
+          'axis',
           box,
           white,
           x + 10.25,
@@ -329,7 +350,7 @@ export function addOpticalHead(group, part, assembly) {
           axis,
         );
       }
-      if (polarizer) piece(graduations, steel, x + 10.05, 0, 0);
+      if (polarizer) handle('axis', graduations, steel, x + 10.05, 0, 0);
       mark(polarizer ? 'POL' : type === 'quarter' ? 'λ/4' : 'λ/2', x + 6, r + 0.12, 0, 8, 6);
       return false;
     }
@@ -366,8 +387,8 @@ export function addOpticalHead(group, part, assembly) {
         tube(matte, 3.2, 1.2, 0.3, 16 * Math.sin(t), 16 * Math.cos(t));
       }
       const a = (fraction - 0.5) * 1.9;
-      piece(cylinder, steel, 0, 25 * Math.cos(a), 25 * Math.sin(a), 1, 11, 1, a);
-      piece(cylinder, graphite, 0, 31 * Math.cos(a), 31 * Math.sin(a), 1.7, 7, 1.7, a);
+      handle('opening', cylinder, steel, 0, 25 * Math.cos(a), 25 * Math.sin(a), 1, 11, 1, a);
+      handle('opening', cylinder, graphite, 0, 31 * Math.cos(a), 31 * Math.sin(a), 1.7, 7, 1.7, a);
       foot(21.85);
       return true;
     }

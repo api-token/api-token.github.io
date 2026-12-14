@@ -49,6 +49,27 @@ test('each example has a selectable laser and goes dark without it', async (t) =
   }
 });
 
+test('tipping a mounted mirror redraws the rising beam and separates interferometer arms', () => {
+  const board = createBoard(new Group(), new Map());
+  const layout = mountedExample('Mach–Zehnder');
+  layout.find((p) => p.type === 'phase').phase = 0;
+  const mirror = layout.find((p) => p.type === 'mirror');
+  const detector = layout.find((p) => p.type === 'detector');
+  const power = () => render(board, layout).readings.get(detector.id).detected;
+  assert.ok(Math.abs(power() - 1) < 1e-8);
+  mirror.tip = 0.25;
+  assert.ok(Math.abs(power() - 0.5) < 1e-8);
+  const rays = board.group.children.find((child) => child.isLineSegments);
+  const positions = rays.geometry.attributes.position;
+  assert.ok(positions.array.every(Number.isFinite));
+  let rise = 0;
+  for (let i = 0; i < positions.count; i += 2)
+    rise = Math.max(rise, positions.getY(i + 1) - positions.getY(i));
+  assert.ok(rise > 1);
+  mirror.tip = 0;
+  assert.ok(Math.abs(power() - 1) < 1e-8);
+});
+
 test('changing the optical function on the same mount adds and removes the barrel', () => {
   const board = createBoard(new Group(), new Map());
   const laser = mountLaser(makePart(1, 'laser', 0, 0));

@@ -95,7 +95,7 @@ async function start() {
   const mechanics = createMechanics(invalidate);
   const fixture = document.getElementById('fixture');
   const editor = createEditor(scene, invalidate, resize);
-  const stage = document.querySelector('#stage');
+  const stage = document.querySelector('#surface');
   function resize() {
     invalidate();
     const editing = editor.active();
