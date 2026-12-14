@@ -83,6 +83,28 @@ function describeJoint(profile, tap) {
   return '';
 }
 
+// Catalog defaults come first. A saved tap fills in only where none is known,
+// and one stale saved tap does not stop the other parts from being learned.
+export function learnTaps(layout, models, known) {
+  const learned = new Map();
+  const has = (code) => mounts[code] || code === deckCode || known.has(code) || learned.has(code);
+  for (const [code, model] of models) {
+    const tap = !has(code) && catalogTap(model);
+    if (tap) learned.set(code, tap);
+  }
+  let mismatch;
+  for (const { cad } of layout) {
+    for (const [i, code] of cad.codes.entries()) {
+      const tap = tapAt(cad, i);
+      const model = models.get(code);
+      if (!tap || !model) continue;
+      if (!matchesModel(model, tap)) mismatch ??= code;
+      else if (tap.point && !has(code)) learned.set(code, tap);
+    }
+  }
+  return { learned, mismatch };
+}
+
 export function createCatalog(models, refresh, current, place, replace, adjust) {
   const tray = ['PH40/M', 'TR30/M', 'LMR1/M', 'DTS25/M', 'RP01/M', 'MS1/M'];
   const dialog = $('partsDialog');
@@ -275,22 +297,13 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         });
     }
     const unavailable = [...needed].find((c) => !catalog.has(c) || errors.has(c));
-    for (const { cad } of layout) {
-      for (const [i, code] of cad.codes.entries()) {
-        const tap = tapAt(cad, i);
-        const model = models.get(code);
-        if (!tap || !model) continue;
-        if (!matchesModel(model, tap)) {
-          $('cadStatus').textContent = code + ' · saved mounting points do not match this model.';
-          return;
-        }
-        if (tap.point && !mounts[code] && !definitions.has(code)) define(code, tap);
-      }
-    }
-    for (const code of needed) register(code, models.get(code));
+    const { learned, mismatch } = learnTaps(layout, models, definitions);
+    for (const [code, tap] of learned) define(code, tap);
     $('cadStatus').textContent = unavailable
       ? errors.get(unavailable) || 'Reconnect folder for ' + unavailable
-      : pending.size
+      : mismatch
+        ? mismatch + ' · saved mounting points do not match this model.'
+        : pending.size
         ? 'Loading STEP geometry…'
         : !catalog.has(deckCode)
           ? 'Illustrated board · Choose a folder for local STEP models.'
@@ -802,5 +815,12 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     sync,
     inspect,
     mountingPoints: (code) => definitions.get(code),
+    tapPending: (code) =>
+      catalog.has(code) &&
+      !mounts[code] &&
+      code !== deckCode &&
+      !definitions.has(code) &&
+      !models.has(code) &&
+      !errors.has(code),
   };
 }
