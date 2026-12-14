@@ -156,17 +156,36 @@ test('stacked books show their spines toward the room and pages on the opposite 
   stack(2.76, 5.406, 0.981, 5, 0, -1);
 });
 
+function doorDepth(x, height) {
+  const ray = new Raycaster(new Vector3(x, height, 5), new Vector3(0, 0, 1));
+  return ray.intersectObject(shell)[0].point.z;
+}
+
 test('both doors sit behind the plaster with only shallow trim around the opening', () => {
-  const depth = (x, height) => {
-    const ray = new Raycaster(new Vector3(x, height, 5), new Vector3(0, 0, 1));
-    return ray.intersectObject(shell)[0].point.z;
-  };
-  const wall = depth(0, 3.7);
+  const wall = doorDepth(0, 3.7);
   for (const side of [-1, 1]) {
-    const trim = wall - depth(side * 1.31, 1.7);
+    const trim = wall - doorDepth(side * 1.31, 1.7);
     assert.ok(trim > 0 && trim < 0.05);
     // The lower panel must also clear the baseboard and wall paneling.
-    for (const height of [0.1, 0.58, 1.98]) assert.ok(depth(side * 0.61, height) > wall);
+    for (const height of [0.1, 0.58, 1.98]) assert.ok(doorDepth(side * 0.61, height) > wall);
+  }
+});
+
+test('door pulls seat on the flat wood and leave space behind each grip', () => {
+  const outward = new Vector3(0, 0, -1);
+  for (const x of [-0.075, 0.075]) {
+    const face = doorDepth(x, 1.31);
+    // Look out from inside the wood at the two edges of each mounting plate.
+    for (const height of [1.13, 1.49]) {
+      for (const offset of [-0.043, 0.043]) {
+        assert.ok(Math.abs(doorDepth(x + offset, height) - face) < 1e-5);
+        const ray = new Raycaster(new Vector3(x + offset, height, face + 0.01), outward);
+        const back = ray.intersectObject(scene.getObjectByName('Bronze'))[0];
+        assert.ok(back && Math.abs(back.point.z - face) < 1e-5);
+      }
+    }
+    const gap = new Raycaster(new Vector3(x, 1.31, face), outward, 0, 0.1);
+    assert.ok(gap.intersectObject(scene.getObjectByName('Brass'))[0]?.distance > 0.05);
   }
 });
 
