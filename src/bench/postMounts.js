@@ -16,6 +16,17 @@ function mount(code, name, origin, height, rotateX) {
   };
 }
 
+mount('GH1', 'GRIN lens holder', [5.52149, -7.10601, 2.69155]);
+postMounts.GH1.inferredThread = true;
+
+postMounts.NFM1 = {
+  kind: 'mount',
+  name: 'Nikon F-mount adapter',
+  origin: [-21.30361, -36.52451, -12.82014],
+  base: '8-32',
+  sockets: [{ x: 0, y: 82.55, z: 0, type: 'M4', label: 'Marked end' }],
+};
+
 for (const suffix of ['', '/M']) {
   // A centered tap on the bottom edge. The X bores lock cage rods.
   for (const code of [
@@ -89,6 +100,110 @@ mount('CP09/M', 'Removable segment cage plate');
 mount('LCP06', '60 mm cage plate');
 mount('PRM1', 'Precision rotation mount', [-1.35026, -1.09533, 31.45], undefined, 90);
 mount('PRM1/M', 'Precision rotation mount', [81.22185, -62.23, -9.017]);
+
+// Cube accessories have a separate central post tap on the outer face.
+mount('B1C', 'Cage cube cover', [0, 0, -2.794], undefined, -90);
+mount('LB4C', 'Kinematic cube platform', [0, -19.558, 0]);
+mount('CM1-4E', 'Glue-in cage cube', [0, -4.826, 0]);
+for (const suffix of ['', '/M']) {
+  mount('B3C' + suffix, 'Fixed cube platform', [0, -8.89, 0]);
+  // The actuator tips project past the post seat on the fixed -X face.
+  mount('B4C' + suffix, 'Kinematic cube platform', [0, 0, 0]);
+  postMounts['B4C' + suffix].rotationXYZ = [0, 0, 90];
+  mount(
+    'LB3C' + suffix,
+    'Fixed cube platform',
+    suffix ? [0, 0, 0] : [29.97595, 44.17802, 44.54255],
+    undefined,
+    -90,
+  );
+  mount('BP209CSA' + suffix, 'Beam profiler adapter', [21, -44.25, 0]);
+  mount('CT1A' + suffix, 'Cage translation stage', [0.00318, -18.923, 0]);
+  mount('CT1B' + suffix, 'Cage translation stage', [0, -18.80108, suffix ? 0 : 0.50786]);
+  mount('CT1P' + suffix, 'Piezo cage translation stage', [-82, 0, 30]);
+  mount('KX1G' + suffix, 'Gimbal mirror mount', [-44.79078, -15.35141, 20.15943]);
+  mount('NX1' + suffix, 'Indexing mount', [-59.91921, -39.07248, 54.32177]);
+  mount('XYA1' + suffix, 'XY translation adapter', [-85.948, -8.00301, 4]);
+  postMounts['XYA1' + suffix].rotationXYZ = [0, 0, 90];
+  // The cable exits toward -Y. Seat the opposite edge on the post.
+  mount('DDR05' + suffix, 'Direct drive rotation mount', [0, 27, 11.5], undefined, 180);
+}
+mount('DDR25/M', 'Direct drive rotation mount', [0, 27.8, 11.5], undefined, 180);
+mount('PZ631B', 'Piezoelectric optic mount', [-6.77961, -1.77927, 21.92655], 58.42);
+mount('VK250', 'Micro V-clamp', [1.905, 0, -28.321], undefined, -90);
+mount('VA100C/M', 'Adjustable slit', [0, -20.32, 0]);
+mount('SMR2C', 'SM2 slip ring', [0.79371, 0, -5.08]);
+postMounts.K6X = {
+  kind: 'mount',
+  name: 'Six-axis kinematic mount',
+  clearance: true,
+  origin: [19.12515, -36.64104, 0.47026],
+  sockets: [],
+};
+
+// The keyway plate has a central tapped hole in addition to the two
+// counterbores for the PRM1. Use the flat underside as the post seat.
+mount('PRM1SP1', 'Keyway adapter', [1.08982, -0.94632, -1.63063]);
+postMounts.PRM1SP1.base = '1/4-20';
+mount('PRM1SP1/M', 'Keyway adapter', [3.79988, -0.73423, -1.50632]);
+postMounts['PRM1SP1/M'].base = 'M6';
+mount('XPCM1', 'Piezo stage cage adapter', [0, 0, 0], undefined, 90);
+
+// Each pack STEP contains one iris. Seat the housing on the post, with
+// one shared setscrew at the joint. The stud tip sits below this face.
+for (const suffix of ['', '/M']) {
+  for (const [size, origin] of [
+    [12, [0, -12.827, -0.4064]],
+    [15, [0, -14.9098, 0.3175]],
+    [20, [0, -17.907, -0.21]],
+    [25, suffix ? [0, -21.463, -0.1143] : [-39.46273, -39.51498, 68.32535]],
+  ]) {
+    const code = 'IDA' + size + suffix + '-P5';
+    mount(code, 'Post-mountable iris', origin);
+    postMounts[code].base = suffix ? 'M4' : '8-32';
+  }
+}
+
+for (const [code, origin] of [
+  ['MLH05', [-0.39455, 6.31728, 14.42472]],
+  ['MLH05/M', [-7.13933, 2.14145, 20.82085]],
+  ['MLH8/M', [0, -10, -3.81]],
+]) {
+  mount(code, 'Mini-series lens mount', origin);
+  postMounts[code].base = code.endsWith('/M') ? 'M3' : '4-40';
+}
+mount('PC2/M', 'Flexure plate clamp', [0, 0, 0]);
+postMounts['PC2/M'].base = 'M6';
+postMounts['PC2/M'].rotationXYZ = [0, 0, -90];
+mount('FOFMS/M-UV', 'Fiber optic filter mount', [-27.77415, -7.54576, 5.67542]);
+postMounts['FOFMS/M-UV'].base = 'M6';
+
+mount('NX1N', 'Indexing mount', [-60.58096, -38.67167, 32.93235]);
+mount('NX1N/M', 'Indexing mount', [-8.88644, -21.7355, 15.61649]);
+mount('RSP1X225/M', 'Indexed rotation mount', [-9.27326, 36.68555, 45.89284]);
+postMounts['RSP1X225/M'].rotationXYZ = [0, 0, 90];
+mount('SM1ZB/M', 'Z-axis translation mount', [0, 31.75, 5.588], undefined, 180);
+mount('SCL04/M', 'Self-centering lens mount', [-17.88419, -71.48133, 14.18424]);
+postMounts['SCL04/M'].rotationXYZ = [0, 0, 8.82209];
+
+// Use the center tap of the three on the fixed plate. The KC1 piezo
+// mounts have this row on +X, the PIM and PGM mounts on +Z.
+for (const code of ['KC1-PZ/M', 'KC1-T-PZ', 'KC1-T-PZ/M']) {
+  mount(code, 'Piezoelectric optic mount', [22.43039, 27.43073, 21.92655]);
+  postMounts[code].rotationXYZ = [0, 0, -90];
+}
+for (const code of ['PIM05', 'PIM05/M', 'PIM1', 'PIM1/M'])
+  mount(code, 'Piezo motor mirror mount', [-134.60452, 14.37631, 53.23412], undefined, 90);
+mount('PGM1SE', 'Piezo gimbal mount', [29.33385, 55.55184, 94.98368], undefined, 90);
+mount('PGM1SE/M', 'Piezo gimbal mount', [-92.8365, 28.93374, 64.67666], undefined, 90);
+
+for (const [code, origin] of [
+  ['NDM2', [0.52461, -39.19863, 14.155]],
+  ['NDM2/M', [0.53356, -39.2382, 13.303]],
+  ['NDM4', [0.58799, -39.29258, 13.303]],
+  ['NDM4/M', [0.5359, -39.24054, 13.303]],
+])
+  mount(code, 'Variable ND filter wheel', origin);
 
 // Several slip rings have the same CAD pilot as their imperial equivalents,
 // or no cylindrical pilot. The mounting flat is centered through the ring.
@@ -208,3 +323,137 @@ for (const code of ['KCB05', 'KCB05C', 'KCB05E'])
 cube('KCB05/M', -4.2418, -4.2418, -15.0368, 15.0368, 'M3', 'M4');
 cube('KCB05C/M', 19.2786, 19.2786, 0, 30.0736, 'M3', 'M4');
 cube('KCB05E/M', 4.24006, 4.2418, -15.0368, 15.0368, 'M3', 'M4');
+
+// Platforms with their own base hardware, separate from the post taps.
+export const opticalPlatforms = {};
+// A 75 x 50 mm grid misses each 7 mm clearance center by 0.36 mm.
+// M6 clears by 0.5 mm radially. A 1/4 inch screw only clears by 0.325 mm.
+opticalPlatforms.PRM1SP3 = {
+  kind: 'mount',
+  name: 'Horizontal rotation stage riser',
+  origin: [8.39145, -7.88149, 0.92651],
+  rotationXYZ: [0, 0, 0],
+  pattern: {
+    thread: 'M6',
+    offsets: [-37.5, 37.5].flatMap((x) => [
+      [x, -25],
+      [x, 25],
+    ]),
+    label: 'Four M6 clearance holes',
+  },
+  sockets: [],
+};
+for (const suffix of ['', '/M']) {
+  const small = suffix ? 'M4' : '8-32';
+  const thread = suffix ? 'M6' : '1/4-20';
+  const pitch = suffix ? 25 : 25.4;
+  const half = pitch / 2;
+  const tap = (y, z = 0, x = 0) => ({
+    type: small,
+    x,
+    y,
+    z,
+    label: x || z ? [x, z].join(', ') + ' mm' : 'Center',
+  });
+
+  // One screw through the fixed base. The FM90 is in its closed position.
+  opticalPlatforms['FM90' + suffix] = {
+    kind: 'mount',
+    name: 'Flip mount adapter',
+    slot: true,
+    origin: suffix ? [-6.96533, -3.26647, -0.35831] : [0, -9.017, -0.127],
+    rotationXYZ: [0, 0, 0],
+    sockets: [
+      tap(23.368, 6.096),
+      ...[-1, 1].map((s) => tap(23.368, suffix ? -1.27 : -1.143, s * (suffix ? 6.2484 : 6.35))),
+    ],
+  };
+  opticalPlatforms['KPY1' + suffix] = {
+    kind: 'mount',
+    name: 'Pitch and yaw platform',
+    slot: true,
+    origin: [0, -6.88848, 0],
+    rotationXYZ: [0, 0, 0],
+    sockets: [-half, half].map((z) => tap(suffix ? 24.99301 : 25.39941, z)),
+  };
+  opticalPlatforms['LCPB1' + suffix] = {
+    kind: 'mount',
+    name: 'Cage plate mounting base',
+    origin: [-60.325, 0, 8.89],
+    rotationXYZ: [0, 0, 0],
+    pattern: {
+      thread,
+      offsets: [
+        [-2 * pitch, 0],
+        [2 * pitch, 0],
+      ],
+      label: 'Two ' + thread + ' cage base slots',
+    },
+    sockets: [
+      { type: 'counterbore', threads: ['M4', '8-32'], x: 0, y: 8.89, z: 0, label: 'Center' },
+    ],
+  };
+
+  // ETN039959-D02 and DTN000044-D02 specify a fitted base plate.
+  // Only the kit meshes include it. Both versions use the same PCB datum.
+  for (const code of ['ELL7K', 'ELL10K', 'ELL8K']) {
+    const rotary = code === 'ELL8K';
+    opticalPlatforms[code + suffix] = {
+      kind: 'stage',
+      name: rotary ? 'Bracketed rotation stage' : 'Bracketed linear stage',
+      origin: rotary ? [30.05563, 7.8694, -19.13823] : [0, -7.42032, 0],
+      pattern: {
+        thread,
+        offsets: rotary
+          ? [-3 * half, 3 * half].flatMap((x) => [
+              [x, -half],
+              [x, half],
+            ])
+          : [
+              [0, -pitch],
+              [0, pitch],
+            ],
+        label: thread + ' bracket slots',
+      },
+      sockets: [rotary ? tap(21.42032) : tap(18.42032, code === 'ELL7K' ? 0.07898 : 0)],
+    };
+    if (!rotary) {
+      const kit = opticalPlatforms[code + suffix];
+      const { y, z } = kit.sockets[0];
+      for (const dx of [-5.3, 5.3])
+        for (const dz of [-5.3, 5.3])
+          kit.sockets.push({ ...tap(y, z + dz, dx), type: suffix ? 'M3' : '4-40' });
+      opticalPlatforms[code.slice(0, -1) + suffix] = {
+        ...kit,
+        bracket: {
+          center: code === 'ELL7K' ? 1.7093 : 2.0086,
+          pitch,
+          slotLength: code === 'ELL7K' ? 6.6 : 21,
+        },
+      };
+    }
+  }
+}
+
+// The integral bottom stud requires a female tap. It cannot mate with
+// another stud or take a cap screw through a counterbore.
+for (const [code, origin, height] of [
+  ['PM1/M', [0, -13.1445, 0], 31.369],
+  ['PM2/M', [0, -23.114, 0], 50.8],
+  ['PM3/M', [0, -15.6845, 0], 31.369],
+  ['PM3SP/M', [-36.12274, 25.21153, -6.99704], 31.369],
+  ['PM4/M', [0, -25.4, 0], 50.8],
+  ['PM4SP/M', [-116.1984, 46.70093, 14.05764], 50.8],
+  ['PM5', [0, -15.6845, 0], 50.8],
+  ['PM5/M', [3.14269, -34.13276, 0], 50.8],
+]) {
+  const base = code.endsWith('/M') ? 'M4' : '8-32';
+  opticalPlatforms[code] = {
+    kind: 'mount',
+    name: code.includes('SP') ? 'Clamping arm extension' : 'Clamping arm',
+    base,
+    captive: true,
+    origin,
+    sockets: [{ type: base, x: 0, y: height, z: 0, label: 'Extension tap' }],
+  };
+}

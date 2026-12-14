@@ -1,9 +1,10 @@
 import { axialParts, end } from './axialParts.js';
+import { opticalPlatforms } from './postMounts.js';
 
 // Add lateral connections without losing a plate's post tap or the datum
 // used by older assemblies. In this frame the cage axis is always +X.
 export function cageProfiles(mounts) {
-  const parts = { ...axialParts };
+  const parts = { ...axialParts, ...opticalPlatforms };
   const add = (code, overrides, sockets) => {
     const profile = parts[code] ?? mounts[code];
     parts[code] = { ...profile, ...overrides, sockets: [...(profile?.sockets ?? []), ...sockets] };
@@ -76,10 +77,11 @@ export function cageProfiles(mounts) {
     ['LCP36', [-9.45921, -32.96567, 3.22895]],
   ])
     add(code, { kind: 'mount', name: 'Cage tube clamp', origin }, []);
-  // SP01 and SP02 have opposite M3 and 4-40 taps. Use M3 underneath.
-  for (const [code, origin] of [
+  add('SMR2C', {}, [clamp('SM2', 36.83, 10.16)]);
+  for (const [code, origin, rotationXYZ] of [
     ['SP01', [0, -12.4968, 3.175]],
-    ['SP02', [-12.4968, 0, 3.175]],
+    ['SP02', [-12.4968, 0, 3.175], [0, 90, 180]],
+    ['SP03', [0, 12.4968, 0], [0, 90, 180]],
   ])
     add(
       code,
@@ -88,7 +90,7 @@ export function cageProfiles(mounts) {
         name: '16 mm cage plate',
         origin,
         base: 'M3',
-        rotationXYZ: code === 'SP02' ? [0, 90, 180] : undefined,
+        rotationXYZ,
       },
       [{ type: '4-40', x: 0, y: 24.9936, z: 0, label: 'Opposite tap' }],
     );
@@ -125,6 +127,161 @@ export function cageProfiles(mounts) {
     const key = parts[code]?.cage ? 'secondCage' : 'cage';
     add(code, { [key]: { spacing, rod, y, depth, holes } }, sockets);
   }
+  plate('SP03', 16, 12.4968, 6.35);
+  add('SP04/M', { kind: 'mount', name: 'Tall cage plate', origin: [0, 0, 3.175] }, []);
+  plate('SP04/M', 16, 40.00373, 6.35, 'SM05');
+
+  for (const [size, depth] of [
+    ['05', 5.715],
+    ['06', 6.35],
+    ['08', 7.62],
+    ['09', 7.62],
+    ['15', 8.89],
+    ['18', 10.16],
+    ['20', 10.16],
+  ]) {
+    for (const code of ['CPM' + size, 'CPN' + size]) {
+      add(code, { kind: 'mount', name: '30 mm cage plate', origin: [0, -20.32, 0] }, []);
+      plate(code, 30, 20.32, depth);
+    }
+  }
+  for (const [code, height, depth, centerZ, thread] of [
+    ['CP4S', 20.32, 4, -2, 'SM1'],
+    ['CP6S', 20.32, 6, -3, 'SM1'],
+    ['CP6T', 20.32, 6, -3, 'SM1'],
+    ['CP8S', 20.32, 8, -4, 'SM1'],
+    ['CP8T', 20.32, 8, -4, 'SM1'],
+    ['CP07', 25.4, 8.89, 4.445, 'SM1'],
+    ['CP07T', 25.8445, 8.89, 4.445, 'SM1'],
+    ['CP38', 25.4, 8.89, 4.445, 'SM1'],
+    ['CP38T', 25.8445, 8.89, 4.445, 'SM1'],
+    ['CP1XY', 20.32, 8.89, 4.445, 'SM05'],
+    ['CP44F-B', 20.32, 6.35, 3.175, 'SM1'],
+    ['CP90F-B', 20.32, 6.35, 3.175, 'SM1'],
+  ]) {
+    add(code, { kind: 'mount', name: '30 mm cage plate', origin: [0, -height, centerZ] }, []);
+    plate(code, 30, height, depth, thread);
+  }
+  // The CP16 universal post tap accepts 8-32 or M4. Profiles have a single base.
+  add(
+    'CP16',
+    {
+      kind: 'mount',
+      name: 'RMS cage plate',
+      origin: [18.10655, -22.50581, -8.0696],
+      base: '8-32',
+    },
+    [],
+  );
+  plate('CP16', 30, 20.32, 8.89);
+
+  // Rods pass through the back plate. The removable front carries the other thread.
+  for (const [code, spacing, height, depth, centerZ, front, thread] of [
+    ['CP44F', 30, 20.32, 6.35, 3.175, 15.853, 'SM1'],
+    ['CP90F', 30, 20.32, 6.35, 3.175, 15.85741, 'SM1'],
+    ['LCP44F', 60, 35.56, 7.112, 0, 17.76476, 'SM2'],
+    ['LCP90F', 60, 35.56, 7.112, 0, 17.76426, 'SM2'],
+  ]) {
+    add(code, { kind: 'mount', name: 'Removable cage plate', origin: [0, -height, centerZ] }, [
+      end(thread, front - centerZ, height),
+      end(thread, -depth / 2, height),
+    ]);
+    plate(code, spacing, height, depth);
+  }
+
+  // LCP4S takes cap screws on the inner square. Only LCP6X has eight through bores.
+  for (const [code, height, depth, thread, origin] of [
+    ['LCP4S', 35.306, 4.064, 'SM1', [0, -35.306, 2.032]],
+    ['LCP6X', 35.306, 6, 'SM1', [0, -35.306, 3]],
+    ['LCP6S', 35.56, 6, null, [0, -35.56, 0]],
+    ['LCP8S', 35.56, 8, 'SM2', [0, -35.56, 0]],
+    ['LCP44F-B', 35.56, 7.112, 'SM2', [25.41895, 6.41131, 51.88627]],
+    ['LCP90F-B', 35.56, 7.112, 'SM2', [0, -35.56, 0]],
+  ]) {
+    add(code, { kind: 'mount', name: '60 mm cage plate', origin }, []);
+    plate(code, 60, height, depth, thread);
+  }
+  plate('LCP6X', 30, 35.306, 6);
+  add('LCP6S', {}, [end('SM2', 3, 35.56)]);
+  add(
+    'LCP04',
+    {
+      kind: 'mount',
+      name: 'Nikon F cage adapter',
+      base: 'M4',
+      origin: [-35.56, 0, -3.302],
+      rotationXYZ: [0, 90, 90],
+    },
+    [{ type: '8-32', x: 0, y: 71.12, z: 0, label: 'Opposite tap' }, end('SM2', -6.35, 35.56)],
+  );
+  plate('LCP04', 60, 35.56, 12.7);
+  add(
+    'LCP11',
+    {
+      kind: 'mount',
+      name: 'SM2 cage plate',
+      base: '8-32',
+      origin: [39.75968, 82.74788, 39.70646],
+      rotationXYZ: [0, 90, 180],
+    },
+    [end('SM2', -11.43, 36.195), end('SM2', 11.43, 36.195, true)],
+  );
+  plate('LCP11', 60, 36.195, 22.86);
+
+  // Through-rod assemblies. Reserve the carriage and release plate as well
+  // as the fixed plate. A moving lens cell is not a second fixed tube seat.
+  const fromZ = [0, -90, 0];
+  const fromY = [0, 0, 90];
+  for (const [code, spacing, y, depth, origin, thread, rotationXYZ] of [
+    ['ARV1', 30, 22.493, 19.05, [0.0013, -11.303, 0]],
+    ['ARV1F', 30, 23.509, 19.05, [0.0013, -6.1595, 0]],
+    ['CBR1', 30, 30.24, 19.05, [7.80356, 35.98271, -37.66667], null, [0, 0, 0]],
+    ['C6W', 30, 19.812, 50.8, [25.4, -19.812, -25.4], 'SM1'],
+    ['C6WR', 30, 19.812, 50.8, [25.4, -19.812, -25.4], 'SM1'],
+    ['LC6W', 60, 38.1, 76.2, [0, -38.1, 0], 'SM2'],
+    ['LC6WR', 60, 38.1, 76.2, [0, -38.1, 0], 'SM2'],
+    ['CPVM', 30, 45.73854, 11.43, [0, -45.73854, -5.715], 'SM1'],
+    ['CPVMP', 30, 45.72, 11.43, [-35.46612, -2.60212, -3.643], 'SM1', fromY],
+    ['CPVMP2', 16, 33.401, 11.43, [-33.401, 5.715, 0], 'SM05', fromY],
+    ['CXY1', 30, 24.765, 18.542, [0, -24.765, 2.921]],
+    ['CXY1A', 30, 27.305, 18.542, [0, -27.305, 2.921]],
+    ['CXY1Q', 30, 24.765, 28.0704, [0, -24.765, 7.6852]],
+    ['CXY1QA', 30, 27.305, 28.045, [0, -27.305, 7.6725]],
+    ['CXY2', 60, 46.99, 24.13, [8.636, -46.99, -8.763]],
+    ['CXY2A', 60, 46.99, 24.13, [8.636, -46.99, -8.763]],
+    ['HCA3-CP', 16, 26.68271, 15.24, [48.43425, -53.34371, -4.92506]],
+    ['LCP30', 30, 36.83, 12.7, [0, -36.83, 0], 'SM1'],
+    ['SCP05', 16, 13.97, 13.2334, [-0.17282, -13.35371, -3.04545]],
+    ['SCP05T', 16, 13.97, 12.7, [0, -13.97, -6.35]],
+    ['SM1Z', 30, 42.7736, 48.508, [0, -42.7736, 24.254]],
+    ['SM1ZA', 30, 42.7736, 48.508, [0, -42.7736, 24.254]],
+    ['SP30', 16, 21.3995, 11.303, [3.70158, -18.17288, -4.14539], null, fromZ],
+    ['SRM05', 16, 12.4968, 11.0236, [0, -12.4968, -2.3368], null, fromZ],
+    ['SSP05', 16, 15.875, 11.43, [0, -15.875, 5.715]],
+  ]) {
+    add(code, { kind: 'mount', name: spacing + ' mm cage assembly', origin, rotationXYZ }, []);
+    plate(code, spacing, y, depth, thread);
+  }
+  plate('CPVM', 60, 45.73854, 11.43);
+  plate('CPVMP', 60, 45.72, 11.43);
+  plate('CPVMP2', 30, 33.401, 11.43);
+  plate('VA100C/M', 30, 20.32, 9.652, 'SM05');
+
+  // The post clamp and thumbscrew extend behind the SM1-threaded plate.
+  for (const [code, depth, origin] of [
+    ['CPTR10', 41.46612, [0, -41.529, -20.73306]],
+    ['CPTR10/M', 41.46612, [0, -41.529, -20.73306]],
+    ['CPTR20', 51.46612, [0, -41.529, -25.73306]],
+    ['CPTR20/M', 51.46612, [0, -41.529, -25.73306]],
+    ['CPTS10/M', 41.46611, [-6.7817, 26.35047, -41.331795]],
+    ['CPTS20/M', 51.46611, [-6.7817, 26.35047, -46.331795]],
+  ]) {
+    add(code, { kind: 'mount', name: 'Offset cage plate', origin, rotationXYZ: fromZ }, [
+      end('SM1', -depth / 2, 41.529),
+    ]);
+    plate(code, 30, 41.529, depth);
+  }
+
   for (const code of Object.keys({ ...mounts, ...parts })) {
     const sku = code.replace('/M', '');
     if (/^LCP(02|33)$/.test(sku)) {
@@ -199,6 +356,8 @@ const locked = (screw, seat, extra) => ({ locked: true, depth: 0, screw, seat, .
 export function axialJoint(parent, socket, part, taken, inletIndex = null) {
   if (socket.type === 'thread') {
     if (parent.kind !== 'tube' && part.kind !== 'tube') return null;
+    if (part.projection && !(parent.clearDepth >= part.projection)) return null;
+    if (parent.projection && !(part.clearDepth >= parent.projection)) return null;
     const fitsInlet = (s) =>
       s?.type === 'thread' &&
       !taken?.has(s) &&

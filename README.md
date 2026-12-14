@@ -65,9 +65,11 @@ The [DTS25/M](https://www.thorlabs.com/item/dts25_m) and [DTS50/M](https://www.t
 
 A stage can also require a pair, a triangle, a cross or a rectangle of bolts. Try **PT101/M → PT1/M**. The inspector selects a compatible quarter turn automatically. During placement, press **R** to turn the part until the bolt pattern lines up.
 
+Some parts need clearance below their mounting face. Try **MB3045A/M → MAX601/M** to seat the projecting screw in the center opening, or **MB3030/M → DDS050/M** to put the connector beyond the board edge. **MGS80/M** sits loose and accepts **MGS60/M** crosswise. The lower model omits its table holes.
+
 ### Other CAD parts
 
-When a catalog title calls out a tap and the CAD has a unique matching face bore, the picker can suggest that joint. Check it against the drawing. For other imported parts, choose **Set mounting points** in the preview. Orange marks the bottom hole and green marks an optional separate tap on the opposite face. Enter a face, thread and CAD coordinates in millimeters if the model omits a bore. Confirm the thread, depth and access in the drawing. Now use **Attach to** or place the part and snap another component onto its top tap. The bench remembers these points with the assembly.
+The picker uses the part’s mounting profile first. For example, **FLM1/M** fits the 19 mm pair on **FMB1/M**, while **FDM25/M** fits the 25 mm board grid. If the title names a tap and the CAD has one matching face bore, placement waits for that model and uses the tap automatically. Check it against the drawing. For parts with no confirmed connection, choose **Set mounting points** in the preview. Orange marks the bottom hole and green marks an optional separate tap on the opposite face. Enter a face, thread and CAD coordinates in millimeters if the model omits a bore. Confirm the thread, depth and access in the drawing. Now use **Attach to** or place the part and snap another component onto its top tap. The bench remembers these points with the assembly.
 
 When building by hand, posts seat at their mechanical insertion limit. Empty optical mounts start with a small random rotation of 0.5° to 3° in either direction for manual adjustment. This is an exercise setting and makes no claim about manufacturing tolerances. Saved settings persist. Complete optics start at the same beam height. Reference layouts use centered mirrors to turn the beam at grid intersections.
 
@@ -83,7 +85,7 @@ Drag the upper knob on the L-shaped mirror mount to adjust pitch and the lower k
 
 The laser launches a line of rays in the local frame of its aperture. Reflections can steer those rays above or below the launch height. The tracer checks each ray against circular apertures and housing rims. Empty mounts have no optical effect.
 
-The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. Full mesh collisions during travel, screw engagement, tool access and support under overhangs remain unchecked. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
+The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. The bench checks selected projections against breadboard openings and edges. It cannot verify full mesh collisions during travel, screw engagement, tool access or stability. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
 
 ### Try an interferometer
 
@@ -129,6 +131,12 @@ This is a separate mechanical layout. It checks occupied sockets, thread type, i
 **Choose folder** in **Add part** or **Hardware → STEP library** replaces the catalog in both views for this session. The browser reads converted `.optomech` files on this device. Breadboard layouts save part numbers and adjustments locally. Reload to restore the default catalog.
 
 The Vite development server uses a local catalog. For automatic local access, set `THORLABS_MODELS` in the ignored `.env.local` file to the absolute path of the converted models folder and restart Vite. The development server accepts same-origin loopback requests for the index and individual models. It reads descriptions from an optional `catalog.jsonl` beside the models folder. The production bundle contains no vendor meshes or local catalog files. The breadboard reads up to 288 MiB uncompressed per model. Very large tables can be slow to render.
+
+Run `node tools/audit-mounts.js /path/to/models` to check the catalog against the converted CAD. It prints unresolved codes and fails on new gaps, incomplete patterns, wrong spacing and inconsistent mounting faces. `no-candidate` means the detector found no supported face bore. A slot or an omitted hole may still exist.
+
+Run `node tools/audit-mounts.js --reviewed` for the 1,670 parts with candidate bores that needed review. The report gives each code, placement, example parts and the interface or constraint. A `deck` part fits the main M6 grid. For `parent`, place the example assembly first and attach the part to it. For `platform`, set the part down loose and attach the example to its top. Other rows identify oversized parts, accessories and interfaces that the bench cannot represent.
+
+`npm test` checks the published inventory in `test/fixtures/catalog-mounts.txt` and `test/fixtures/catalog-interfaces.tsv` offline. Each SKU belongs in one file. The tests check expected bolt patterns and place and reload the reviewed assemblies. Set `THORLABS_MODELS` to the converted models folder for bore, face and mesh checks, including the automatically inferred taps. Confirm thread, screw access and engagement against the drawing before adding a profile.
 
 In **Hardware**, the library works with the joint editor. Matching part numbers replace the illustrations with local meshes. Inspect another model to see its bodies and possible mounting points. Choose a bottom tap and optionally a separate tap on the opposite face. Verify both against the drawing before enabling them. STEP can represent a tap using a pilot or nominal diameter and can omit threads, holes and individual parts. The detector considers straight cylindrical faces only. Automatic suggestions cover common M3, M4, M6, 4-40, 8-32 and ¼-20 sizes near the six outer faces. A candidate can also be a clearance hole or a shaft bore.
 
