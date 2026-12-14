@@ -89,6 +89,26 @@ test('the wall trim has a single exposed surface along the paneling and at corne
   for (const side of [-1, 1]) probe([side * 5.83, 1, 5.85], [0, -1, 0]);
 });
 
+test('both ends of the optical table have bronze and brass rails and brass studs', () => {
+  const [left, back, right, front] = shell.userData.table;
+  for (const x of [left, right]) {
+    const inward = new Vector3(-Math.sign(x), 0, 0);
+    function finish(height, z) {
+      const origin = new Vector3(x, height, z).addScaledVector(inward, -0.05);
+      return new Raycaster(origin, inward, 0, 0.06).intersectObject(scene)[0]?.object.name;
+    }
+    const center = (back + front) / 2;
+    for (const z of [back + 0.01, center, front - 0.01]) {
+      assert.equal(finish(0.758, z), 'Bronze');
+      assert.equal(finish(0.916, z), 'Brass');
+    }
+    for (let i = 0; i < 8; i++) {
+      assert.equal(finish(0.84, center + (i - 3.5) * 0.32), 'Brass');
+    }
+    assert.equal(finish(0.84, center), 'Architecture');
+  }
+});
+
 test('the Blender export supplies both texture layers, lit furnishings and live display surfaces', () => {
   for (const obj of [shell, scene.getObjectByName('Readout'), scene.getObjectByName('Fringes')]) {
     assert.equal(obj.geometry.attributes.uv.itemSize, 2);
