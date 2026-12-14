@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Line3, Matrix4, PerspectiveCamera, Raycaster, Scene, Texture, Vector3 } from 'three';
-import { plantFirs } from '../src/firs.js';
+import { firVariants, plantFirs } from '../src/firs.js';
 import { installLandscape } from '../src/landscape.js';
 
 function fixture() {
@@ -55,9 +55,26 @@ test('terrain clears the floor and the far forest uses a single instanced mesh',
       assert.ok(position.getY(i) < 0);
     }
   }
-  const woods = scene.getObjectByName('Far forest');
+  const batches = scene.getObjectsByProperty('name', 'Far forest');
+  assert.equal(batches.length, 1);
+  const [woods] = batches;
   assert.ok(woods.isInstancedMesh && woods.count > 1000);
   assert.equal(woods.geometry.index.count, 6);
+});
+
+test('the far shore scatters individual firs from across the atlas', () => {
+  const woods = scene.getObjectByName('Far forest');
+  const matrix = new Matrix4();
+  const scale = new Vector3();
+  const tiles = new Set();
+  for (let i = 0; i < woods.count; i++) {
+    woods.getMatrixAt(i, matrix);
+    scale.setFromMatrixScale(matrix);
+    assert.ok(scale.x < scale.y);
+    tiles.add(woods.geometry.attributes.firTile.getX(i));
+  }
+  assert.ok(tiles.size > 1);
+  assert.deepEqual(tiles, new Set(Array.from({ length: firVariants }, (_, i) => i)));
 });
 
 test('the shallow water follows the terrain on both sides of the lake', () => {
@@ -110,7 +127,7 @@ test('the two window views have a gentle beach and no abrupt shoulder', () => {
   }
 });
 
-test('near pines and far grove centers clear the nearest waterline by five metres', () => {
+test('every near and far trunk clears the nearest waterline by five metres', () => {
   const shore = scene.getObjectByName('Shore').geometry;
   const level = scene.getObjectByName('Lake').position.y;
   const edges = [];
