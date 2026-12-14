@@ -23,11 +23,13 @@ const taps = (points, y, type, dx = 0, dz = 0) =>
 // another. Return offsets in the supporting plate's frame for all fasteners.
 export function stageBoltOffsets(pattern, thread, turn = 0) {
   if (thread !== pattern.thread || turn % 90 !== 0) return null;
+  return pattern.offsets.map((point) => quarterTurn(point, turn));
+}
+
+export function quarterTurn([x, z], turn) {
   const quarter = (((turn / 90) % 4) + 4) % 4;
-  return pattern.offsets.map(([x, z]) => {
-    for (let i = 0; i < quarter; i++) [x, z] = [z, -x];
-    return [x || 0, z || 0];
-  });
+  for (let i = 0; i < quarter; i++) [x, z] = [z, -x];
+  return [x || 0, z || 0];
 }
 
 export const stageMounts = {};
@@ -46,6 +48,33 @@ for (const metric of [true, false]) {
   const add = (code, name, origin, joint, sockets, orientation) => {
     stageMounts[code + suffix] = { kind: 'stage', name, origin, ...joint, sockets, ...orientation };
   };
+
+  // MGS100 is the orthogonal MGS60 + MGS80 assembly (14105-D01 §2.1).
+  // The MGS80 and MGS100 exports omit the two table fasteners in §4.2.2.
+  for (const size of [60, 80, 100]) {
+    const top = size === 60 ? 37 : size === 80 ? 46.99677 : 83.99677;
+    const upper = size === 60;
+    const carrying = size === 80;
+    add(
+      'MGS' + size,
+      'Motorized goniometer',
+      [0, upper ? 0 : -5, 0],
+      upper
+        ? {
+            stackOn: 'MGS80/M',
+            pattern: { offsets: square(17), thread: 'M6', label: '34 mm stacking square' },
+            overhang: [0, -68],
+            rest: 4.2,
+            rotationXYZ: [0, 90, 0],
+          }
+        : { platformOnly: true },
+      [
+        ...taps(grid([0, -25, 25], [0, -25, 25]), top, large),
+        ...taps(square(12.5), top, carrying ? '8-32' : small),
+        ...taps(carrying || metric ? square(17) : [], top, carrying ? large : '8-32'),
+      ],
+    );
+  }
 
   // The small goniometers sit on a post. GN2 turns its upper stage by 90°.
   for (const [code, origin, height] of [
@@ -217,6 +246,12 @@ for (const metric of [true, false]) {
       taps(lnrHoles, 37, large, 0, slotDistance),
     );
   }
+  // Drawing 10982 specifies inch taps on the metric carriage grid.
+  if (metric)
+    stageMounts.LNR50SP100S = {
+      ...stageMounts['LNR50SP100S/M'],
+      sockets: taps(lnrHoles, 37, '1/4-20', 0, 99.9),
+    };
   // The SP100 export has the drive along X. Its single slot is at +X.
   if (metric)
     add(
@@ -267,13 +302,22 @@ for (const metric of [true, false]) {
         ['LNR50MP100', [0.35781, -13.7679, 70.81133]],
         ['LNR50MP40S', [-52.72139, -4.62546, 92.60926]],
         ['LNR50MP100S', [45.69435, -7.44197, 42.59011]],
+        ['LNR50MP20S', [-39.24463, 1.6106, 81.26109], 5.94],
+        ['LNR50DE', [-42.19727, -66.3621, -27.91981], 0.5],
+        ['LNR50DP20', [-12.08891, 10.8408, 60.66052], 0.5],
+        ['LNR50DP20S', [-5.47955, -3.754, 67.0883], 0.5],
+        ['LNR50DP40', [-30.35705, 9.1507, 71.44861], 0.5],
+        ['LNR50DP40S', [4.19631, -11.3461, 67.14049], 0.5],
+        ['LNR50DP100', [19.97452, -6.8985, 55.79289], 0.5],
+        ['LNR50DP100S', [33.15526, -29.7701, 64.37619], 0.5],
       ]
     : [];
   manualLnr.push(
     ['LNR50M', [0, 0, 0]],
+    ['LNR50D', [15.88817, 47.75148, 20.82081], 0.5],
     ['LNR50DD', metric ? [15.88817, 47.75148, 20.82081] : [12.86035, 47.6856, 19.30711]],
   );
-  for (const [code, origin] of manualLnr)
+  for (const [code, origin, rest] of manualLnr)
     add(
       code,
       lnrName,
@@ -284,13 +328,52 @@ for (const metric of [true, false]) {
           thread: '1/4-20',
           label: '2 counterbores · 76.2 mm apart',
         },
+        ...(rest && { overhang: [-60, 0], rest }),
       },
       taps(lnrHoles, 25, large),
-      { rotationXYZ: [0, 90, 0] },
+      code === 'LNR50DE' ? {} : { rotationXYZ: [0, 90, 0] },
     );
 
   const five = [...row, ...both(2 * p)];
   const staggered = [-3 * h, -h, h, 3 * h];
+  const rotor = metric ? [21.9097, 19.75386] : [29.08323, -4.94125];
+  add(
+    'NR360S',
+    'NanoRotator',
+    metric ? [1.47275, -10.3, 0.75] : [0, 0, 0.75],
+    {
+      pattern: pattern(grid(both(p), both(2 * p)), '4 × ' + large),
+      overhang: [75, 0],
+      rest: 8,
+    },
+    taps(
+      [0, 90, 180, 270].map((turn) => quarterTurn(rotor, turn)),
+      metric ? 33.5 : 34.15,
+      small,
+    ),
+  );
+
+  const rear = metric ? -32.5 : -33.1;
+  const inner = staggered.map((v) => v / 2);
+  const outerTaps = [
+    ...grid(both(28.97778), both(7.76457)),
+    ...grid(both(7.76457), both(28.97778)),
+  ];
+  add(
+    'PRMTZ8',
+    'Motorized precision rotation stage',
+    [-182.07776, -22.13168, 61.449],
+    {
+      pattern: pattern([...grid([rear], both(p)), [rear + 3 * p, 0]], '3 × ' + large),
+      overhang: [145, 0],
+      rest: metric ? 2 : 2.15,
+    },
+    [
+      ...taps([...center, ...cross(h)], 25, large),
+      ...taps(grid(inner, inner), 25, small),
+      ...taps(metric ? outerTaps : [], 25, small),
+    ],
+  );
   const halfPitchRow = [0, -h, h, -p, p];
   add(
     'KVS30',
@@ -384,6 +467,70 @@ for (const metric of [true, false]) {
     ...taps(square(37.5), 44, small),
     ...taps(grid(both(37.5), both(8)), 44, tiny),
   ]);
+
+  for (const [code, steps, dx, dz, edge] of [
+    ['DDS050', 5, metric ? 25 : 24.06808, -0.002, 151.5],
+    ['DDS100', 7, 50, 0, 177.5],
+  ]) {
+    const spacing = +(steps * p).toFixed(2);
+    add(
+      code,
+      'Compact direct drive stage',
+      [0, 0, 0],
+      {
+        pattern: pattern(grid(both(spacing / 2), [0]), '2 slots · ' + spacing + ' mm apart'),
+        overhang: [edge, 0],
+        rest: 1.58,
+      },
+      [
+        ...taps(grid(row, [0, p]), 35, large, dx, dz),
+        ...taps([...grid(row, both(h)), ...grid(both(h), [0, p])], 35, small, dx, dz),
+      ],
+    );
+  }
+
+  // ETN010992-D02 §3.4.4 specifies the outer four fasteners. The center pads sit higher.
+  for (const [travel, steps, edge, rest] of [
+    [300, 19, 309, 4.25],
+    [600, 31, 458, 6.73],
+    [800, 21, 558, 6.73],
+  ])
+    add(
+      'DDS' + travel,
+      'Direct drive linear stage',
+      [0, 0, 0],
+      {
+        ...rectangle(steps, 4, travel === 300 ? 'slots' : 'counterbores'),
+        overhang: [edge, 0],
+        rest,
+      },
+      [
+        ...taps(grid(five, five), 50, large, travel / 2),
+        ...taps(grid(staggered, staggered), 50, small, travel / 2),
+      ],
+    );
+
+  const xyGrid = Array.from({ length: 11 }, (_, i) => (i - 5) * p);
+  add(
+    'M150XY',
+    '150 mm XY stage',
+    [0, 0, 0],
+    { ...rectangle(8, 10), overhang: [0, 186], rest: 4.48 },
+    taps(
+      grid(xyGrid, xyGrid).filter(([x, z]) => Math.abs(x) !== p || Math.abs(z) !== 5 * p),
+      70.1,
+      large,
+    ),
+  );
+
+  if (!metric)
+    add(
+      'DDR100',
+      'Continuous rotation stage',
+      [0, 0.1, 0],
+      { ...rectangle(4, 4), overhang: [0, -211], rest: 3.341 },
+      [...taps(square(p), 39.9, large), ...taps([...cross(29.7), ...cross(38.18)], 39.9, small)],
+    );
 
   // The -E beds have complete rows of circular counterbores. The carriage
   // positions vary between exports, even with the same travel.
@@ -749,13 +896,11 @@ for (const metric of [true, false]) {
   const mtMetric = [6.86578, -3.68963, -20.30782];
   for (const [variant, origin, dx, dz, height] of [
     ['', metric ? mtMetric : mtBase, -0.00955, metric ? -0.01857 : 0, 20.574],
-    ['A', mtBase, -0.00955, 0, 20.574],
+    ['A', metric ? [7.3303, -3.50922, -20.09518] : mtBase, -0.00955, 0, 20.574],
     ['B', metric ? [7.27949, -3.50922, -20.09518] : mtBase, -0.00955, 0, 20.574],
     ['-Z8', metric ? mtMetric : mtBase, metric ? -0.00955 : -0.127, 0, metric ? 20.574 : 20.32],
     ['-Z9', metric ? mtMetric : mtBase, metric ? -0.00955 : -0.127, 0, 20.574],
   ]) {
-    // The MT1A/M actuator bracket extends 0.21 mm below the foot.
-    if (variant === 'A' && metric) continue;
     const code = variantCode('MT1', variant);
     stageMounts[code] = {
       kind: 'stage',
@@ -763,6 +908,7 @@ for (const metric of [true, false]) {
       origin,
       rotationXYZ: [0, 0, 90],
       ...pair,
+      ...(code === 'MT1A/M' && { overhang: [-30, 0], rest: 0.211 }),
       sockets: taps(seven, height, large, dx, h + dz),
     };
   }
@@ -770,6 +916,13 @@ for (const metric of [true, false]) {
   // MT1-Z7 has inch base clearances. The drawing specifies 1/4-20 taps,
   // and the STEP carriage has 12.4968 mm half-spacing.
   if (!metric) {
+    add(
+      'MT1-Z6',
+      '12.7 mm translation stage',
+      [-35.15406, 3.557, 85.68452],
+      { ...pair, overhang: [30, 0], rest: 0.788 },
+      taps(seven, 20.574, large, -0.127, h),
+    );
     const half = 12.4968;
     add(
       'MT1-Z7',
@@ -1345,10 +1498,8 @@ for (const [size, bottom, height, motorBottom] of [
   };
   for (const drive of ['', '-Z8', '-Z9']) {
     for (const metric of [true, false]) {
-      // GNL10-Z9 lacks the platform in CAD. For GNL20-Z8 use the four
-      // corner taps identified in detail A. The other tap counts differ.
+      // For GNL20-Z8 use the four corner taps identified in detail A.
       const code = 'GNL' + size + (metric ? '/M' : '') + drive;
-      if (code === 'GNL10-Z9') continue;
       const p = metric ? 25 : 25.4;
       stageMounts[code] = {
         kind: 'stage',
@@ -1368,3 +1519,57 @@ for (const [size, bottom, height, motorBottom] of [
     }
   }
 }
+
+// These carriages have a pair of Ø3 × 5 mm locating holes across the center tap.
+for (const code of [
+  'LNR502',
+  'LNR502E',
+  'LNR50S',
+  'LNR50K1',
+  'LNR50SE',
+  'LNR50SEK1',
+  'LNR50M',
+  'LNR50D',
+  'LNR50DD',
+])
+  stageMounts[code + '/M'].dowelSpacing = 63.5;
+
+// T25X-E has a slightly clocked carriage. Keep its measured 4-40 positions.
+stageMounts['T25X-E'] = {
+  kind: 'stage',
+  name: '25 mm translation stage',
+  origin: [5.7214, -66.87724, -2.06498],
+  pattern: {
+    thread: '1/4-20',
+    offsets: grid(both(38.1), both(12.7)),
+    label: '4 screws in two slots',
+  },
+  sockets: [
+    ...taps(center, 29.591, '8-32', -1.328265),
+    ...taps(
+      [
+        [-7.59598, 12.74081],
+        [-20.25463, 19.17283],
+        [-20.37786, 0.12323],
+        [-20.5011, -18.92637],
+        [-7.76028, -12.65866],
+        [-13.94584, 12.78189],
+        [-13.98692, 6.43202],
+        [-14.06907, -6.26772],
+        [-14.11015, -12.61758],
+        [4.93945, -12.74081],
+        [5.10376, 12.65865],
+        [11.28932, -12.78189],
+        [11.33039, -6.43202],
+        [11.41255, 6.26771],
+        [11.45363, 12.61758],
+        [17.59811, -19.17284],
+        [17.84457, 18.92637],
+        [-1.45149, -19.0496],
+        [-1.20503, 19.0496],
+      ],
+      29.591,
+      '4-40',
+    ),
+  ],
+};

@@ -120,6 +120,7 @@ for (const [code, length, yaw, origin] of [
   axialParts[code] = {
     kind: 'tube',
     name: thread + ' empty tube',
+    ...(series === 'L' && thread === 'SM1' && { clearDepth: length - 1.524 }),
     diameter,
     length,
     thread,
@@ -347,6 +348,20 @@ for (const [code, yaw, shoulder, projection] of [
     sockets: [end(thread, -projection / 2, 0, true)],
   };
 }
+
+axialParts['SM1F1-250'] = {
+  kind: 'tube',
+  name: 'SM1 fiber clamp',
+  thread: 'SM1',
+  sleeved: true,
+  origin: [0, 0, 1.397],
+  rotationXYZ: [0, -90, 0],
+  diameter: 31.75,
+  rest: 15.875,
+  length: 2.794,
+  projection: 22.606,
+  sockets: [end('SM1', -1.397, 0, true)],
+};
 
 axialParts.SHC1 = {
   kind: 'tube',

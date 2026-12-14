@@ -130,6 +130,28 @@ for (const suffix of ['', '/M']) {
     90,
   );
   if (metric) {
+    for (const [code, origin, yaw = 0] of [
+      ['MAX601/M', [-78.09647, -142.41131, 36.81206], -90],
+      ['MAX602/M', [-84.64622, -105.59559, 65.67142]],
+      ['MAX603/M', [-45.21939, -152.67129, -22.22241]],
+      ['MAX604/M', [11.86263, -138.85089, -13.07703], -90],
+      ['MAX605/M', [-173.76759, -150.773, 44.32105]],
+      ['MAX606/M', [-82.7383, -168.54326, 8.35899]],
+      ['MAX607/M', [-96.44782, -130.58437, 38.46077], -90],
+      ['MAX608/M', [-74.27289, -153.90971, -6.04991]],
+      ['MAX609/M', [-104.79344, -122.73011, -11.1276]],
+    ]) {
+      flexureMounts[code] = {
+        kind: 'stage',
+        name: sixAxis,
+        origin,
+        rotationXYZ: [0, yaw, 0],
+        pattern: { thread: large, offsets: slots, label: '4 × M6' },
+        sockets: sixTaps(1),
+        relief: [14.1, 45.1, 3.5],
+        rest: 0.4,
+      };
+    }
     for (const [code, origin] of [
       ['MAX607L', [63.23068, -72.20202, -38.86509]],
       ['MAX609L', [-61.08884, -35.80316, 2.00778]],
@@ -352,6 +374,33 @@ for (const suffix of ['', '/M']) {
       ...taps(grid([0], [-p, 0, p, 2 * p]), large, 25),
     ],
   );
+
+  const vx = 'PY004VX' + suffix;
+  const vxOrigin = metric ? [-67.99732, -7.78235, 12.78078] : [-68.19732, -7.78235, 12.38078];
+  bolted(
+    [vx],
+    'Vacuum pitch and yaw platform',
+    vxOrigin,
+    large,
+    [
+      [0, 0],
+      [0, 2 * p],
+      [2 * p, 0],
+    ],
+    taps(
+      [
+        ...grid([-2 * p, -p], [-2 * p, -p, 0, p, 2 * p]),
+        ...grid([p, 2 * p], [-2 * p, -p, 0, p]),
+        ...grid([0], [-p, 0, p, 2 * p]),
+      ],
+      large,
+      25.00264,
+      p / 2 + (metric ? 0.00471 : -0.00472),
+      p,
+    ),
+  );
+  flexureMounts[vx].relief = [metric ? 39.6 : 39.8, metric ? 47.1 : 47.5, 17];
+  flexureMounts[vx].rest = 1;
 
   // The height adapters use the NanoMax outer pattern, reflected in Z.
   const riserTaps = [
@@ -716,3 +765,42 @@ bolted(
   taps(grid([-22.5, -7.5, 7.5, 22.5], both(20)), 'M3', 62.63058),
   -90,
 );
+bolted(
+  ['APY002/M'],
+  'Pitch and yaw platform',
+  [-76.6267, 22.06403, -50.56875],
+  '1/4-20',
+  grid([0], both(25.4)),
+  taps(grid([-22.5, -7.5, 7.5, 22.5], both(20)), 'M3', 62.15558),
+  -90,
+);
+
+// APT600 manual §5.5.2. Use a fixed top accessory tap in the inverted pose.
+for (const [codes, origin] of [
+  [['APT601/M'], [-64.80825, 112.46854, 15.55788]],
+  [
+    ['APT602/M', 'APT603/M'],
+    [-71.17247, 69.15953, 49.51853],
+  ],
+  [['APT604/M'], [-13.85293, 68.76467, 18.36121]],
+  [
+    ['APT605/M', 'APT606/M'],
+    [-72.615, 72.44828, 48.04541],
+  ],
+  [['APT607/M'], [-59.66076, 126.5879, 3.24913]],
+  [
+    ['APT608/M', 'APT609/M'],
+    [-88.02815, 102.21959, 35.95253],
+  ],
+]) {
+  for (const code of codes)
+    flexureMounts[code] = {
+      kind: 'adapter',
+      name: 'Inverted APT six-axis stage',
+      origin,
+      rotateX: 180,
+      inverted: true,
+      base: 'M6',
+      sockets: [],
+    };
+}

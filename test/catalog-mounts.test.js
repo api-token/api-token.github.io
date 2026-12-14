@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { audit, checkMount } from '../tools/audit-mounts.js';
-import { attach, looseOnly, mounts, onBoard, stack } from '../src/bench/mounts.js';
+import { attach, connection, looseOnly, mounts, onBoard, stack } from '../src/bench/mounts.js';
 import { boardHoles, fits, makePart, restoreBoard, validLayout } from '../src/bench/layout.js';
 import { catalog } from '../src/mechanics/library.js';
 
@@ -170,13 +170,13 @@ test('a reviewed default cannot disappear or silently replace a gap', async (t) 
   const original = mounts[code];
   t.after(() => {
     mounts[code] = original;
-    delete mounts.GH1;
+    delete mounts.TRE;
   });
   delete mounts[code];
-  mounts.GH1 = original;
+  mounts.TRE = original;
   const { problems } = await audit();
   assert.match(problems.get(code), /missing reviewed/);
-  assert.match(problems.get('GH1'), /stale/);
+  assert.match(problems.get('TRE'), /stale/);
 });
 
 test('the drawing grid includes the unmodeled interior and centers the full-size plate on the deck', () => {
@@ -321,4 +321,86 @@ test('the PY005 foot spans two grid holes and its M3 plate fits the offset carri
   assert.deepEqual([center.x, center.y, center.z], [0, 63.0841, 0]);
   assert.equal(attach(carrier, part('AMA001/M'), undefined, 0), null);
   assert.ok(attach(rotor, part('MMP1')));
+});
+
+test('edge-mounted stages clear the support only on the drive side', () => {
+  const board = mounts['MB3030/M'];
+  const fit = (port, turn) => connection(board, 'DDS050/M', undefined, port, turn);
+  assert.equal(fit(0, 0), null);
+  assert.equal(fit(36, 0).holes.length, 2);
+  assert.equal(fit(36, 180), null);
+  assert.equal(fit(60, 180).holes.length, 2);
+  const open = mounts['MB3045A/M'];
+  assert.equal(connection(open, 'MAX601/M', undefined, 39).holes.length, 4);
+  assert.equal(connection(open, 'MAX601/M', undefined, 38), null);
+  assert.equal(connection(open, 'MAX601/M', undefined, 39, 90), null);
+  assert.equal(connection(mounts['MB3045/M'], 'MAX601/M', undefined, 39), null);
+});
+
+test('the LNR plate needs the locator holes as well as the bolt pattern', () => {
+  const plate = 'LNR50P2/M';
+  const stage = mounts['LNR502/M'];
+  for (const angle of [0, 180])
+    assert.equal(connection(stage, plate, undefined, 0, angle).holes.length, 6);
+  assert.equal(connection(stage, plate, undefined, 0, 90), null);
+  assert.equal(connection({ ...stage, dowelSpacing: 60 }, plate), null);
+  assert.equal(attach(part('MB3030/M'), part(plate)), null);
+});
+
+test('a shelf needs a pillar, a CR1 plate needs a broad seat and KBS needs six screws', () => {
+  assert.ok(attach(part('RS25/M'), part('S913/M')));
+  assert.equal(attach(part('TR30/M'), part('S913/M')), null);
+  assert.equal(attach(part('MB3030/M'), part('S913/M')), null);
+  assert.equal(attach(part('RS25/M'), part('CR1A/M')), null);
+  assert.equal(attach(part('MB3030/M'), part('CR1A/M'), 0), null);
+  assert.ok(attach(part('MB3030/M'), part('CR1A/M')));
+  const edge = { ...part('CR1A/M'), x: 600 };
+  assert.equal(fits([], edge), false);
+  const saved = [edge, { ...part('TR30/M'), id: 2 }];
+  assert.deepEqual(restoreBoard(saved), [{ ...edge, cad: { ...edge.cad, face: 0 } }, saved[1]]);
+  const board = mounts.MB6;
+  const pair = connection(board, 'KBS98B', undefined, 17);
+  assert.equal(new Set(pair.holes).size, 6);
+  const thin = board.sockets.map((s) => ({ ...s, y: 10 }));
+  assert.equal(connection({ ...board, sockets: thin }, 'KBS98B', undefined, 17), null);
+  assert.equal(attach(part('MB6'), part('KBS98')), null);
+});
+
+test('the fiber clamp requires room inside the tube in either assembly order', () => {
+  const clamp = part('SM1F1-250');
+  for (const [tube, fits] of [
+    ['SM1L05', false],
+    ['SM1L10', true],
+    ['SM1L20', true],
+  ]) {
+    assert.equal(!!attach(part(tube), clamp), fits, tube);
+    assert.equal(!!attach(clamp, part(tube)), fits, tube);
+  }
+});
+
+test('the post threads follow the selected end of the holder or adapter', () => {
+  for (const code of ['GH1', 'NFM1']) {
+    assert.ok(attach(part('TR2'), part(code)));
+    assert.equal(attach(part('TR30/M'), part(code)), null);
+  }
+  assert.ok(attach(part('NFM1'), part('LMR1/M')));
+  assert.equal(attach(part('NFM1'), part('LMR1')), null);
+});
+
+test('ELL linear stages reserve both slots and the four carriage screws cover the center', () => {
+  for (const code of ['ELL7/M', 'ELL7K/M', 'ELL10/M', 'ELL10K/M']) {
+    const stage = part(code);
+    assert.deepEqual(boardHoles(stage), [
+      { x: 0, y: 25 },
+      { x: 0, y: -25 },
+    ]);
+    assert.equal(fits([stage], { ...part('TR30/M'), id: 2 }), false);
+    assert.ok(attach(stage, part('LMR1/M'), 0));
+    assert.equal(attach(stage, part('MMP1/M')), null);
+    for (const code of ['MMP1', 'RB13P1/M']) {
+      const assembly = attach(stage, part(code));
+      assert.equal(stack(assembly.cad).top.pair.holes.length, 4);
+      assert.equal(attach(assembly, part('LMR1/M'), 0, 0), null);
+    }
+  }
 });

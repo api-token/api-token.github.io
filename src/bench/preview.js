@@ -249,7 +249,7 @@ export function createPreview(models, onSelect) {
       if (part) object = await assembly(part, read, controller.signal);
       else {
         model = models.get(code) ?? (await read(code));
-        object = model && hardwareMesh(model);
+        object = model && hardwareMesh(model.fitted ?? model);
       }
       if (controller.signal.aborted) return;
       visible.unobserve(target);
@@ -269,7 +269,7 @@ export function createPreview(models, onSelect) {
         active = model;
         onSelect(code, model);
         if (model) {
-          const { min, max } = model.info;
+          const { min, max } = (model.fitted ?? model).info;
           $('previewSize').textContent =
             max.map((v, i) => (v - min[i]).toFixed(1)).join(' × ') + ' mm';
         }

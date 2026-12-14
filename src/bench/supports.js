@@ -6,6 +6,73 @@ const mini = ['M3', '4-40'];
 const counterbore = (threads = large) => ({ type: 'counterbore', threads });
 const stud = (thread) => ({ type: 'stud', thread, label: thread + ' stud' });
 
+// Both CR1A plates have a through tap inside a recessed underside.
+// The 20 mm radius bearing ring requires a broad support under the tap.
+for (const suffix of ['', '/M']) {
+  const sockets = [];
+  function taps(xs, zs, type) {
+    for (const x of xs)
+      for (const z of zs) sockets.push({ x, y: 7.62, z, type, label: [x, -z].join(', ') + ' mm' });
+  }
+  taps([-5.6388, 5.6642], [0], '4-40');
+  taps([-12.7, 12.7], [-6.35, 6.35], suffix ? 'M3' : '4-40');
+  if (suffix) taps([-8.09261, 8.09261], [-15.54575, 15.54575], 'M4');
+  supports['CR1A' + suffix] = {
+    kind: 'adapter',
+    name: 'Rotation stage adapter plate',
+    base: suffix ? 'M6' : '1/4-20',
+    origin: [0, -3.81, 0],
+    rim: 20,
+    footRadius: 21.59,
+    sockets,
+  };
+}
+
+// Four of the shelf taps are already occupied by the BA2 mounting screws.
+for (const suffix of ['', '/M']) {
+  const height = suffix ? 13.175 : 12.7;
+  const thread = suffix ? 'M6' : '1/4-20';
+  const pitch = suffix ? 25 : 25.4;
+  const sockets = (xs, zs, type = thread) =>
+    xs.flatMap((x) =>
+      zs.map((z) => ({
+        x,
+        y: height + 3.175,
+        z,
+        type,
+        label: [x, -z].join(', ') + ' mm',
+      })),
+    );
+  const both = (r) => [-r, r];
+  const center = suffix ? 124.9934 : 127;
+  for (const code of ['S913', 'S913A']) {
+    supports[code + suffix] = {
+      name: 'Instrumentation shelf',
+      kind: 'adapter',
+      pillarOnly: true,
+      origin: [0, height, 0],
+      rotateX: 180,
+      rest: 7.747,
+      sockets: [
+        ...sockets(both(center), [0]),
+        ...sockets([...both(center - pitch / 2), ...both(center + pitch / 2)], both(pitch)),
+      ],
+    };
+  }
+  supports['S1418' + suffix] = {
+    name: 'Instrumentation shelf',
+    kind: 'adapter',
+    pillarOnly: true,
+    origin: [0, -height, 0],
+    rest: suffix ? 7.397 : 7.747,
+    sockets: [
+      ...sockets(both(suffix ? 175.006 : 177.8), both(suffix ? 125.0188 : 127)),
+      ...sockets(both(134.874), [suffix ? 146.05 : 139.7], suffix ? 'M4' : '8-32'),
+      ...sockets(suffix ? [-46.8376, 88.1126] : [], [127.381, 164.6936], 'M3'),
+    ],
+  };
+}
+
 // One slot over a board tap, with the center mounting hole along local +X.
 // The STEP datum below is the underside at the *mounting hole*, before
 // offsetting to the slot. Several drawings put the counterbore on +Z.

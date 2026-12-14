@@ -59,7 +59,7 @@ export function assemblyGroup(part, models, skip = 0) {
     if (i < skip || (item === top && integrated)) continue;
     const source = models.get(item.code);
     const tap = tapAt(part.cad, i);
-    const model = !tap && item.part && source?.articulated ? source.articulated : source;
+    const model = !tap && item.part ? (source?.articulated ?? source?.fitted ?? source) : source;
     if (skipped.has(item.parentIndex) || (model && tap && !matchesModel(model, tap))) {
       skipped.add(i);
       continue;

@@ -15,6 +15,37 @@ test('each stage pattern reserves a complete set of distinct board holes at ever
     if (!pattern) continue;
     assert.equal(connection(mounts['RS25/M'], code), null, code);
     assert.equal(connection(mounts.RS1, code), null, code);
+    if (code === 'MGS60' || code === 'MGS60/M') {
+      assert.equal(onBoard(part(code).cad), false, code);
+      assert.equal(attach(part('MGS80'), part(code)), null);
+      assert.equal(attach(part('MB3030/M'), part(code)), null);
+      const assembly = attach(part('MGS80/M'), part(code));
+      const { top } = stack(assembly.cad);
+      assert.equal(top.pair.holes.length, 4);
+      assert.equal(top.pair.locked, true);
+      assert.equal(attach(assembly, part('TR30/M'), 1, 0), null);
+      assert.equal(attach(part('MGS80/M'), part(code, 90)), null);
+      assert.ok(validLayout([assembly]));
+      continue;
+    }
+    if (profile.overhang) {
+      assert.equal(onBoard(part(code).cad), false, code);
+      const board = pattern.thread === 'M6' ? 'MB4590/M' : 'MB1836';
+      for (const angle of [0, 90, -90, 180]) {
+        const mounted = attach(part(board), part(code, angle));
+        if (/^DDS(300|600|800)/.test(code) && angle % 180) {
+          assert.equal(mounted, null, code);
+        } else {
+          assert.ok(mounted, code);
+          assert.equal(
+            new Set(stack(mounted.cad).top.pair.holes).size,
+            pattern.offsets.length,
+            code,
+          );
+        }
+      }
+      continue;
+    }
     if (pattern.thread === '1/4-20') {
       assert.equal(onBoard(part(code).cad), false, code);
       continue;
@@ -207,7 +238,17 @@ test('manual TravelMax counterbores stay on inch centers with a metric carriage'
 });
 
 test('GNL and CR1 variants expose the supported threads on their moving plates', () => {
-  for (const code of ['GNL10', 'GNL10-Z6', 'GNL10-Z8', 'GNL18', 'GNL18-Z8', 'GNL18-Z9', 'GNL20', 'GNL20-Z9']) {
+  for (const code of [
+    'GNL10',
+    'GNL10-Z6',
+    'GNL10-Z8',
+    'GNL10-Z9',
+    'GNL18',
+    'GNL18-Z8',
+    'GNL18-Z9',
+    'GNL20',
+    'GNL20-Z9',
+  ]) {
     const stage = mounts[code];
     assert.equal(stage.sockets.length, 12, code);
     assert.ok(connection(stage, 'MS05R'), code);

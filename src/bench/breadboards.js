@@ -164,6 +164,7 @@ for (const [code, cols, rows, center, grid, origin] of [
     width,
     length,
     pitch,
+    ...(window > 0 && { accessRadius: ((window + 1) * pitch) / 2 }),
     origin: origin ?? [0, grid === 'multi' ? -y / 2 : 0, 0],
     sockets,
     deckHoles: metric ? corners.map(([x, z]) => [(x * pitch) / 2, (z * pitch) / 2]) : undefined,

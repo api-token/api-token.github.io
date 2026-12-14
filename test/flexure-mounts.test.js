@@ -27,17 +27,27 @@ test('flexure hardware seats on matching bench parts and rejects incompatible fa
           : ['MTRS/M', 'LPS710E/M'],
       '4-40': ['LPS710E', 'LPS710E/M'],
     };
-    const [parent, wrong] = clearance
-      ? ['TR30/M', 'RS25/M']
-      : (pattern && grids[type]) || parents[type];
+    const opening = /^MAX60[1-9]\/M$/.test(code)
+      ? ['MB3045A/M', 'MB3045/M']
+      : { PY004VX: ['MB1824A', 'MB1824'], 'PY004VX/M': ['MB4560A/M', 'MB4560/M'] }[code];
+    const [parent, wrong] =
+      opening ?? (clearance ? ['TR30/M', 'RS25/M'] : (pattern && grids[type]) || parents[type]);
     const assembly = attach(part(parent), part(code));
     assert.ok(assembly, code);
     assert.equal(attach(part(wrong), part(code)), null, code);
-    assert.equal(onBoard(part(code).cad), type === 'M6', code);
+    assert.equal(onBoard(part(code).cad), type === 'M6' && !opening, code);
     if (!pattern) continue;
     const { holes } = stack(assembly.cad).top.pair;
     assert.equal(new Set(holes).size, pattern.offsets.length, code);
     assert.equal(attach(part(parent), part(code, 45)), null, code);
+    if (opening) {
+      for (const angle of [0, 90, 180, -90]) {
+        const rotated = attach(part(parent), part(code, angle));
+        assert.ok(rotated, code);
+        assert.equal(new Set(stack(rotated.cad).top.pair.holes).size, pattern.offsets.length, code);
+      }
+      continue;
+    }
     if (type !== 'M6') continue;
     for (const angle of [0, 90, 180, -90]) {
       const mounted = part(code, angle);

@@ -65,6 +65,8 @@ The [DTS25/M](https://www.thorlabs.com/item/dts25_m) and [DTS50/M](https://www.t
 
 A stage can also require a pair, a triangle, a cross or a rectangle of bolts. Try **PT101/M → PT1/M**. The inspector selects a compatible quarter turn automatically. During placement, press **R** to turn the part until the bolt pattern lines up.
 
+Some parts need clearance below their mounting face. Try **MB3045A/M → MAX601/M** to seat the projecting screw in the center opening, or **MB3030/M → DDS050/M** to put the connector beyond the board edge. **MGS80/M** sits loose and accepts **MGS60/M** crosswise. The lower model omits its table holes.
+
 ### Other CAD parts
 
 The picker uses the part’s mounting profile first. For example, **FLM1/M** fits the 19 mm pair on **FMB1/M**, while **FDM25/M** fits the 25 mm board grid. If the title names a tap and the CAD has one matching face bore, placement waits for that model and uses the tap automatically. Check it against the drawing. For parts with no confirmed connection, choose **Set mounting points** in the preview. Orange marks the bottom hole and green marks an optional separate tap on the opposite face. Enter a face, thread and CAD coordinates in millimeters if the model omits a bore. Confirm the thread, depth and access in the drawing. Now use **Attach to** or place the part and snap another component onto its top tap. The bench remembers these points with the assembly.
@@ -83,7 +85,7 @@ Drag the upper knob on the L-shaped mirror mount to adjust pitch and the lower k
 
 The laser launches a line of rays in the local frame of its aperture. Reflections can steer those rays above or below the launch height. The tracer checks each ray against circular apertures and housing rims. Empty mounts have no optical effect.
 
-The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. Full mesh collisions during travel, screw engagement, tool access and support under overhangs remain unchecked. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
+The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. The bench checks selected projections against breadboard openings and edges. It cannot verify full mesh collisions during travel, screw engagement, tool access or stability. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
 
 ### Try an interferometer
 
@@ -132,7 +134,7 @@ The Vite development server uses a local catalog. For automatic local access, se
 
 Run `node tools/audit-mounts.js /path/to/models` to check the catalog against the converted CAD. It prints unresolved codes and fails on new gaps, incomplete patterns, wrong spacing and inconsistent mounting faces. `no-candidate` means the detector found no supported face bore. A slot or an omitted hole may still exist.
 
-Run `node tools/audit-mounts.js --reviewed` for the 1,670 parts with candidate bores that needed review. The report gives each code, placement, example parts and the interface or constraint. A `deck` part fits the main M6 grid. For `parent`, place the example assembly first and attach the part to it. For `platform`, set the part down loose and attach the example to its top. A `blocked` part has a potential interface but needs clearance or a verified seat. Other rows identify oversized parts, accessories, unsupported joints and uncertain interfaces.
+Run `node tools/audit-mounts.js --reviewed` for the 1,670 parts with candidate bores that needed review. The report gives each code, placement, example parts and the interface or constraint. A `deck` part fits the main M6 grid. For `parent`, place the example assembly first and attach the part to it. For `platform`, set the part down loose and attach the example to its top. Other rows identify oversized parts, accessories and interfaces that the bench cannot represent.
 
 `npm test` checks the published inventory in `test/fixtures/catalog-mounts.txt` and `test/fixtures/catalog-interfaces.tsv` offline. Each SKU belongs in one file. The tests check expected bolt patterns and place and reload the reviewed assemblies. Set `THORLABS_MODELS` to the converted models folder for bore, face and mesh checks, including the automatically inferred taps. Confirm thread, screw access and engagement against the drawing before adding a profile.
 

@@ -356,6 +356,8 @@ const locked = (screw, seat, extra) => ({ locked: true, depth: 0, screw, seat, .
 export function axialJoint(parent, socket, part, taken, inletIndex = null) {
   if (socket.type === 'thread') {
     if (parent.kind !== 'tube' && part.kind !== 'tube') return null;
+    if (part.projection && !(parent.clearDepth >= part.projection)) return null;
+    if (parent.projection && !(part.clearDepth >= parent.projection)) return null;
     const fitsInlet = (s) =>
       s?.type === 'thread' &&
       !taken?.has(s) &&

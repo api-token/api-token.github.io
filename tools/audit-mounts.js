@@ -13,6 +13,7 @@ import {
   Raycaster,
 } from 'three';
 import { benchCatalog } from '../src/bench/models.js';
+import { fittedModel } from '../src/bench/fittedModel.js';
 import { mounts, deckCode } from '../src/bench/mounts.js';
 import { cubeTaps } from '../src/bench/postMounts.js';
 import { catalogTap, matchesModel } from '../src/bench/mountingPoints.js';
@@ -96,6 +97,8 @@ export function checkMount(code, part, info, contacts = []) {
     !base &&
     !part.slot &&
     !part.clearance &&
+    !part.pillarOnly &&
+    !(part.platformOnly && reviewed.get(code)?.placement === 'platform') &&
     !part.pedestal &&
     !pattern &&
     !part.cage &&
@@ -145,9 +148,31 @@ export function checkMount(code, part, info, contacts = []) {
   const expected = inventory.get(code);
   if ((expected === 'profile' || expected?.includes(':')) && patternKey(part) !== expected)
     return 'changed bolt pattern or spacing';
+  if (part.overhang || part.relief) {
+    const point = part.overhang ?? part.relief;
+    if (
+      !pattern?.offsets ||
+      !(part.rest > 0) ||
+      !point.every(Number.isFinite) ||
+      (part.overhang
+        ? point.length !== 2 || !point.some(Boolean)
+        : point.length !== 3 || point[2] <= 0)
+    )
+      return 'invalid clearance below base';
+  }
   const interior = kind === 'breadboard' ? drawingGrid(code, part) : null;
   if (interior === undefined) return 'incomplete or shifted drawing grid';
   if (!info) return;
+  if (part.inferredThread) {
+    const taps = faceBores(info);
+    if (
+      info.thread !== 'Imperial' ||
+      taps.length !== 1 ||
+      taps[0].type !== base ||
+      taps[0].point.some((v, i) => Math.abs(v - part.origin[i]) > 0.01)
+    )
+      return 'ambiguous post tap';
+  }
   const origin = datum(part, info);
   if (!bolts && origin.some((n, i) => n < info.min[i] - 0.1 || n > info.max[i] + 0.1))
     return 'origin outside CAD';
@@ -157,6 +182,16 @@ export function checkMount(code, part, info, contacts = []) {
   const aligned = ({ a, b }, x, z, tolerance) =>
     Math.hypot(a.x - x, a.z - z) < tolerance && Math.hypot(b.x - x, b.z - z) < tolerance;
   if (kind === 'breadboard') {
+    if (
+      part.accessRadius &&
+      !bores.some(
+        (h) =>
+          aligned(h, 0, 0, 0.01) &&
+          Math.abs(h.d / 2 - part.accessRadius) < 0.01 &&
+          Math.abs(h.a.y - h.b.y) > sockets[0].y - 1,
+      )
+    )
+      return 'wrong breadboard opening';
     for (const socket of sockets) {
       if (interior?.has(socket)) continue;
       const { x, y, z, type } = socket;
@@ -205,14 +240,22 @@ export function checkMount(code, part, info, contacts = []) {
         (h) => h.d >= 2 && aligned(h, x, z, 0.3) && Math.abs(Math.max(h.a.y, h.b.y) - y) < 1.3,
       )
     )
-      contacts.push({ x, y, z, direction: -1 });
+      contacts.push({ x, y, z, direction: -1, thread: threads[type] });
   }
   if (
-    part.slot &&
-    !sockets.length &&
+    ((part.slot && !sockets.length) || part.pillarOnly) &&
     !bores.some((h) => h.d >= 6.35 && aligned(h, 0, 0, 0.1) && Math.abs(Math.min(h.a.y, h.b.y)) < 1)
   )
     return 'wrong counterbore or base face';
+  if (part.overhang || part.relief || part.pillarOnly || part.pinSpacing)
+    contacts.push({ below: true });
+  if (part.dowelSpacing) {
+    const { x, y, z } = sockets[0];
+    for (const side of [-1, 1])
+      contacts.push({ x: x + (side * part.dowelSpacing) / 2, y, z, dowel: true });
+  }
+  if (part.projection) contacts.push({ projection: part.projection });
+  if (part.rim) contacts.push({ rim: part.rim });
   if (!bolts) return contacts.length ? 'check mounting face' : undefined;
   const bounds = new Box3(new Vector3(...info.min), new Vector3(...info.max))
     .translate(new Vector3(...origin).negate())
@@ -224,13 +267,30 @@ export function checkMount(code, part, info, contacts = []) {
   )
     return 'bolt pattern outside CAD base';
   const diameter = threads[pattern?.thread ?? 'M6'].diameter;
-  if (code === 'TBB1515/M' || code === 'DDS220P1') {
+  if (code === 'TBB1515/M' || code === 'DDS220P1' || (part.referenceBoard && part.rest)) {
     contacts.push({ shanks: bolts, diameter });
     return 'check mounting face';
   }
   // The STEP bounding box can overstate the depth after leveling a tilted foot.
   const bottom = code === 'FMB1' || code === 'FMB1/M' ? -4.572 : 0;
-  if (Math.abs(bounds.min.y - bottom) > 0.3) contacts.push({ bottom });
+  if (part.bracket) {
+    if (
+      Math.abs(bounds.min.y - 3.13216) > 0.01 ||
+      !bolts.every(([x, z]) =>
+        bores.some(
+          (h) =>
+            h.d === 11 && aligned(h, x, z, 0.31) && Math.abs(Math.min(h.a.y, h.b.y) - 5) < 0.01,
+        ),
+      )
+    )
+      return 'wrong PCB face or bracket access holes';
+  } else if (
+    !part.overhang &&
+    !part.relief &&
+    !part.pinSpacing &&
+    Math.abs(bounds.min.y - bottom) > 0.3
+  )
+    contacts.push({ bottom });
   const missing = bolts.filter(
     ([x, z]) =>
       !bores.some(
@@ -252,9 +312,35 @@ export function checkMount(code, part, info, contacts = []) {
   if (contacts.length) return 'check mounting face';
 }
 
+// Test all three vertices of every triangle that extends below the mounting plane.
+function clearsSupport(geometry, { overhang, relief, rest, pillarOnly, pinSpacing }) {
+  const v = geometry.getAttribute('position');
+  const outside = (n, edge) => !edge || n * Math.sign(edge) >= Math.abs(edge);
+  let lowest = 0;
+  const pins = new Set();
+  for (let i = 0; i < v.count; i += 3) {
+    const y = Math.min(v.getY(i), v.getY(i + 1), v.getY(i + 2));
+    if (y >= -0.01) continue;
+    lowest = Math.min(lowest, y);
+    for (let j = i; j < i + 3; j++) {
+      const x = v.getX(j),
+        z = v.getZ(j);
+      if (pillarOnly && Math.hypot(x, z) <= 12.7) return false;
+      if (pinSpacing) {
+        if (Math.hypot(Math.abs(x) - pinSpacing / 2, z) > 1.51) return false;
+        pins.add(Math.sign(x));
+      }
+      if (overhang && !(outside(x, overhang[0]) && outside(z, overhang[1]))) return false;
+      if (relief && Math.hypot(x - relief[0], z - relief[1]) > relief[2] + 0.01) return false;
+    }
+  }
+  return lowest < 0 && Math.abs(lowest + rest) < 0.02 && (!pinSpacing || pins.size === 2);
+}
+
 // STEP sometimes omits a tapped cylinder or represents a slot as split faces.
 async function fitsMesh(file, part, contacts) {
-  const { geometry, info } = await decodeModel(new Blob([await readFile(file)]), { flat: true });
+  const source = await decodeModel(new Blob([await readFile(file)]), { flat: true });
+  const { geometry, info } = fittedModel(source, part) ?? source;
   const mesh = new Mesh(geometry, new MeshBasicMaterial({ side: DoubleSide }));
   const [x, y, z] = datum(part, info);
   geometry.translate(-x, -y, -z);
@@ -273,6 +359,29 @@ async function fitsMesh(file, part, contacts) {
   const alongRod = new Vector3(1, 0, 0);
   const fits = contacts.every((contact) => {
     const { x, y, z, radius, direction, diameter, bottom, shanks } = contact;
+    if (contact.below) return clearsSupport(geometry, part);
+    if (contact.dowel)
+      return (
+        [[0, 0], ...ring(1.47)].every(([dx, dz]) => !hits(x + dx, y - 4.8, z + dz, up, 4.9)) &&
+        // The second locating hole can be a 3.3 × 3 mm slot along X.
+        [-1, 1].every(
+          (side) =>
+            hits(x + 1.7 * side, y - 0.1, z, up, 0.2) && hits(x, y - 0.1, z + 1.55 * side, up, 0.2),
+        )
+      );
+    if (contact.rim) {
+      const r = contact.rim / Math.SQRT2;
+      return [-r, r].every((x) => [-r, r].every((z) => hits(x, -0.05, z, up, 0.1)));
+    }
+    if (contact.projection) {
+      const shoulder = part.sockets[0].x;
+      const v = geometry.getAttribute('position');
+      geometry.computeBoundingBox();
+      for (let i = 0; i < v.count; i++) {
+        if (shoulder - v.getX(i) > 2.922 && Math.hypot(v.getY(i), v.getZ(i)) > 11.82) return false;
+      }
+      return Math.abs(shoulder - geometry.boundingBox.min.x - contact.projection) < 0.01;
+    }
     if (shanks) {
       // The supplied screws pass through the seat. Only their shanks may project below it.
       const positions = geometry.getAttribute('position');
@@ -318,13 +427,21 @@ async function fitsMesh(file, part, contacts) {
       );
     }
     const normal = new Vector3(0, direction, 0);
+    if (contact.thread?.diameter <= 3) {
+      const { bores, diameter } = contact.thread;
+      const open = [[0, 0], ...ring(bores[0] / 2 - 0.15)];
+      return (
+        open.every(([dx, dz]) => !hits(x + dx, y + 0.1, z + dz, normal, 2)) &&
+        ring(diameter / 2 + 0.3).every(([dx, dz]) => hits(x + dx, y + 0.1, z + dz, normal, 0.2))
+      );
+    }
     return [2.5, 3.5, 4.5, 5.5].some(
       (r) =>
         ring(r).filter(([dx, dz]) => hits(x + dx, y - direction * 0.2, z + dz, normal, 0.4))
           .length >= 3,
     );
   });
-  geometry.dispose();
+  source.geometry.dispose();
   mesh.material.dispose();
   return fits;
 }

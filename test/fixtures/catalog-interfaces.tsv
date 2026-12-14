@@ -11,6 +11,7 @@ KPS101	accessory	-	-	External cube power supply
 AE3M25E AE3M6M AE4E25E AE4E6M AE4M25E AE8E25E AE8E6M	accessory	-	-	Flush threaded reducer insert fits inside a host tap
 KGM90	accessory	-	-	Grating adapter inserts into the 2 inch optic seat of a POLARIS-K2F or equivalent
 HKTS-050 HKTS-3/16 HKTS-5/64 HKTS-9/64 SM1GR1 TTT001 TTT001/M	accessory	-	-	Hand tool or gage. No independent bench mount identified
+TRE TRE/M	accessory	-	-	Insulating end fittings supplied as two separate parts. The TR post between them is absent from the model
 AD1 AD1-1.5 AD15MM AD2 AD2-1.5	accessory	-	-	Optic diameter insert retained in a round optic mount, with a radial retaining screw
 PA44RK PA44RKW PA4GKH5 PA4GKH5-16 PA4GKH5W PC4GMH6 PK44RB5P2	accessory	-	-	Piezo element has an unthreaded central passage and needs a host assembly
 XE25J	accessory	-	-	Rail splice insert with two locking screws
@@ -20,33 +21,11 @@ XE25T4	accessory	-	-	T-slot nut inside a construction rail
 SC20 SC21 SC22 SHB025~2 SHB025T~2 SHB05~2 SHB05T~2 SHB1 SHB1T~2	accessory	-	-	The supplied model is the controller box, not the shutter head
 PRM1/MZ8E~2 PRM1Z8E~2	accessory	-	-	This kit model contains the T-Cube controller, separate from the stage with post taps
 PAA007 PAA013 PAA015	accessory	-	-	Threaded actuator contact tip fits the actuator end
-APT601/M APT602/M APT603/M APT604/M APT605/M APT606/M APT607/M APT608/M APT609/M	blocked	-	-	APT frame has M6 taps and side counterbores but fixed mounting face is unverified
-S1418 S1418/M S913 S913/M S913A S913A/M	blocked	-	-	BA2 center clearance bore needs a raised seat to clear four projecting screws
-LNR50MP20S/M	blocked	-	-	Counterbores 76.2 mm apart need clearance for hardware 5.94 mm below the base
-LNR50D LNR50D/M LNR50DE/M LNR50DP100/M LNR50DP100S/M LNR50DP20/M LNR50DP20S/M LNR50DP40/M LNR50DP40S/M	blocked	-	-	Counterbores 76.2 mm apart need clearance for the drive 0.5 mm below the base
-SM1F1-250	blocked	-	-	External SM1 lock ring seat requires unverified clearance for the projecting fiber clamp inside the tube
-ELL10 ELL10/M ELL7 ELL7/M	blocked	-	-	Four PCB slots for the MS12B series. Hardware projects 1.87 mm below the PCB
-MAX601/M MAX602/M MAX603/M MAX604/M MAX605/M MAX606/M MAX607/M MAX608/M MAX609/M	blocked	-	-	Four staggered table slots but a screw projects 0.4 mm below the seating plane
-NR360S NR360S/M	blocked	-	-	Four table counterbores need clearance for the motor 8 mm below the seating plane
-DDR100	blocked	-	-	Imperial breadboard pattern needs clearance for the connector extending 3.3 mm below the foot
-CR1A/M	blocked	-	-	M4 clearance holes at the rotor radius but 5.94 mm counterbores do not clear standard M4 socket heads
-NF3D2P50	blocked	-	-	M6 edge taps are only 3 to 4 mm deep in CAD and need verified screw engagement
-KBS98 KBS98B KBS98T	blocked	-	-	M6 or 1/4-20 seat holes, CAD includes a reference breadboard and lacks isolated seat datums
-MT1-Z6	blocked	-	-	Pair of 1/4-20 cap screws needs clearance for hardware 0.79 mm below the base
-MT1A/M	blocked	-	-	Pair of M6 cap screws needs clearance for the actuator bracket 0.21 mm below the foot
-PY004VX PY004VX/M	blocked	-	-	Pitch and yaw base has table counterbores but hardware projects 1 mm below the plate
-TRE TRE/M	blocked	-	-	Separate threaded TR end fittings, CAD shows both with a gap for the omitted post
-NR360SP2	blocked	-	-	Seven 1/4-20 clearances on staggered 25 mm rows. No matching inch grid for the complete pattern
-DT12XYZ-RA/M	blocked	-	-	Several M4 holes on perpendicular faces. The fixed mounting face is unverified
-LNR50P2/M	blocked	-	-	Six 7.5 mm counterbores. The two dowels project 4.8 mm below the seating face
-MTS25XYZ/M MTS25XYZ/M~2 MTS25XYZ~2	blocked	-	-	Slotted lower plate, but a connector extends 2.08 mm below the foot
-APY002/M	blocked	-	-	Slotted table foot in the drawing is missing from the CAD assembly
-M150XY M150XY/M	blocked	-	-	Table cap screw pattern needs clearance for the connector 4.48 mm below the base
-DDS300 DDS300/M DDS600 DDS600/M DDS800 DDS800/M	blocked	-	-	Table slots and counterbores need clearance for the cable connector below the base plane
-PD1Z	blocked	-	-	The drawing calls for two #8 counterbores, but the modeled foot exposes only #2 screw and dowel holes
-PRMTZ8 PRMTZ8/M	blocked	-	-	Three table holes need clearance for the connector about 2 mm below the foot
-GNL10-Z9	blocked	-	-	Two 1/4-20 base slots but the moving platform is absent from the CAD
-DDS050 DDS050/M DDS100 DDS100/M	blocked	-	-	Two table cap screws need a seating solution for the plug 1.58 mm below the foot
+MGS60 MGS60/M	parent	MGS80/M	M6:[[-17,-17],[-17,17],[17,-17],[17,17]]	Orthogonal MGS100 pose per 14105-D01 §2.1. Four 6.3 mm clearances align with M6 taps on the 34 mm square. Screw head seats omitted in STEP
+MGS80	platform	TR2	profile	Loose rim with 13 inch carriage taps on the 25 and 34 mm squares and four 8-32 taps. Two table holes absent from CAD
+MGS80/M	platform	TR30/M	profile	Loose rim with 13 M6 carriage taps plus four 8-32 per drawing 14108-E01. Two table holes absent from CAD
+MGS100	platform	TR2	profile	Loose rim with nine 1/4-20 and four 8-32 carriage taps. Two table holes absent from CAD
+MGS100/M	platform	TR30/M	profile	Loose rim with nine M6, four M4 and four 8-32 carriage taps. Two table holes absent from CAD
 WCB3030/M	deck	-	deck:[[-100,-100],[-100,100],[100,-100],[100,100]]	Four corner taps on a cooled baseplate
 WCB3045/M	deck	-	deck:[[-100,-175],[-100,175],[100,-175],[100,175],[0,0]]	Four corner taps on a cooled baseplate
 MBY3030/M	deck	-	deck:[[-125,-125],[-125,125],[125,-125],[125,125],[0,0]]	Mini-Series taps on 10 mm or 0.4 inch centers
@@ -157,8 +136,10 @@ PY005/M	deck	-	M6:[[0,-12.5],[0,12.5]]	Two counterbored slots in the recessed we
 KPZNFL5/M NFL5D/M NFL5DP20/M NFL5DP20S/M TPZNFL5/M TSGNFL5/M	deck	-	M6:[[0,-25],[0,25]]	2 M6 counterbores in the fixed base
 APY001/M	deck	-	M6:[[0,-25],[0,25]]	2 M6 fixed base clearance holes
 AMA035 AMA036/M	deck	-	M6:[[0,-25],[0,25]]	2 M6 slots in the foot
+ELL7/M	deck	-	M6:[[0,-25],[0,25]]	Fitted bracket per DTN000044-D02. Two table slots as in the kit. Center tap and four carriage taps
+ELL10/M	deck	-	M6:[[0,-25],[0,25]]	Fitted bracket per ETN039959-D02. Two table slots as in the kit. Center tap and four carriage taps
 PT102/M	deck	-	M6:[[0,-25],[0,25]]	Pair of PT cap screws and alignment pins. Only the foot is available because the output face is vertical
-ELL10K/M ELL7K/M	deck	-	M6:[[0,-25],[0,25]]	Two M6 bracket slots on 50 mm centers and an M4 carriage tap
+ELL10K/M ELL7K/M	deck	-	M6:[[0,-25],[0,25]]	Two M6 bracket slots on 50 mm centers, M4 and four M3 carriage taps
 TS240/M	deck	-	M6:[[0,-25],[0,25]]	Two M6 screws through the BA2 base slots
 MT-FN1	deck	-	M6:[[0,-37.5],[0,37.5],[-200,-12.5],[-200,12.5],[225,-12.5],[225,12.5]]	Six M6 table screws and four microscope taps
 MTM-FN1 MTME-FN1	deck	-	M6:[[0,-37.5],[0,37.5],[-225,-12.5],[-225,12.5],[200,-12.5],[200,12.5]]	Six M6 table screws and four microscope taps
@@ -171,6 +152,7 @@ DDSA02/M DDSA03/M	deck	-	M6:[[0,0],[-25,0],[25,0],[0,-25],[0,25]]	5 × M6 base s
 DDSA04/M	deck	-	M6:[[0,0],[-25,0],[25,0],[0,-25],[0,25]]	5 × M6 base screws and 48 verified platform taps (M6, M4, M3)
 LNR50V/M	deck	-	M6:[[0,0],[-25,175],[25,175]]	3 × M6 base screws and 13 verified platform taps (M6)
 LNR50P1/M	deck	-	M6:[[0,0],[-25,175],[25,175]]	3 × M6 base screws and 2 verified platform taps (M6)
+LNR50SP100S	deck	-	M6:[[0,0],[-25,175],[25,175]]	Three M6 slots 175 apart. Drawing 10982-E01 specifies 13 carriage taps of 1/4-20 at 25 mm pitch
 XR25DR3 XRN25DR3	deck	-	M6:[[0,0],[-50,0],[50,0],[-100,0],[100,0],[-175,0],[175,0],[-225,0],[225,0]]	M6 center counterbore and flanking table slots
 XR25DR XRN25DR	deck	-	M6:[[0,0],[-50,0],[50,0],[-100,0],[100,0]]	M6 center counterbore and flanking table slots
 XT66SD-250	deck	-	M6:[[0,0],[-50,0],[50,0],[-100,0],[100,0]]	M6 screws along the rail centerline through counterbores and slots
@@ -181,10 +163,12 @@ MBT616/M MBT616D/M	deck	-	M6:[[0,0],[50,0],[50,-50]]	3 M6 open base slots
 MAX607L/M MAX609L/M	deck	-	M6:[[125,-12.5],[125,37.5],[-125,-37.5],[-125,12.5]]	4 M6 staggered end slots
 KBM1 KBM1/M	deck	-	M6:50	Four M6 screws on a 50 mm square through the base slots
 TH20/M	deck	-	profile	12.7 mm clamp shaft and M6 bottom tap on hex top post
+NF3D2P50	deck	-	profile	Center M6 through tap on the 4 mm fixed side wall per 11092-E01. Clear bore beyond the wall. Output vertical
 FM90 FM90/M	deck	-	profile	Central M6 or 1/4-20 cap screw in the fixed flip mount base
 KPY1 KPY1/M	deck	-	profile	Central M6 or 1/4-20 clearance hole in the removable magnetic base
 PRM1SP1/M	deck	-	profile	Central M6 tap on the keyway plate
 VCFL35/M	deck	-	profile	Central tap in the three-hole row under the scanner
+APT601/M APT602/M APT603/M APT604/M APT605/M APT606/M APT607/M APT608/M APT609/M	deck	-	profile	Inverted fixed frame using its top M6 accessory tap (APT600 manual §5.5.2). Static fixture only, conventional mounting uses cleats
 MA4/M	deck	-	profile	M6 center counterbore with three offset M4 taps
 PD1B2/M	deck	-	profile	M6 central through tap on the adapter
 DT12XY/M DT12XYV/M	deck	-	profile	M6 countersunk base screw and 1 verified platform tap (M4)
@@ -208,6 +192,7 @@ FB-38 FB-38W FB-51 FB-51W FB-76W FT-38X100 FT-38X135 FT-38X165 FT-38X229 FT-51X7
 DT12XYZ/M DT12XYZV/M DT12XZ/M DT12XZV/M	deck	-	profile	Removable foot for a countersunk M6 or 1/4-20 screw. Only the foot is available because the output face is vertical
 APM05 APM05/M KBB2X2 KBB50/M SB1B	deck	-	profile	Single M6 or 1/4-20 clearance hole at the bearing face
 S712/M	deck	-	profile	Single underside shelf tap on the centerline
+CR1A/M	deck	-	profile	Use the M6 center tap and 20 mm bearing ring on the deck. The 5.944 mm rotor recesses do not clear standard M4 cap heads
 PHYS24 PHYS24M PHYS24ME	oversize	-	-	Physiology platform with 236 accessible top taps
 XE25RL2	oversize	-	-	Raw 2 m extrusion exceeds the deck diagonal and has no specified end taps
 AHB2424F AHB2424G AHB2436F AHB2436G AHB2448F AHB2460G AHB3036F AHB3036G AHB3048F AHB3048G AHB3648F AHB3648G AHB3660G AHB60150B/M	oversize	-	-	STEP footprint exceeds 1200 by 600 mm in both deck orientations
@@ -239,8 +224,13 @@ PTR12107 PTR12108 PTR12109 PTR12109-AL PTR12110 PTR12111 PTR12112 PTR12113 PTR12
 SDAC9090/M SDHC9090/M SDRC9090/M T1020C T1020CK T1020D T36H T36HH T36J	oversize	-	-	STEP footprint exceeds 1200 by 600 mm in both deck orientations
 DDS1000 DDS1000/M	oversize	-	-	The 1200 mm bed and protruding connector span 1325 mm in CAD
 ELLA6 ELLA6/M ELLA7 ELLA7/M	parent	ELL21/M	M3:[[0,0],[-22,-38.1051177665153],[-38.1051177665153,22],[-60.1051177665153,-16.1051177665153]]	Four M3 screws into the ELL21 annulus on a 44 mm square, clocked to its 15 degree starting position
+LNR50P2/M	parent	LNR50S/M	M6:[[-25,-25],[-25,25],[0,-25],[0,25],[25,-25],[25,25]]	Six M6 counterbores plus two 3 mm locating pins on 63.5 mm centers in the TravelMax carriage
 LPSA4/M	parent	LPS710E/M	M3:[[0,0],[0,12.5],[12.5,0],[12.5,12.5]]	Four plate counterbores on the LPS710E square, referenced to the first tap
 LPSA1/M	parent	LPS710E/M	M3:[[0,0],[12.5,12.5]]	Two 3.4 mm through holes with 90 degree countersinks on the LPS710E/M diagonal
+KBS98T	parent	MB12	1/4-20:[[-12.7,139.7],[-139.7,-114.3],[-114.3,-139.7],[12.7,139.7],[139.7,-114.3],[114.3,-139.7]]	Three ball seats with two 1/4-20 holes or slot positions each. Mount inverted on top in the 12 inch reference arrangement
+KBS98	parent	MB12	1/4-20:[[139.7,12.7],[-114.3,139.7],[-139.7,114.3],[139.7,-12.7],[-114.3,-139.7],[-139.7,-114.3]]	Six supplied 1/4-20 screws in three pairs on the 12 inch reference grid. Omit the reference board
+CR1A	parent	MB12	profile	Use the 1/4-20 center tap and 20 mm bearing ring on a breadboard. The 6-32 screw group for CR1 is unsupported
+M150XY	parent	MB1218	1/4-20:[[-101.6,-127],[-101.6,127],[101.6,-127],[101.6,127]]	Four table slots and 117 carriage taps. Cable connector overhangs the breadboard
 L1200	parent	MB1218	1/4-20:[[-114.3,12.7],[114.3,12.7],[-139.7,12.7],[139.7,12.7],[-38.099999999999994,-114.3],[-38.099999999999994,114.3],[-38.099999999999994,-139.7],[-38.099999999999994,139.7],[38.099999999999994,-114.3],[38.099999999999994,114.3],[38.099999999999994,-139.7],[38.099999999999994,139.7]]	12 × 1/4-20 base screws and 45 verified platform taps (1/4-20)
 MT3-Z6	parent	MB1218	1/4-20:[[-12.7,-50.8],[-12.7,50.8],[12.7,-50.8],[12.7,50.8]]	Four M6 or 1/4-20 base slots. Only the foot is available because the output face is vertical
 MAX601D MAX602D MAX603D MAX611 MAX612 MAX613	parent	MB1218	1/4-20:[[-127,-12.7],[-127,38.099999999999994],[127,-38.099999999999994],[127,12.7]]	4 1/4-20 staggered end slots
@@ -251,28 +241,57 @@ XR25P-K1 XR25P-K1~2	parent	MB1218	1/4-20:[[-25.4,-50.8],[-25.4,50.8],[25.4,-50.8
 HDR50	parent	MB1218	1/4-20:[[-25.4,-50.8],[-25.4,50.8],[25.4,-50.8],[25.4,50.8]]	4 × 1/4-20 base screws and 4 verified platform taps (8-32)
 M30A2	parent	MB1218	1/4-20:[[-25.4,-50.8],[-25.4,50.8],[25.4,-50.8],[25.4,50.8]]	Four bracket cap screws and alignment pins. Only the foot is available because the output face is vertical
 PT3 PT3-Z7 PT3-Z8 PT3-Z9 PT3A	parent	MB1218	1/4-20:[[-25.4,-50.8],[-25.4,50.8],[25.4,-50.8],[25.4,50.8]]	Four M6 or 1/4-20 base slots. Only the foot is available because the output face is vertical
+NR360S	parent	MB1218	1/4-20:[[-25.4,-50.8],[-25.4,50.8],[25.4,-50.8],[25.4,50.8]]	Four table counterbores at 50.5 by 101 mm. Keep the motor beyond the breadboard edge
 LT101	parent	MB1218	1/4-20:[[-25.4,-63.5],[-25.4,63.5],[25.4,-63.5],[25.4,63.5]]	4 × 1/4-20 base screws and 4 verified platform taps (1/4-20)
+MC1000A	parent	MB1218	1/4-20:[[-25.4,0],[25.4,0]]	MB1218. Two 1/4-20 base slots on 50.8 centers per manual 12536-D03 section 2.6
+GNL10-Z9	parent	MB1218	1/4-20:[[-25.4,0],[25.4,0]]	Two 1/4-20 slots and twelve 4-40 taps on the moving plate in the full mesh
+PRMTZ8	parent	MB1218	1/4-20:[[-33.1,-25.4],[-33.1,25.4],[43.09999999999999,0]]	Three table screws around the rotor. Cable connector overhangs the breadboard
 MAX311 MAX312 MAX313	parent	MB1218	1/4-20:[[-38.099999999999994,-50.8],[38.099999999999994,-50.8],[38.099999999999994,50.8]]	3 1/4-20 outer base clearance holes
+T25X-E	parent	MB1218	1/4-20:[[-38.1,-12.7],[-38.1,12.7],[38.1,-12.7],[38.1,12.7]]	MB1218. Four 1/4-20 screws on 76.2 by 25.4 across two slots. Motor obstructs the center of one slot
 MAX301 MAX302 MAX303 MAX311D MAX312D MAX313D MAX314 MAX315 MAX316 MDT630A MDT630B	parent	MB1218	1/4-20:[[-50.8,-50.8],[-25.4,-50.8],[50.8,-50.8],[50.8,50.8]]	4 1/4-20 outer base clearance holes
+DDR100	parent	MB1218	1/4-20:[[-50.8,-50.8],[-50.8,50.8],[50.8,-50.8],[50.8,50.8]]	Four 1/4-20 fasteners at the 0.1 mm pad plane. Cable plug overhangs the breadboard
 MTRS	parent	MB1218	1/4-20:[[-50.8,-50.8],[50.8,50.8]]	2 × 1/4-20 base screws and 39 verified platform taps (1/4-20, M3)
 AMA554 AMA557	parent	MB1218	1/4-20:[[-50.8,50.8],[-25.4,50.8],[50.8,50.8],[50.8,-50.8],[50.8,-25.4]]	5 1/4-20 outer through holes
+DDS050	parent	MB1218	1/4-20:[[-63.5,0],[63.5,0]]	Two table slots. The plug must clear the breadboard edge
 L490 L490MZ	parent	MB1218	1/4-20:[[-76.19999999999999,12.7],[76.19999999999999,12.7],[0,-38.099999999999994],[0,38.099999999999994]]	4 × 1/4-20 base screws and 19 verified platform taps (1/4-20)
 MTS25X MTS25X~2 MTS25XY	parent	MB1218	1/4-20:[[-76.2,-12.7],[-76.2,12.7],[76.2,-12.7],[76.2,12.7]]	4 × 1/4-20 base screws and 15 verified platform taps (8-32, 4-40)
 TBBA1212	parent	MB1218	1/4-20:[[-88.89999999999999,0],[88.89999999999999,0]]	2 × 1/4-20 base screws and 2 verified platform taps (1/4-20)
 MTS50X	parent	MB1218	1/4-20:[[-88.9,-12.7],[-88.9,12.7],[88.9,-12.7],[88.9,12.7]]	4 × 1/4-20 base screws and 15 verified platform taps (8-32, 4-40)
 MTS50XY	parent	MB1218	1/4-20:[[-88.9,-12.7],[-88.9,12.7],[88.9,-12.7],[88.9,12.7]]	4 × 1/4-20 base screws and 19 verified platform taps (8-32, 4-40)
 TBB0606	parent	MB1218	1/4-20:[[-88.9,-50.8],[-88.9,50.8],[88.9,-50.8],[88.9,50.8]]	4 × 1/4-20 base screws and 36 verified platform taps (1/4-20)
+DDS100	parent	MB1218	1/4-20:[[-88.9,0],[88.9,0]]	Two table slots. The plug must clear the breadboard edge
+ELL7	parent	MB1218	1/4-20:[[0,-25.4],[0,25.4]]	Fitted bracket per DTN000044-D02. Two table slots as in the kit. Center tap and four carriage taps
+ELL10	parent	MB1218	1/4-20:[[0,-25.4],[0,25.4]]	Fitted bracket per ETN039959-D02. Two table slots as in the kit. Center tap and four carriage taps
+APY002/M	parent	MB1218	1/4-20:[[0,-25.4],[0,25.4]]	Two open slots on the 50.8 mm pitch of the full mesh. Eight M3 top taps
+LNR50D LNR50D/M LNR50DE/M LNR50DP100/M LNR50DP100S/M LNR50DP20/M LNR50DP20S/M LNR50DP40/M LNR50DP40S/M LNR50MP20S/M	parent	MB1218	1/4-20:[[0,-38.1],[0,38.1]]	Two 1/4-20 cap screws 76.2 mm apart. Keep the low drive beyond the breadboard edge
 DDSM50	parent	MB1218	1/4-20:[[0,-63.5],[0,63.5]]	2 × 1/4-20 base screws and 16 verified platform taps (1/4-20, 8-32)
 DDSM100	parent	MB1218	1/4-20:[[0,-88.89999999999999],[0,88.89999999999999]]	2 × 1/4-20 base screws and 16 verified platform taps (1/4-20, 8-32)
 LNR50P1	parent	MB1218	1/4-20:[[0,0],[-25.4,177.8],[25.4,177.8]]	3 × 1/4-20 base screws and 2 verified platform taps (1/4-20)
+MT1-Z6	parent	MB1218	1/4-20:[[0,0],[0,25.4]]	Pair of table screws. Keep the actuator bracket beyond the breadboard edge
 LPSA4	parent	MB1218 LPS710E	4-40:[[0,0],[0,12.7],[12.7,0],[12.7,12.7]]	Four plate counterbores on the LPS710E square, referenced to the first tap
 CRA30	parent	MB1218 PR01	4-40:[[0,0],[0,30],[30,0],[30,30]]	Four 4-40 screws on the PR01 rotor square at 30 mm centers. Only the outer large taps are exposed around the cage clamp
 PR01A	parent	MB1218 PR01	4-40:[[0,0],[0,30],[30,0],[30,30]]	Four 4-40 screws on the PR01 rotor square at 30 mm centers. The rotor uses 4-40 taps for either plate
+MTS25XYZ~2	parent	MB1218A	1/4-20:[[-76.2,-12.7],[-76.2,12.7],[76.2,-12.7],[76.2,12.7]]	Four screws in the two outer slots. Clear the connector through the center opening. Output is vertical
+DDS300	parent	MB1224	1/4-20:[[-241.3,-50.8],[-241.3,50.8],[241.3,-50.8],[241.3,50.8]]	Four outer table screws. The plug must clear the breadboard edge
+DDS800	parent	MB1224	1/4-20:[[-266.7,-50.8],[-266.7,50.8],[266.7,-50.8],[266.7,50.8]]	Four outer table screws. The plug must clear the breadboard edge
+DDS600	parent	MB1236	1/4-20:[[-393.7,-50.8],[-393.7,50.8],[393.7,-50.8],[393.7,50.8]]	Four outer table screws. The plug must clear the breadboard edge
 LNR25P2	parent	MB12D	1/4-20:[[-12.7,0],[12.7,0],[0,-12.7],[0,12.7]]	Four 1/4-20 screws on a 25.4 mm cross. The output face is vertical
+PY004VX	parent	MB1824A	1/4-20:[[0,0],[0,50.8],[50.8,0]]	Three platform counterbores. The projecting underside hardware must fit in the center opening
 XE25DK1	parent	MB1836	1/4-20:[[-241.3,0],[241.3,0]]	Two 1/4-20 screws in the outer guide rail slots
 DDS220	parent	MB1836	1/4-20:[[-25.4,-177.8],[-25.4,177.8],[25.4,-177.8],[25.4,177.8]]	4 × 1/4-20 base screws and 13 verified platform taps (1/4-20, 8-32, 4-40)
 DDS600-E	parent	MB1836	1/4-20:[[-254,-50.8],[-254,50.8],[-152.39999999999998,-50.8],[-152.39999999999998,50.8],[-50.8,-50.8],[-50.8,50.8],[50.8,-50.8],[50.8,50.8],[152.39999999999998,-50.8],[152.39999999999998,50.8],[254,-50.8],[254,50.8]]	12 × 1/4-20 base screws and 41 verified platform taps (1/4-20, 8-32)
 DDS220P1	parent	MB1836 DDS220	1/4-20:[[0,0],[-25.4,0],[25.4,0],[0,-25.4],[0,25.4]]	Five 1/4-20 countersunk screws in the DDS220 cross. Only the shanks project below the seat
+M150XY/M	parent	MB3030/M	M6:[[-100,-125],[-100,125],[100,-125],[100,125]]	Four table slots and 117 carriage taps. Cable connector overhangs the breadboard
+NR360S/M	parent	MB3030/M	M6:[[-25,-50],[-25,50],[25,-50],[25,50]]	Four table counterbores at 50.5 by 101 mm. Keep the motor beyond the breadboard edge
+PRMTZ8/M	parent	MB3030/M	M6:[[-32.5,-25],[-32.5,25],[42.5,0]]	Three table screws around the rotor. Cable connector overhangs the breadboard
+DDS050/M	parent	MB3030/M	M6:[[-62.5,0],[62.5,0]]	Two table slots. The plug must clear the breadboard edge
+DDS100/M	parent	MB3030/M	M6:[[-87.5,0],[87.5,0]]	Two table slots. The plug must clear the breadboard edge
+MT1A/M	parent	MB3030/M	M6:[[0,0],[0,25]]	Pair of table screws. Keep the actuator bracket beyond the breadboard edge
+MAX601/M MAX602/M MAX603/M MAX604/M MAX605/M MAX606/M MAX607/M MAX608/M MAX609/M	parent	MB3045A/M	M6:[[-125,-12.5],[-125,37.5],[125,-37.5],[125,12.5]]	Four staggered M6 slots. Recess the 0.4 mm projecting screw in the central breadboard opening
+MTS25XYZ/M MTS25XYZ/M~2	parent	MB3045A/M	M6:[[-75,-12.5],[-75,12.5],[75,-12.5],[75,12.5]]	Four screws in the two outer slots. Clear the connector through the center opening. Output is vertical
+DDS300/M	parent	MB3060/M	M6:[[-237.5,-50],[-237.5,50],[237.5,-50],[237.5,50]]	Four outer table screws. The plug must clear the breadboard edge
+DDS800/M	parent	MB3060/M	M6:[[-262.5,-50],[-262.5,50],[262.5,-50],[262.5,50]]	Four outer table screws. The plug must clear the breadboard edge
+DDS600/M	parent	MB3090/M	M6:[[-387.5,-50],[-387.5,50],[387.5,-50],[387.5,50]]	Four outer table screws. The plug must clear the breadboard edge
 LXP1	parent	MB4	1/4-20:[[-12.7,-12.7],[12.7,12.7]]	2 × 1/4-20 base screws and 10 verified platform taps (8-32)
 CR1-Z6 CR1-Z6E CR1-Z7 CR1-Z7K	parent	MB4	1/4-20:[[-12.7,-25.4],[-12.7,25.4],[12.7,-25.4],[12.7,25.4]]	4 × 1/4-20 base screws and 8 verified platform taps (8-32, 4-40)
 DTSA03 DTSA03V	parent	MB4	1/4-20:[[-12.7,-25.4],[-12.7,25.4],[12.7,-25.4],[12.7,25.4]]	Four screws on a 25.3 by 50.5 mm clearance pattern. The output face is vertical
@@ -326,7 +345,7 @@ GNL20-Z8	parent	MB4	1/4-20:[[0,-25.4],[0,25.4]]	2 × 1/4-20 base screws and 4 ve
 APR001/M	parent	MB4	1/4-20:[[0,-25.4],[0,25.4]]	2 1/4-20 base slots 2 inches apart
 NFL5DP20 NFL5DP20S	parent	MB4	1/4-20:[[0,-25.4],[0,25.4]]	2 1/4-20 counterbores in the fixed base
 PT102	parent	MB4	1/4-20:[[0,-25.4],[0,25.4]]	Pair of PT cap screws and alignment pins. Only the foot is available because the output face is vertical
-ELL10K ELL7K	parent	MB4	1/4-20:[[0,-25.4],[0,25.4]]	Two 1/4-20 bracket slots on 50.8 mm centers and an 8-32 carriage tap
+ELL10K ELL7K	parent	MB4	1/4-20:[[0,-25.4],[0,25.4]]	Two 1/4-20 bracket slots on 50.8 mm centers, 8-32 and four 4-40 carriage taps
 TS240	parent	MB4	1/4-20:[[0,-25.4],[0,25.4]]	Two 1/4-20 screws through the BA2 base slots
 ELL21 ELL21K	parent	MB4	1/4-20:[[0,-38.099999999999994],[0,38.099999999999994]]	2 × 1/4-20 base screws and 4 verified platform taps (M3)
 LNR50DD	parent	MB4	1/4-20:[[0,-38.1],[0,38.1]]	2 × 1/4-20 base screws and 13 verified platform taps (1/4-20)
@@ -381,9 +400,13 @@ UBP1	parent	MB4 TR2	profile	8-32 through tap on the universal base plate
 CT1A CT1B	parent	MB4 TR2	profile	Center 8-32 tap on the fixed base of the cage stage
 NX1	parent	MB4 TR2	profile	Center 8-32 tap under the indexing base
 XPCM1	parent	MB4 TR2	profile	Center 8-32 through tap in the support plate
+GH1	parent	MB4 TR2	profile	Inferred 8-32. Imperial post mount with one 3.4544 mm pilot, 5.08 mm deep. Drawing 12140-E01 omits thread and GH1/M duplicates the bore
+NFM1	parent	MB4 TR2	profile	Drawing 12152-E01 defines the lower 8-32 tap and marked M4 top. Align up to drawing +Y. Both 6.35 mm deep ends are identical in STEP
 PZ631B	parent	MB4 TR2	profile	Opposed 8-32 taps on the fixed KC1-T-PZ body
 CM1-4E	parent	MB4 TR2	profile	Supplied 8-32 post adapter under the cube
 PM5	parent	MB4 TR2 MS1	profile	Integral 8-32 stud into a female tap and an 8-32 extension tap on top
+PY004VX/M	parent	MB4560A/M	M6:[[0,0],[0,50],[50,0]]	Three platform counterbores. The projecting underside hardware must fit in the center opening
+KBS98B	parent	MB6	1/4-20:[[-12.7,63.5],[-63.5,-38.1],[-38.1,-63.5],[12.7,63.5],[63.5,-38.1],[38.1,-63.5]]	Six supplied 1/4-20 screws on the 6 inch reference grid. Require room for the 11.049 mm shank below the seats
 VC063 VC063B VC125 VC125B VC190 VC380	parent	MBY12	profile	4-40 axial tap on the coil flange
 ER90B ER90BA	parent	MBY12	profile	4-40 end taps on the rod bracket
 MKBT19T	parent	MBY12	profile	4-40 exposed face tap on the loose top plate
@@ -409,6 +432,7 @@ SP30	parent	MBY3030/M SP03 SR4-P4	profile	Four SR through holes on the 16 mm sid
 PD3T/M	parent	MSB15/M	M4:[[-25,0],[25,0]]	Two slots in the ORIC top plate, with the central thread, four outer taps and four 4-40 taps
 PD3Z/M	parent	MSB15/M	M4:[[0,-25],[0,25]]	Two M4 slots on 50 mm centers. The output face is vertical
 PD3T	parent	MSB6	8-32:[[-25.4,0],[25.4,0]]	Two slots in the ORIC top plate, with the central thread, four outer taps and four 4-40 taps
+PD1Z	parent	MSB6	8-32:[[0,-12.7],[0,12.7]]	Two open-sided #8 clearances at 25.4 mm spacing. The output face is vertical
 MMP1	parent	MTRS/M	M3:[[0,0],[0,10.6],[10.6,0],[10.6,10.6]]	Four M3 counterbores on the 10.6 mm MTRS square
 AMA001/M	parent	MTRS/M	M3:[[0,0],[0,10.6],[10.6,0],[10.6,10.6]]	Four M3 screws fit MTRS. The M4 row is offset 0.631 by 0.171 mm from nominal in STEP
 AMA003	parent	MTRS/M	M3:[[0,0],[0,10.6],[10.6,0],[10.6,10.6]]	Four M3 screws fit MTRS. The supplied clamps obstruct the middle two 8-32 taps
@@ -416,9 +440,11 @@ AMA001 AMA003/M AMA005 AMA005/M	parent	MTRS/M	M3:[[0,0],[0,10.6],[10.6,0],[10.6,
 RB13P1 RB13P1/M	parent	MTRS/M	M3:[[0,0],[0,10.6],[10.6,0],[10.6,10.6]]	Four M3 screws on the 10.6 mm MTRS square. The MTRS drawing calls out the RB13P1 plates
 AMA092 AMA092/M	parent	MTRS/M	M3:[[0,0],[0,10.6],[10.6,0],[10.6,10.6]]	The four M3 clearance holes fit the MTRS 10.6 mm square. Top taps exclude the central groove
 NR360SP2/M	parent	MTRS/M	M6:[[0,0],[-25,0],[25,0],[-12.5,-25],[-12.5,25],[12.5,-25],[12.5,25]]	Seven M6 counterbores on staggered 12.5 mm rows. The output face is vertical
+NR360SP2	parent	MTRS/M	M6:[[0,0],[-25,0],[25,0],[-12.5,-25],[-12.5,25],[12.5,-25],[12.5,25]]	The seven 7 mm clearance bores and 11 mm head recesses match NR360SP2/M. Use M6 at the base. The vertical face retains inch threads
 CRA30/M	parent	PR01/M	4-40:[[0,0],[0,30],[30,0],[30,30]]	Four 4-40 screws on the PR01 rotor square at 30 mm centers. Only the outer large taps are exposed around the cage clamp
 PR01A/M	parent	PR01/M	4-40:[[0,0],[0,30],[30,0],[30,30]]	Four 4-40 screws on the PR01 rotor square at 30 mm centers. The rotor uses 4-40 taps for either plate
 MMP1/M	parent	PY005/M	M3:[[0,0],[0,10.541],[10.541,0],[10.541,10.541]]	Four M3 counterbores on the 10.541 mm PY005/M square
+S1418 S1418/M S913 S913/M S913A S913A/M	parent	RS50/M	profile	BA2 center bore on an RS pillar. Four occupied shelf taps and projecting bolt heads are excluded
 PD1U	parent	TR30/M	profile	#8 central cap screw counterbore
 PD1B	parent	TR30/M	profile	#8 central cap screw slot
 K6X	parent	TR30/M	profile	Center #8 clearance hole on the fixed frame of the six-axis mount
@@ -457,6 +483,7 @@ HCP	parent	TR30/M	profile	M4 tap on the bracket foot. STEP uses the same pilot f
 PDR1/M PDR1V/M PDXR1/M	parent	TR30/M	profile	M4 tap on the fixed side of the rotary stage
 SC1/M	parent	TR30/M	profile	M4 through tap on the rail spacer
 UBP1/M	parent	TR30/M	profile	M4 through tap on the universal base plate
+DT12XYZ-RA/M	parent	TR30/M	profile	M4 underside insert on the first DT12 stage. Ignore the threaded ends of the three adjusters
 ER90C	parent	TR30/M CP02/M	profile	21.844 mm of 6 mm shaft before the T connector tab fits an ER rod clamp
 SM1FC SM1FC2 SM1FCZ SM1SC1 SM1ST	parent	TR30/M CP02/M	profile	External SM thread seated at the connector side of the plate
 SM1FCV	parent	TR30/M CP02/M	profile	External SM1 thread seated at the shoulder of the vacuum fiber plate
@@ -470,6 +497,7 @@ SM1Z SM1ZA	parent	TR30/M CP02/M ER4-P4	profile	Four ER rod clamps on the 30 mm t
 CXY1 CXY1A CXY1Q CXY1QA	parent	TR30/M CP02/M ER4-P4	profile	Four ER rod clamps on the fixed 30 mm XY mount frame
 C6W C6WR	parent	TR30/M CP02/M ER4-P4	profile	Four ER through bores on a 30 mm square with opposed SM1 ports
 ARV1 ARV1F CBR1	parent	TR30/M CP02/M ER4-P4	profile	Two opposed platforms clamp four ER rods on a 30 mm square
+SM1F1-250	parent	TR30/M CP02/M SM1L10	profile	External SM1 lock ring shoulder. Closed clamp extends 22.606 mm into an empty lens tube with the retaining ring removed
 DT12A DT12A-RA DT12A-RA/M DT12A-RA~2 DT12RA	parent	TR30/M DT12/M	profile	Double countersink for an M4 or #8 screw into the DT12 stage. Sideways output only
 CXY2 CXY2A	parent	TR30/M LCP01/M ER4-P4	profile	Four ER rod clamps on the fixed 60 mm XY mount frame
 LC6W LC6WR	parent	TR30/M LCP01/M ER4-P4	profile	Four ER through bores on a 60 mm square with opposed SM2 ports
@@ -521,13 +549,6 @@ B6090A B6090AE B6090AN B6090AX B6090B B6090L B6090N PBG51505 PBG51506 PBG51507 P
 PBG6090A	platform	TR30/M	profile	Tapped top grid on a separately supported breadboard
 MBC3030/M MBC3045/M	platform	TR30/M	profile	Top grid only. Hose fittings project below the bearing face, so the deck screws require a relieved support
 PMP-2XY/M	platform	TR30/M	profile	XY stage top with the central cutout excluded
-LNR50SP100S	uncertain	-	-	CAD has 175 mm base spacing and a 25 mm carriage grid but no drawing confirms the inch SKU threads
-T25X-E	uncertain	-	-	CAD slot ends span 76.2 by 36.8 mm but no drawing confirms the fasteners or carriage threads
-MC1000A	uncertain	-	-	Chopper base bore is 6.35 mm. No drawing to confirm thread or clearance
-MGS100 MGS100/M MGS60 MGS60/M MGS80 MGS80/M	uncertain	-	-	Drawing identifies carriage threads only and does not specify how the underside attaches
-GH1	uncertain	-	-	GRIN holder drawing omits the thread of the underside post hole
-GCH25-75	uncertain	-	-	Heater has two possible post holes but the drawing omits thread and mounting callouts
-NFM1	uncertain	-	-	Opposite M4 and 8-32 taps, with no metric identification mark in the supplied model
 FSC103/M HCS004 HCS030 HFB004 HFB004N HFB004W HFG001 HFG003 HFL7 HFP001 HFS001 HMM001	unsupported	-	-	3 mm alignment tab needs a grooved flexure platform and clamp
 S3A	unsupported	-	-	4 mm SR rod swivel with a locking screw between angled shaft segments
 XRN-XZ/M~2 XRN-XZ~2 XRN-YZ/M~2 XRN-YZ~2	unsupported	-	-	Alternate angle plate requires the locking 2 inch XRN dovetail
@@ -537,7 +558,6 @@ LB3L	unsupported	-	-	Blind 30 mm rod sockets and coolant ports. The bench requir
 ELL14 ELL14K	unsupported	-	-	Blind 4 mm cage rod sockets with M3 locks require the ELLA1 adapter or rod ends
 CMTFC CMTFC2	unsupported	-	-	C-mount thread requires a 1 inch 32 TPI receiver
 C6WA C6WA/M	unsupported	-	-	C6WR platform shim uses four 4-40 cube screws and a platform fastener
-CR1A	unsupported	-	-	CR1 rotor takes four 6-32 cap screws on its outer ring. That thread is unsupported
 XT34CC XT66CC	unsupported	-	-	Cross clamp requires matching construction rail dovetails
 NF2AP50	unsupported	-	-	Diagonal pair of #8 or M4 counterbores needs a matching NanoFlex stage face
 DRV517	unsupported	-	-	Differential drive barrel needs a micrometer clamp
@@ -600,6 +620,7 @@ AMA090 AMA090/M AMA091 AMA091/M AMA503 AMA503/M	unsupported	-	-	Spacer uses the 
 MBM1010/M	unsupported	-	-	Switchable magnetic feet require a ferromagnetic table joint
 MSH075 MSH1 MSH1.5 MSH2 MSH3	unsupported	-	-	Swivel foot slot accepts #4 or M3 cap screws only
 PTM11108-AL~2 PTM11109-AL~2 PTM51504-AL~2 PTM51508-AL~2 PTR12109-AL~2 PTR52509-AL~2 PTR52514-AL~2 PTS602 PTS603	unsupported	-	-	Table support leg attaches below the table
+GCH25-75	unsupported	-	-	The two underside bores contain set screws. The manual specifies a crossbar absent from STEP. The four cage rods are already installed
 NF15AP25 NF15P2 TPZNF15	unsupported	-	-	Three #4 cap screws require the 20 x 10 mm miniature NanoFlex pattern
 NF15A	unsupported	-	-	Three 6-32 or M3 counterbores require the NanoFlex miniature base pattern
 K10CR1A3	unsupported	-	-	Three rod seats on a tilted 60 mm pattern require the K10CR stage

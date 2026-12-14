@@ -5,7 +5,7 @@ import { stages, boltOffsets, boltPattern } from './stages.js';
 import { breadboards } from './breadboards.js';
 import { rails, carrierJoint } from './rails.js';
 import { cageProfiles, axialJoint, rodAssembly } from './cages.js';
-import { stageMounts } from './stageMounts.js';
+import { quarterTurn, stageMounts } from './stageMounts.js';
 import { flexureMounts } from './flexureMounts.js';
 import { supports, supportJoint } from './supports.js';
 import { fixedMounts } from './fixedMounts.js';
@@ -289,23 +289,58 @@ export function looseMount(cad) {
   return { ...cad, yaw };
 }
 
+function supportedPattern(parent, part, port, turn) {
+  const socket = parent.sockets[port];
+  if (part.referenceBoard && (parent.kind !== 'breadboard' || socket.y <= part.rest)) return null;
+  if (part.pinSpacing && (parent.dowelSpacing !== part.pinSpacing || port !== 0 || turn % 180))
+    return null;
+  const pair = boltPattern(parent, socket, part.pattern, turn);
+  if (part.stackOn) {
+    if (!pair || parent !== mounts[part.stackOn] || port !== 0 || turn) return null;
+    return { ...pair, claims: parent.sockets, locked: true };
+  }
+  if (!pair || !(part.overhang || part.relief)) return pair;
+  if (parent.kind !== 'breadboard' || socket.y <= part.rest) return null;
+  if (part.relief) {
+    const [x, z] = quarterTurn(part.relief, turn);
+    const radius = Math.hypot(pair.seat.x + x, pair.seat.z + z) + part.relief[2];
+    return radius < parent.accessRadius ? pair : null;
+  }
+  // The drive or plug hangs below the foot. Its inner edge must clear the support.
+  const [x, z] = quarterTurn(part.overhang, turn);
+  const clear = (offset, center, span) => Math.sign(offset) * (center + offset) > span / 2;
+  return clear(x, pair.seat.x, parent.width) || clear(z, pair.seat.z, parent.length) ? pair : null;
+}
+
 export function connection(parent, code, tap, port = 0, turn = 0, taken, inlet = null) {
   const part = tap ? { base: tap.type } : mounts[code];
   const socket = parent?.sockets[port];
   if (!part || !socket || parent.kind === 'board') return null;
   if (inlet != null && socket.type !== 'thread') return null;
+  if (
+    part.rim &&
+    (parent.kind !== 'breadboard' ||
+      Math.abs(socket.x) + part.rim > parent.width / 2 ||
+      Math.abs(socket.z) + part.rim > parent.length / 2 ||
+      (parent.accessRadius && Math.hypot(socket.x, socket.z) < parent.accessRadius + part.rim))
+  )
+    return null;
   if (part.sockets?.[0]?.type === 'fork' && parent.kind !== 'breadboard') return null;
   if (socket.type === 'dovetail') return carrierJoint(parent, socket, part);
   const axial = axialJoint(parent, socket, part, taken, inlet);
   if (axial !== undefined) return axial;
   const fit = supportJoint(socket, code, part);
   if (fit !== undefined) return fit;
-  if (part.pattern) return boltPattern(parent, socket, part.pattern, turn);
+  if (part.pattern) return supportedPattern(parent, part, port, turn);
   if (socket.type === 'rsClamp') {
     if (part.shaft !== 'RS') return null;
     const depth = Math.min(parent.depth, part.length - 3);
     return depth >= socket.minimum ? { depth, screw: 'Flexure clamp' } : null;
   }
+  if (part.pillarOnly)
+    return parent.shaft === 'RS' && socket.y > part.rest && ['M6', '1/4-20'].includes(socket.type)
+      ? { depth: 0, screw: socket.type + ' cap screw through center bore' }
+      : null;
   if (part.slot)
     return ['M6', '1/4-20'].includes(socket.type)
       ? { depth: 0, screw: socket.type + ' cap screw through slot' }
@@ -350,6 +385,7 @@ function definition(cad, index) {
 export function boardPattern(cad) {
   if (cad.face !== undefined || tapAt(cad, 0)) return;
   const bottom = mounts[cad.codes[0]];
+  if (bottom?.overhang || bottom?.relief || bottom?.pinSpacing) return null;
   if (bottom?.deckHoles) return bottom.deckHoles;
   const pattern = bottom?.pattern;
   const holes = pattern && boltOffsets(pattern, 'M6');
@@ -900,7 +936,7 @@ export function looseOnly(cad) {
   return (
     !tapAt(cad, 0) &&
     (!part ||
-      (['holder', 'breadboard', 'riser'].includes(part.kind) &&
+      ((part.platformOnly || ['holder', 'breadboard', 'riser'].includes(part.kind)) &&
         !part.base &&
         !part.slot &&
         !part.pattern &&

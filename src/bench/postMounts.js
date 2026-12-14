@@ -16,6 +16,17 @@ function mount(code, name, origin, height, rotateX) {
   };
 }
 
+mount('GH1', 'GRIN lens holder', [5.52149, -7.10601, 2.69155]);
+postMounts.GH1.inferredThread = true;
+
+postMounts.NFM1 = {
+  kind: 'mount',
+  name: 'Nikon F-mount adapter',
+  origin: [-21.30361, -36.52451, -12.82014],
+  base: '8-32',
+  sockets: [{ x: 0, y: 82.55, z: 0, type: 'M4', label: 'Marked end' }],
+};
+
 for (const suffix of ['', '/M']) {
   // A centered tap on the bottom edge. The X bores lock cage rods.
   for (const code of [
@@ -383,8 +394,8 @@ for (const suffix of ['', '/M']) {
     ],
   };
 
-  // Only the kits include table brackets. The bare PCB holes take smaller
-  // screws. Center the two linear-stage slots under the PCB access holes.
+  // ETN039959-D02 and DTN000044-D02 specify a fitted base plate.
+  // Only the kit meshes include it. Both versions use the same PCB datum.
   for (const code of ['ELL7K', 'ELL10K', 'ELL8K']) {
     const rotary = code === 'ELL8K';
     opticalPlatforms[code + suffix] = {
@@ -406,6 +417,21 @@ for (const suffix of ['', '/M']) {
       },
       sockets: [rotary ? tap(21.42032) : tap(18.42032, code === 'ELL7K' ? 0.07898 : 0)],
     };
+    if (!rotary) {
+      const kit = opticalPlatforms[code + suffix];
+      const { y, z } = kit.sockets[0];
+      for (const dx of [-5.3, 5.3])
+        for (const dz of [-5.3, 5.3])
+          kit.sockets.push({ ...tap(y, z + dz, dx), type: suffix ? 'M3' : '4-40' });
+      opticalPlatforms[code.slice(0, -1) + suffix] = {
+        ...kit,
+        bracket: {
+          center: code === 'ELL7K' ? 1.7093 : 2.0086,
+          pitch,
+          slotLength: code === 'ELL7K' ? 6.6 : 21,
+        },
+      };
+    }
   }
 }
 

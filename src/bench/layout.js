@@ -158,10 +158,19 @@ export function restoreBoard(saved) {
   // A stage, offset holder or board can predate its multi-hole footprint.
   const grown = (p) => {
     const base = mounts[p?.cad?.codes?.[0]];
-    return !!(base?.pattern || base?.slot || base?.captive || base?.kind === 'breadboard');
+    return !!(
+      base?.pattern ||
+      base?.rim ||
+      base?.slot ||
+      base?.captive ||
+      base?.kind === 'breadboard'
+    );
   };
   const loose = migrated.map((p) =>
-    p?.type === 'hardware' && grown(p) && p.cad.codes.length === 1 && Object.keys(p.cad).length === 1
+    p?.type === 'hardware' &&
+    grown(p) &&
+    p.cad.codes.length === 1 &&
+    Object.keys(p.cad).length === 1
       ? { ...p, cad: { codes: p.cad.codes, face: 0 } }
       : p,
   );
@@ -203,6 +212,13 @@ function footprint(p) {
     return [-1, 1].flatMap((i) =>
       [-1, 1].map((j) => worldPoint(p, x + i * along[0], z + j * along[1])),
     );
+  }
+  if (holder?.rim && p.cad.face === undefined && !tapAt(p.cad, 0)) {
+    const margin = holder.footRadius - pitch / 2;
+    return [
+      { x: p.x - margin, y: p.y - margin },
+      { x: p.x + margin, y: p.y + margin },
+    ];
   }
   if ((holder?.slot || holder?.captive) && p.cad.face === undefined && !tapAt(p.cad, 0)) {
     const post = holder.sockets[0];

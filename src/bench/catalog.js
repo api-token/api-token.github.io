@@ -41,6 +41,8 @@ function describeJoint(profile, tap) {
     return (
       tap.type + ' bottom' + (tap.exit ? ' · ' + tap.exit.type + ' top' : '') + ' · Check drawing'
     );
+  if (profile?.inferredThread) return profile.base + ' inferred · verify post thread';
+  if (profile?.projection) return 'SM1 external · empty SM1L10 or longer tube';
   if (profile?.kind === 'tube')
     return profile.sockets.map((s) => s.thread + (s.male ? ' external' : ' internal')).join(' · ');
   if (profile?.kind === 'rod')
@@ -52,6 +54,15 @@ function describeJoint(profile, tap) {
   if (profile?.kind === 'carrier') return 'Slides on RLA dovetail rails';
   if (profile?.kind === 'breadboard')
     return `${profile.sockets.length} threaded holes · ${Number(profile.pitch.toFixed(3))} mm grid`;
+  if (profile?.rim) return profile.base + ' center tap · flat breadboard support';
+  if (profile?.pillarOnly) return 'Center bore · fits M6 or ¼-20 RS pillar posts';
+  if (profile?.platformOnly) return 'Loose platform · top taps only';
+  if (profile?.stackOn) return profile.pattern.label + ' · fits ' + profile.stackOn + ' crosswise';
+  if (profile?.overhang) return profile.pattern.label + ' · raised breadboard edge';
+  if (profile?.relief) return profile.pattern.label + ' · breadboard with center opening';
+  if (profile?.pinSpacing) return profile.pattern.label + ' · LNR50 with 63.5 mm dowel spacing';
+  if (profile?.bracket) return profile.pattern.label + ' · illustrated bracket required';
+  if (profile?.inverted) return 'Inverted · fixed M6 accessory tap';
   if (profile?.pattern)
     return profile.pattern.label ?? '4 clearance holes · ' + profile.pattern.spacing + ' mm square';
   if (profile?.slot)
@@ -505,6 +516,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         pair.holes ||
         pair.locked ||
         item.part?.clearance ||
+        item.part?.pillarOnly ||
         item.part?.slot ||
         p.cad.parents ||
         parent.part.sockets[item.port].type === 'fork'
@@ -701,10 +713,14 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       }
     }
     if (model) {
-      const { min, max } = model.info;
+      const { min, max } = (item.part && !tap && model.fitted ? model.fitted : model).info;
       note(
         (item === top && opening && p.type !== 'hardware' ? 'Mount · ' : '') +
-          (model.illustrated ? 'Illustration · ' : 'STEP · ') +
+          (model.illustrated
+            ? 'Illustration · '
+            : item.part?.bracket
+              ? 'STEP + illustrated bracket · '
+              : 'STEP · ') +
           max.map((n, i) => (n - min[i]).toFixed(1)).join(' × ') +
           ' mm',
       );

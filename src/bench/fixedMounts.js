@@ -207,6 +207,35 @@ for (const [code, base, origin] of [
   fixedMounts[code] = { kind: 'adapter', name: code, base, captive: true, origin, sockets: [] };
 }
 
+// The KBS98 exports include a reference MB6 or MB12 as their first solid.
+// Keep the three seats at their supplied spacing on the user's own board.
+for (const [code, origin, first, rest, turn] of [
+  ['KBS98', [0, 6.35, 0], 139.7, 7.493, 90],
+  ['KBS98B', [-34.50317, 41.46328, -5.64859], 63.5, 11.049, 0],
+  ['KBS98T', [0, -6.35, 0], 139.7, 0, 0],
+]) {
+  const inner = +(first - 25.4).toFixed(1);
+  const offsets = [-1, 1].flatMap((side) => [
+    [side * 12.7, first],
+    [side * first, -inner],
+    [side * inner, -first],
+  ]);
+  fixedMounts[code] = {
+    name: 'Kinematic breadboard seats',
+    kind: 'adapter',
+    referenceBoard: true,
+    origin,
+    rotateX: code === 'KBS98T' ? 180 : 0,
+    rest,
+    pattern: {
+      thread: '1/4-20',
+      offsets: turn ? offsets.map(([x, z]) => [z, -x]) : offsets,
+      label: code === 'KBS98T' ? '6 × ¼-20 · top seats inverted' : '6 × ¼-20 · three seats',
+    },
+    sockets: [],
+  };
+}
+
 // Vertical assemblies can be fastened at the foot. Their sideways output
 // faces cannot serve as upward taps in the bench.
 function foot(codes, origin, joint, rotationXYZ = [0, 0, 0]) {
@@ -259,6 +288,29 @@ foot(
   [-12.5285, -127.97345, -40.5],
   bolts('1/4-20', across(both(25.4), [-25.4, 0, 25.4])),
 );
+foot('MC1000A', [3.8511, -2.46131, -4.24268], bolts('1/4-20', across(both(25.4), [0])));
+foot('PD1Z', [12.5, 4.57686, 0], bolts('8-32', across([0], both(12.7))));
+foot('DT12XYZ-RA/M', [-44.02781, -12.15874, -65.15089], { base: 'M4' }, [90, 0, 0]);
+foot('NF3D2P50', [69.09078, -13.51523, 23.10365], { base: 'M6' }, [0, 0, -90]);
+foot(
+  'LNR50P2/M',
+  [61.13465, 48.58486, 75.98408],
+  {
+    ...bolts('M6', across([-25, 0, 25], both(25))),
+    pinSpacing: 63.5,
+    rest: 4.8,
+  },
+  [0, 90, 0],
+);
+for (const [codes, thread, halfWidth, halfDepth] of [
+  ['MTS25XYZ/M MTS25XYZ/M~2', 'M6', 75, 12.5],
+  ['MTS25XYZ~2', '1/4-20', 76.2, 12.7],
+])
+  foot(codes, [-15.97891, 0, -21.5], {
+    ...bolts(thread, across(both(halfWidth), both(halfDepth))),
+    relief: [-51.24807, -5.24483, 1.5],
+    rest: 2.081,
+  });
 foot('NRT150P1/M', [-0.69101, 1.22899, 1.5], bolts('M6', across(both(25), [-25, 0, 25])));
 foot('PT102', [-8.71799, -28.78187, 1.62057], bolts('1/4-20', across([0], both(25.4))));
 foot('PT102/M', [5.0292, -39.624, 0], bolts('M6', across([0], both(25))));
@@ -358,7 +410,7 @@ foot(
   ]),
 );
 foot(
-  'NR360SP2/M',
+  'NR360SP2 NR360SP2/M',
   [40, 0, -50],
   bolts('M6', [[0, 0], [-25, 0], [25, 0], ...across(both(12.5), both(25))]),
 );
