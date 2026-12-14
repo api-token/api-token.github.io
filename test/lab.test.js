@@ -35,6 +35,13 @@ test('the chair and sofa cushions clear the frame and each other', () => {
   }
 });
 
+test('the window curtain ends above the desktop', () => {
+  const ray = new Raycaster(new Vector3(-2.92, 1.05, -5.25), new Vector3(0, 0, -1), 0, 0.3);
+  assert.ok(ray.intersectObject(shell).length, 'expected pleats below the tie-back');
+  ray.ray.origin.y = 0.925;
+  assert.equal(ray.intersectObject(shell).length, 0, 'cloth crosses the desktop');
+});
+
 test('all four curtains gather inside their brass rings', () => {
   const brass = scene.getObjectByName('Brass');
   const cloth = shell.geometry.attributes.position;
