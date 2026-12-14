@@ -124,11 +124,6 @@ export function restoreBoard(saved) {
       x: Math.round(p.x / pitch) * pitch,
       y: Math.round(p.y / pitch) * pitch,
     };
-    if (cad.tap && Array.isArray(cad.codes) && mounts[cad.codes.at(-1)]?.base === cad.tap.type) {
-      // Replace an old hand-selected tap with its now-known mechanical datum.
-      next.cad = { ...cad };
-      delete next.cad.tap;
-    }
     if (!p.cad) {
       const diameter = Math.floor(stack(cad).opening);
       if (p.type === 'laser' && Number.isFinite(p.width)) next.width = Math.min(p.width, diameter);
@@ -138,31 +133,31 @@ export function restoreBoard(saved) {
     return next;
   });
   if (validLayout(migrated)) return migrated;
-  // A loose stage or offset holder can predate its multi-hole footprint.
-  // Preserve its position if anchoring would conflict with another part.
-  const loose = migrated.map((p) => {
-    const codes = p?.cad?.codes;
-    if (
-      p?.type !== 'hardware' ||
-      !Array.isArray(codes) ||
-      codes.length !== 1 ||
-      Object.keys(p.cad).length !== 1 ||
-      !(
-        mounts[codes[0]]?.pattern ||
-        mounts[codes[0]]?.slot ||
-        mounts[codes[0]]?.captive ||
-        mounts[codes[0]]?.kind === 'breadboard'
-      )
-    )
-      return p;
-    return { ...p, cad: { codes, face: 0 } };
-  });
-  if (!validLayout(loose)) return [];
+  // A stage, offset holder or board can predate its multi-hole footprint.
+  const grown = (p) => {
+    const base = mounts[p?.cad?.codes?.[0]];
+    return (
+      p?.type === 'hardware' &&
+      !!(base?.pattern || base?.slot || base?.captive || base?.kind === 'breadboard')
+    );
+  };
+  const loose = migrated.map((p) =>
+    grown(p) && p.cad.codes.length === 1 && Object.keys(p.cad).length === 1
+      ? { ...p, cad: { codes: p.cad.codes, face: 0 } }
+      : p,
+  );
+  if (!validParts(loose)) return [];
+  const out = loose.map((p) => (grown(p) ? null : p));
+  const placed = () => out.filter(Boolean);
+  if (!placed().every((p) => fits(placed(), p))) return [];
+  // Keep a single part loose if its footprint would conflict. Drop only an
+  // assembly that cannot fit at all.
+  for (const [i, p] of loose.entries()) if (!out[i] && fits(placed(), p)) out[i] = p;
   // Restore each valid footprint without disturbing the rest of the bench.
   for (const [i, p] of migrated.entries()) {
-    if (p !== loose[i] && fits(loose, p)) loose[i] = p;
+    if (out[i] && p !== out[i] && fits(placed(), p)) out[i] = p;
   }
-  return loose;
+  return placed();
 }
 
 export function boardHoles(p) {
@@ -230,37 +225,40 @@ export function fits(layout, p) {
     if (q.id === p.id) return true;
     if (!q.cad) return Math.hypot(q.x - p.x, q.y - p.y) >= 75;
     const [l, r, b, t] = occupied(footprint(q));
-    return l - right >= pitch || left - r >= pitch || b - top >= pitch || bottom - t >= pitch;
+    const gap = pitch - 1e-6;
+    return l - right >= gap || left - r >= gap || b - top >= gap || bottom - t >= gap;
+  });
+}
+
+function validParts(layout) {
+  if (!Array.isArray(layout) || layout.length > 48) return false;
+  const ids = new Set();
+  return layout.every((p) => {
+    if (
+      !p ||
+      typeof p.type !== 'string' ||
+      (p.type !== 'hardware' && !Object.hasOwn(parts, p.type)) ||
+      !validMount(p) ||
+      !Number.isSafeInteger(p.id) ||
+      p.id < 1 ||
+      ids.has(p.id)
+    )
+      return false;
+    ids.add(p.id);
+    const fields = Object.keys(makePart(p.id, p.type, 0, 0));
+    return (
+      fields.length + (p.cad ? 1 : 0) === Object.keys(p).length &&
+      Number.isInteger(p.x) &&
+      Number.isInteger(p.y) &&
+      fields.every((k) => {
+        if (!controls[k]) return true;
+        const value = k === 'focal' ? Math.abs(p[k]) : p[k];
+        return Number.isFinite(p[k]) && value >= controls[k][2] && value <= controls[k][3];
+      })
+    );
   });
 }
 
 export function validLayout(layout) {
-  if (!Array.isArray(layout) || layout.length > 48) return false;
-  const ids = new Set();
-  return (
-    layout.every((p) => {
-      if (
-        !p ||
-        typeof p.type !== 'string' ||
-        (p.type !== 'hardware' && !Object.hasOwn(parts, p.type)) ||
-        !validMount(p) ||
-        !Number.isSafeInteger(p.id) ||
-        p.id < 1 ||
-        ids.has(p.id)
-      )
-        return false;
-      ids.add(p.id);
-      const fields = Object.keys(makePart(p.id, p.type, 0, 0));
-      return (
-        fields.length + (p.cad ? 1 : 0) === Object.keys(p).length &&
-        Number.isInteger(p.x) &&
-        Number.isInteger(p.y) &&
-        fields.every((k) => {
-          if (!controls[k]) return true;
-          const value = k === 'focal' ? Math.abs(p[k]) : p[k];
-          return Number.isFinite(p[k]) && value >= controls[k][2] && value <= controls[k][3];
-        })
-      );
-    }) && layout.every((p) => fits(layout, p))
-  );
+  return validParts(layout) && layout.every((p) => fits(layout, p));
 }

@@ -201,3 +201,37 @@ test('a previously loose stage near an edge does not discard the rest of a saved
   assert.deepEqual(restoreBoard(loaded), loaded);
   assert.deepEqual(restoreBoard([{ ...old, cad: { ...old.cad, ports: [1] } }]), []);
 });
+
+test('a conflicting legacy slot base assembly does not discard the rest of a saved bench', () => {
+  const based = (code, id, x) =>
+    makePart(id, 'hardware', x, 0, { cad: { codes: ['BA1/M', code] } });
+  const unrelated = { ...part('TR30/M'), x: -300 };
+  const holder = { ...part('PH40/M', 4), x: 25 };
+  const edge = based('PH40/M', 2, 600);
+  const adjacent = based('TR30/M', 3, 0);
+  assert.ok(validLayout([adjacent]));
+  assert.deepEqual(restoreBoard([unrelated, edge, adjacent, holder]), [unrelated, holder]);
+  assert.deepEqual(restoreBoard([unrelated, edge]), [unrelated]);
+  assert.deepEqual(restoreBoard([unrelated, { ...holder, x: 0 }, holder]), []);
+});
+
+test('a hand-selected tap on a newly profiled stage survives reload', () => {
+  const unrelated = { ...part('TR30/M'), x: -300 };
+  for (const [code, type] of [
+    ['DTS25/M', 'M6'],
+    ['RP01/M', 'M6'],
+    ['RP005', '1/4-20'],
+  ]) {
+    const tapped = {
+      ...part(code, 2),
+      x: 100,
+      cad: { codes: [code], tap: { type, index: 3, side: -1 } },
+    };
+    assert.ok(validLayout([unrelated, tapped]), code);
+    assert.deepEqual(restoreBoard([unrelated, tapped]), [unrelated, tapped], code);
+  }
+  const lens = attach(part('TR2'), { ...part('LMR05'), cad: { codes: ['LMR05'] } });
+  assert.ok(lens);
+  const legacy = { ...lens, cad: { ...lens.cad, tap: { type: '8-32', index: 1, side: 1 } } };
+  assert.deepEqual(restoreBoard([legacy]), [legacy]);
+});

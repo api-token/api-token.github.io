@@ -246,9 +246,7 @@ for (const series of ['', '/M']) {
 mounts['TR20V/M'] = { ...mounts['TR20/M'], origin: [0, 0, 0], rotateX: 180 };
 
 Object.assign(mounts, breadboards, rails);
-const cages = cageProfiles(mounts);
-const newCageCodes = new Set(Object.keys(cages).filter((code) => !mounts[code]));
-Object.assign(mounts, cages);
+Object.assign(mounts, cageProfiles(mounts));
 
 export function kit(code) {
   return {
@@ -267,13 +265,13 @@ export function looseMount(cad) {
   return { ...cad, yaw };
 }
 
-export function connection(parent, code, tap, port = 0, turn = 0) {
+export function connection(parent, code, tap, port = 0, turn = 0, taken) {
   const part = tap ? { base: tap.type } : mounts[code];
   const socket = parent?.sockets[port];
   if (!part || !socket || parent.kind === 'board') return null;
   if (part.sockets?.[0]?.type === 'fork' && parent.kind !== 'breadboard') return null;
   if (socket.type === 'dovetail') return carrierJoint(parent, socket, part);
-  const axial = axialJoint(parent, socket, part);
+  const axial = axialJoint(parent, socket, part, taken);
   if (axial !== undefined) return axial;
   const fit = supportJoint(socket, code, part);
   if (fit !== undefined) return fit;
@@ -347,11 +345,12 @@ export function seatPosition(parent, socket) {
 export const assemblyLimit = 48;
 const parentOf = (cad, i) => cad.parents?.[i - 1] ?? i - 1;
 
-export function availableJoint(parent, code, tap, port, turn = 0, editing = -1) {
-  const pair = connection(parent.part, code, tap, port, turn);
+// `taken` holds the child's own sockets that its upper parts already occupy.
+export function availableJoint(parent, code, tap, port, turn = 0, editing = -1, taken) {
+  const pair = connection(parent.part, code, tap, port, turn, taken);
   if (!pair) return null;
   const socket = parent.part.sockets[port];
-  const claims = pair.claims ?? [socket];
+  let claims = pair.claims ?? [socket];
   if (pair.span && (editing < 0 || socket.type === 'cage')) {
     // Rod sets and rails are continuous. A new plate starts at the far
     // end of the last open gap. Carriers start at the selected mark.
@@ -373,15 +372,29 @@ export function availableJoint(parent, code, tap, port, turn = 0, editing = -1) 
   // Keep adjacent cylindrical posts from overlapping on dense tap grids.
   const part = !tap && mounts[code];
   const radius =
-    part?.kind === 'post'
+    part?.footRadius ??
+    (part?.kind === 'post'
       ? 6.35
-      : part?.shaft === 'RS'
+      : part?.shaft === 'RS' || (part?.kind === 'riser' && /^RS[.\d]+P/.test(code))
         ? code.endsWith('/M')
           ? 12.5
           : 12.7
-        : part?.kind === 'holder' && /^PH/.test(code) && part.base
-          ? 12.5
-          : 0;
+        : part?.kind === 'riser' && /^P[.\d]+(?:\/M)?$/.test(code)
+          ? 18.87
+          : part?.kind === 'holder' && /^PH/.test(code) && part.base
+            ? 12.5
+            : 0);
+  // An offset base also covers the tap under its post.
+  const post = (part?.slot || part?.captive) && part.sockets[0];
+  if (post && (post.x || post.z)) {
+    const seat = pair.seat ?? socket;
+    const at = seatPosition({ ...seat, angle: pair.angle ?? turn }, post);
+    const below = parent.part.sockets.find(
+      (s) =>
+        s !== socket && Math.abs(s.y - seat.y) < 1e-4 && Math.hypot(s.x - at.x, s.z - at.z) < 1e-4,
+    );
+    if (below) claims = [...claims, below];
+  }
   if (radius && (socket.type === 'counterbore' || Object.hasOwn(threads, socket.type))) {
     if (
       parent.feet?.some(
@@ -440,7 +453,10 @@ export function stack(cad) {
     const parent = items[parentIndex];
     const port = cad.ports?.[index - 1] ?? 0;
     const turn = cad.turns?.[index - 1] ?? 0;
-    const pair = availableJoint(parent, code, tapAt(cad, index), port, turn, index);
+    const taken = new Set();
+    for (let j = index + 1; j < cad.codes.length; j++)
+      if (parentOf(cad, j) === index) taken.add(part?.sockets?.[cad.ports?.[j - 1] ?? 0]);
+    const pair = availableJoint(parent, code, tapAt(cad, index), port, turn, index, taken);
     if (!pair || (pair.locked && turn)) throw Error('Incompatible mounting points.');
     for (const s of pair.claims) parent.used.set(s, index);
     if (pair.radius) (parent.feet ??= []).push({ ...pair.seat, radius: pair.radius, index });
@@ -599,24 +615,22 @@ export function validMount(p) {
   }
 }
 
-// Previously unprofiled parts may already be in saved assemblies with
-// drawing-confirmed custom faces. Preserve those exact joints on reload.
+// Saved layouts could only give a custom face to a part without a built-in
+// profile. Preserve those exact joints on reload for every later profile.
+const builtIn = new Set([
+  ...Object.keys(parts),
+  'KM100',
+  'KM100-E02',
+  'KS1',
+  'CP33/M',
+  'BA1/M',
+  'BA1L/M',
+  ...[40, 200, 250, 300].map((n) => 'TR' + n + '/M'),
+  ...[1, 1.5, 3, 4, 6, 8, 10, 12].map((n) => 'TR' + n),
+  ...[25, 50, 75, 100].map((n) => 'RS' + n + '/M'),
+]);
 function canUseSavedTap(code) {
-  return (
-    !mounts[code] ||
-    newCageCodes.has(code) ||
-    [
-      mirrorMounts,
-      postHolders,
-      posts,
-      postMounts,
-      stageMounts,
-      supports,
-      accessoryMounts,
-      breadboards,
-      rails,
-    ].some((parts) => Object.hasOwn(parts, code))
-  );
+  return !builtIn.has(code);
 }
 
 const wrap = (angle) => Number(((((angle % 360) + 540) % 360) - 180).toFixed(6));
@@ -628,7 +642,9 @@ export function attach(base, child, port, parentIndex = base.cad?.codes.length -
   const parent = stack(a).items[parentIndex];
   if (!parent?.part || a.codes.length + b.codes.length > assemblyLimit) return null;
   const other = reversed(b);
-  const matches = (cad, i) => availableJoint(parent, cad.codes[0], tapAt(cad, 0), i, child.angle);
+  const taken = new Set(stack(b).items[0].used.keys());
+  const matches = (cad, i) =>
+    availableJoint(parent, cad.codes[0], tapAt(cad, 0), i, child.angle, -1, taken);
   if (port === undefined)
     port = parent.part.sockets.findIndex((_, i) => matches(b, i) || (other && matches(other, i)));
   let match = matches(b, port);
@@ -687,6 +703,13 @@ export function detachTop(cad) {
   }
   if (cad.parents?.slice(0, -1).some((v, i) => v !== i)) next.parents = cad.parents.slice(0, -1);
   if (cad.depth !== undefined && stack(next).maxDepth) next.depth = cad.depth;
+  // An optical mount on top again keeps its clocking as a yaw.
+  const last = next.codes.length - 2;
+  if (next.turns?.[last] && Object.hasOwn(openings, next.codes.at(-1))) {
+    next.yaw = next.turns[last];
+    next.turns[last] = 0;
+    if (!next.turns.some(Boolean)) delete next.turns;
+  }
   return next;
 }
 

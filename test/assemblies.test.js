@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { boardHoles, fits, makePart, restoreBoard, validLayout } from '../src/bench/layout.js';
-import { attach, detachTop, mounts, onBoard, rotatedPort, stack } from '../src/bench/mounts.js';
+import {
+  attach,
+  detachTop,
+  mounts,
+  onBoard,
+  rotatedPort,
+  stack,
+  validMount,
+} from '../src/bench/mounts.js';
 import { benchCatalog, readBenchModel } from '../src/bench/models.js';
 import { breadboards } from '../src/bench/breadboards.js';
 import { axialParts } from '../src/bench/axialParts.js';
@@ -230,4 +238,62 @@ test('illustrations for each new joint family load without a STEP folder', async
     assert.ok(model.geometry.attributes.position.count, code);
     model.geometry.dispose();
   }
+});
+
+test('an offset post holder reserves the tap under its post in either order', () => {
+  const holder = attach(part('MB1015/M'), part('UPH40/M'), 4);
+  const post = attach(holder, part('TR30/M'));
+  assert.ok(post);
+  assert.equal(attach(post, part('TR30/M'), 0, 0), null);
+  const first = attach(part('MB1015/M'), part('TR30/M'), 0);
+  assert.equal(attach(first, build('UPH40/M', 'TR30/M'), 4, 0), null);
+  assert.ok(attach(first, build('UPH40/M', 'TR30/M'), 5, 0));
+});
+
+test('pillar posts keep their full diameter clear of each other', () => {
+  const pillar = attach(part('BA2/M'), part('P25/M'), 0);
+  assert.ok(pillar);
+  assert.equal(attach(pillar, part('P25/M'), 1, 0), null);
+  const pedestal = attach(part('BA2/M'), part('RS1P/M'), 0);
+  assert.equal(attach(pedestal, part('RS1P/M'), 1, 0), null);
+});
+
+test('detaching from an optical mount returns its clocking to the mount rotation', () => {
+  const start = build('TR30/M', 'LMR1/M');
+  start.cad.yaw = 90;
+  const tube = attach(start, part('SM1L10'));
+  const back = detachTop(tube.cad);
+  assert.deepEqual(back, start.cad);
+  const lens = build('MB1015/M', 'TR30/M', 'LMR1/M');
+  lens.cad.yaw = 2;
+  const sibling = attach(lens, part('TR30/M'), 1, 0);
+  assert.equal(sibling.cad.yaw, undefined);
+  const restored = detachTop(sibling.cad);
+  assert.deepEqual(restored, lens.cad);
+  assert.ok(validMount({ ...lens, cad: restored }));
+  assert.equal(stack(restored).top.angle + restored.yaw, stack(sibling.cad).items[2].angle);
+});
+
+test('a cage plate with one SM tube attaches by its free threaded face', () => {
+  const plate = attach(part('CP02/M'), part('SM1L10'), 4);
+  const joined = attach(part('SM1L10'), plate);
+  assert.ok(joined);
+  roundTrip(joined);
+  const { items } = stack(joined.cad);
+  assert.deepEqual(
+    items.map((item) => item.angle),
+    [0, 180, 180],
+  );
+  close(items[1].x, -13.081 - 4.445);
+  close(items[2].x, items[1].x - 4.445 - 13.081);
+  const full = attach(plate, part('SM1L05'), 5, 0);
+  assert.ok(full);
+  assert.equal(attach(part('SM1L10'), full), null);
+});
+
+test('a quarter-turned rail leaves the next tap free for a post', () => {
+  const rail = { ...part('RLA150/M'), angle: 90 };
+  const post = makePart(2, 'hardware', 25, 0, { cad: { codes: ['TR30/M'] } });
+  assert.ok(fits([rail], post));
+  assert.ok(validLayout([rail, post]));
 });

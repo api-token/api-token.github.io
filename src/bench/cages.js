@@ -131,7 +131,8 @@ export function cageProfiles(mounts) {
       plate(code, 30, 20.32, 12.7, 'SM1');
       plate(code, 60, 20.32, 12.7);
     } else if (/^SP(05|15)$/.test(sku)) {
-      add(code, { rotationXYZ: [0, 90, sku === 'SP05' ? 90 : -90] }, []);
+      if (!mounts[code]?.rotationXYZ)
+        add(code, { rotationXYZ: [0, 90, sku === 'SP05' ? 90 : -90] }, []);
       plate(code, 16, 20.32, 8.89, 'SM05');
       plate(code, 30, 20.32, 8.89);
     } else if (/^RCA(5|7|9|11)$/.test(sku)) {
@@ -195,11 +196,15 @@ export function rodAssembly(parent, part, pair, items) {
 
 const locked = (screw, seat, extra) => ({ locked: true, depth: 0, screw, seat, ...extra });
 
-export function axialJoint(parent, socket, part) {
+export function axialJoint(parent, socket, part, taken) {
   if (socket.type === 'thread') {
     if (parent.kind !== 'tube' && part.kind !== 'tube') return null;
     const inlet = part.sockets?.find(
-      (s) => s.type === 'thread' && s.male !== socket.male && s.thread === socket.thread,
+      (s) =>
+        s.type === 'thread' &&
+        !taken?.has(s) &&
+        s.male !== socket.male &&
+        s.thread === socket.thread,
     );
     if (!inlet) return null;
     const sign = socket.x * inlet.x > 0 ? -1 : 1;
@@ -224,7 +229,11 @@ export function axialJoint(parent, socket, part) {
     });
   }
   if (socket.type === 'rod') {
-    if (part.kind !== 'rod' || part.rod !== socket.rod || part.length < parent.cage.depth)
+    if (
+      part.kind !== 'rod' ||
+      part.rod !== socket.rod ||
+      part.length < cageFor(parent, socket.spacing).depth
+    )
       return null;
     const { holes, y } = cageFor(parent, socket.spacing);
     if (part.pack && socket !== holes[0]) return null;
