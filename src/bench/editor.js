@@ -9,6 +9,7 @@ import {
   fits,
   limits,
   makePart,
+  mountLaser,
   parts,
   pitch,
   restoreBoard,
@@ -30,7 +31,15 @@ import {
 } from './mounts.js';
 import './editor.css';
 
-const partName = (p) => p.cad?.codes.at(-1) ?? parts[p.type].name;
+const partName = (p) =>
+  p.type === 'laser' ? 'Laser' : (p.cad?.codes.at(-1) ?? parts[p.type].name);
+const componentName = (p, i) => {
+  const { codes } = p.cad;
+  const laser = p.type === 'laser' && i === codes.length - 1;
+  return (
+    (laser ? 'Laser · ' : '') + codes[i] + (codes.length > 1 ? ` · ${i + 1}/${codes.length}` : '')
+  );
+};
 const symbols = {
   hardware: 'M4 7L16 2L28 7V17L16 22L4 17ZM4 7L16 12L28 7M16 12V22',
   laser: 'M2 6h16v12H2zM18 10h3v4h-3m3-2h10M5 9v6m3-6v6',
@@ -170,13 +179,16 @@ export function createEditor(scene, invalidate, resize) {
   const experiment = () => (preview ? [...layout, preview] : layout);
   function projectLabels() {
     const rect = surface.getBoundingClientRect();
-    const meters = opticalLayout(experiment()).filter((p) => p.type === 'detector');
+    const optics = opticalLayout(experiment()).filter(
+      (p) => p.type === 'detector' || p.type === 'laser',
+    );
     const offset = (42 * rect.width * scale * camera.zoom) / (camera.right - camera.left);
     const lift = offset * (1 + 2 * Math.sin(orbit.getPolarAngle())) + 18;
     const compact = rect.width < 520 || rect.height < 340;
     const margin = compact ? 38 : 60;
     const toolbar = $('view').getBoundingClientRect();
-    const tags = meters.map((p) => {
+    let detector = 0;
+    const tags = optics.map((p) => {
       const pos = new THREE.Vector3(
         p.x * scale,
         tableHeight + p.height * scale,
@@ -187,6 +199,8 @@ export function createEditor(scene, invalidate, resize) {
       const clearance = x - margin < toolbar.right - rect.left ? toolbar.bottom - rect.top : 0;
       const above = y < rect.height / 2 && y > lift + clearance + 12;
       return {
+        part: p,
+        label: p.type === 'laser' ? 'Laser' : 'D' + ++detector,
         x,
         left: Math.max(margin, Math.min(rect.width - margin, x)),
         top: above ? y - lift : Math.min(rect.height - 32, y + offset + 10),
@@ -194,7 +208,7 @@ export function createEditor(scene, invalidate, resize) {
       };
     });
     $('labels').innerHTML = tags
-      .map(({ x, left, top, visible }, i) => {
+      .map(({ part, label, x, left, top, visible }, i) => {
         if (!visible) return '';
         const crowded = tags.some(
           (tag, j) =>
@@ -203,9 +217,14 @@ export function createEditor(scene, invalidate, resize) {
             Math.abs(tag.left - left) < margin * 2 &&
             Math.abs(tag.top - top) < (compact ? 19 : 27),
         );
-        const reading = power(result.readings.get(meters[i].id).detected);
+        const laser = part.type === 'laser';
+        const reading = laser
+          ? part.power
+            ? part.power + ' mW'
+            : 'Off'
+          : power(result.readings.get(part.id).detected);
         const value = crowded ? '' : (compact ? ' ' : ' · ') + reading;
-        return `<div class="tag" style="left:${crowded ? x : left}px;top:${top}px">D${i + 1}${value}</div>`;
+        return `<div class="tag${laser ? ' source' : ''}" style="left:${crowded ? x : left}px;top:${top}px">${label}${value}</div>`;
       })
       .join('');
   }
@@ -303,7 +322,7 @@ export function createEditor(scene, invalidate, resize) {
         ? moveHint
         : layout.length
           ? 'Hover or tap a part to edit · Drag the board to orbit'
-          : 'Choose Thorlabs hardware · Drag the board to orbit';
+          : 'Choose a laser or hardware · Drag the board to orbit';
   }
   function rotationButtons() {
     const cad = (placing || current()).cad;
@@ -363,11 +382,13 @@ export function createEditor(scene, invalidate, resize) {
   function properties() {
     const p = current();
     hint();
-    document
-      .querySelectorAll('#palette button')
-      .forEach((b) =>
-        b.setAttribute('aria-pressed', !!placing && b.dataset.code === placing.cad.codes[0]),
-      );
+    document.querySelectorAll('#palette button').forEach((b) => {
+      const active =
+        placing?.type === 'laser'
+          ? b.id === 'addLaser'
+          : !!placing && b.dataset.code === placing.cad.codes[0];
+      b.setAttribute('aria-pressed', active);
+    });
     surface.style.cursor = placing ? 'crosshair' : hovered ? 'pointer' : '';
     if (!p) {
       const needsJoint = placing && !onBoard(placing.cad) && !allowLoose;
@@ -380,7 +401,7 @@ export function createEditor(scene, invalidate, resize) {
             : 'Tap a hole or a compatible assembly. Green marks a connection.';
       panel.innerHTML = placing
         ? `<h2>${icon(placing.type)}<span id="placingName"></span></h2><p>${guidance}</p>${needsJoint ? '<button id="loose">Set down loose</button>' : ''}${rotationButtons()}<button id="cancel">Cancel placement</button>`
-        : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Place TR30/M on an M6 hole, then snap LMR1/M onto the post. To stack stages, place DTS25/M and add RP01/M.</p>
+        : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Choose Laser to place a mounted source. Select its barrel to adjust the beam. To match its height, stack PH40/M, TR30/M and LMR1/M for the next optic.</p>
         <p class="detail">${layout.length} / 48 assemblies · M6 holes</p>
         <button id="interferometer">Load reference interferometer</button>`;
       if (placing) $('placingName').textContent = partName(placing);
@@ -401,7 +422,7 @@ export function createEditor(scene, invalidate, resize) {
       <div class="row"><button id="copy">Copy</button><button id="remove">Remove</button></div>`;
     const picker = $('benchComponent');
     if (picker) {
-      codes.forEach((code, i) => picker.add(new Option(`${code} · ${i + 1}/${codes.length}`, i)));
+      codes.forEach((_, i) => picker.add(new Option(componentName(p, i), i)));
       picker.value = component;
       picker.onchange = () => select(p.id, null, +picker.value);
     } else $('partName').textContent = codes[component];
@@ -661,9 +682,10 @@ export function createEditor(scene, invalidate, resize) {
     tip.style.transform = `translate(${x}, ${y})`;
     if (hovered?.id !== hit.id || hovered.index !== hit.index) {
       hovered = hit;
-      const { codes } = layout.find((p) => p.id === hit.id).cad;
-      tip.textContent =
-        codes[hit.index] + (codes.length > 1 ? ` · ${hit.index + 1}/${codes.length}` : '');
+      tip.textContent = componentName(
+        layout.find((p) => p.id === hit.id),
+        hit.index,
+      );
       tip.hidden = false;
       surface.style.cursor = 'pointer';
       focusComponent();
@@ -837,6 +859,7 @@ export function createEditor(scene, invalidate, resize) {
     save();
   }
   $('undo').onclick = undo;
+  $('addLaser').onclick = () => select(null, mountLaser(makePart(nextId(), 'laser', 0, 0)));
   $('clear').onclick = () => {
     replace([]);
     resetCamera();
