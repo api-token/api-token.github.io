@@ -773,7 +773,7 @@ export function worldPoint(p, x, z) {
   return { x: p.x + x * Math.cos(a) + z * Math.sin(a), y: p.y + x * Math.sin(a) - z * Math.cos(a) };
 }
 
-// The aperture is in the assembly frame. Both the source model and the
+// The aperture is in the assembly frame. The optical heads and the
 // tracer use this pose, including any offset or rotation from a stage.
 export function aperturePose(cad, { top, center }) {
   const angle = top.angle + (cad.yaw ?? 0);
