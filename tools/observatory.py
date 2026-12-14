@@ -86,6 +86,8 @@ def block(mat, center, size, bevel=0, bake=False, angle=0):
             (x * cos(angle) - y * sin(angle), y * cos(angle) + x * sin(angle), z)
         )
     if bevel:
+        # Bevel needs the rotated face normals to cut inward at each corner.
+        bm.normal_update()
         bmesh.ops.bevel(
             bm,
             geom=list({e for v in verts for e in v.link_edges}),
@@ -454,12 +456,22 @@ def plant(x, y, z, scale=1, pot=clay):
             prev = row
 
 
-def books(x, y, z, count):
-    for j in range(count):
+def books(x, y, z, count, angle=0):
+    for _ in range(count):
         m = rng.choice([green, rust, gold, velvet, graphite, clay])
-        a = rng.uniform(-0.19, 0.19)
-        block(m, (x, y, z + 0.029), (0.33, 0.235, 0.056), angle=a)
-        block(paper, (x, y, z + 0.029), (0.331, 0.237, 0.038), angle=a)
+        a = angle + rng.uniform(-0.19, 0.19)
+
+        # Work in the book's frame, with the spine along the near (-Y) edge.
+        def part(mat, dx, dy, dz, size, bevel=0):
+            center = (x + dx * cos(a) - dy * sin(a), y + dx * sin(a) + dy * cos(a), z + 0.029 + dz)
+            block(mat, center, size, bevel=bevel, angle=a)
+
+        for side in (-1, 1):
+            part(m, 0, 0.008, side * 0.025, (0.33, 0.22, 0.006))
+        part(paper, 0, 0.006, 0, (0.322, 0.216, 0.044))
+        part(m, 0, -0.111, 0, (0.33, 0.018, 0.056), bevel=0.004)
+        for offset in (-0.132, -0.118, 0.132):
+            part(brass, offset, -0.12, 0, (0.005, 0.002, 0.046))
         z += 0.057
 
 
@@ -517,7 +529,7 @@ def library():
             z = 1.798 + level * 0.59
             if (level + bay) % 4 == 2:
                 plant(-5.46, y + 0.5, z, 0.32, linen)
-                books(-5.48, y + 1.02, z, 5)
+                books(-5.48, y + 1.02, z, 5, pi / 2)
             elif (level + bay) % 4 == 0:
                 for offset in (0.42, 1.06):
                     slab(rust if level else green, -5.51, y + offset, z + 0.16, 0.38, 0.59, 0.32)
@@ -542,7 +554,7 @@ def library():
         elif bay == 2:
             plant(-5.27, y + 0.75, 1.025, 0.53, green)
         else:
-            books(-5.28, y + 0.75, 1.025, 4)
+            books(-5.28, y + 0.75, 1.025, 4, pi / 2)
     for i in range(4):
         z = 1.76 + 0.59 * i
         slab(oak, -5.55, 0.32, z, 0.546, 7.64, 0.074)
@@ -642,7 +654,7 @@ def lounge():
             shaft(walnut, foot, top, 0.031, 12, 0.047)
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
-        books(x + 0.096, y + 0.155, 0.58, 2)
+        books(x + 0.096, y + 0.155, 0.58, 2, -pi / 2)
         mug(x - 0.13, y - 0.138, 0.58)
 
 
@@ -686,7 +698,7 @@ def entrance():
         slab(green, x + i * 0.586, y + 0.346, 0.47, 0.562, 0.066, 0.787)
         shaft(brass, (x + i * 0.586, y + 0.37, 0.71), (x + i * 0.586, y + 0.421, 0.71), 0.031)
     plant(4.09, y, 0.981, 0.446, linen)
-    books(2.76, y, 0.981, 5)
+    books(2.76, y, 0.981, 5, pi)
     post(bronze, x, y, 0.978, 0.064, 0.232, 24)
     post(brass, x, y, 1.04, 0.204, 0.049)
     center = Vector((x, y, 1.645))
