@@ -3,7 +3,6 @@ from itertools import pairwise
 from math import cos, pi, sin
 from pathlib import Path
 from random import Random
-from tempfile import TemporaryDirectory
 
 import bmesh
 import bpy
@@ -85,17 +84,13 @@ def block(mat, center, size, bevel=0, bake=False, angle=0):
             (x * cos(angle) - y * sin(angle), y * cos(angle) + x * sin(angle), z)
         )
     if bevel:
-        rounded = bmesh.ops.bevel(
+        bmesh.ops.bevel(
             bm,
             geom=list({e for v in verts for e in v.link_edges}),
             offset=min(bevel, min(size) * 0.45),
             segments=2,
             affect="EDGES",
         )
-        if bake:
-            # The flat top of the optical table catches the light from the windows.
-            faces = (f for v in rounded["verts"] for f in v.link_faces)
-            surfaces.append((mat, max(faces, key=lambda f: f.calc_center_median().z), None))
     elif bake:
         for face in dict.fromkeys(f for v in verts for f in v.link_faces):
             surfaces.append((mat, face, None))
@@ -311,7 +306,7 @@ def bench():
         slab(walnut, x, 0.05, 0.39, 0.22, 1.57, 0.3)
     slab(green, 0.05, 0.05, 0.71, 4.62, 2.25, 0.09)
     slab(walnut, 0.05, 0.05, 0.85, 4.79, 2.39, 0.2)
-    block(steel, (0.05, 0.05, 0.966), (4.8, 2.4, 0.078), 0.016, bake=True)
+    block(steel, (0.05, 0.05, 0.966), (4.8, 2.4, 0.078), 0.016)
     for y in (-1.15, 1.25):
         block(bronze, (0.05, y, 0.758), (4.79, 0.018, 0.026))
         block(brass, (0.05, y, 0.916), (4.79, 0.016, 0.009))
@@ -705,10 +700,11 @@ def letters(text, pos, size, mat, angle=0):
     obj.select_set(False)
 
 
-def add_finishes(room):
-    prints = bpy.data.images.load(str(root / "artwork/finishes.webp"))
+def add_finishes(room, colors):
+    # Keep the editable scene textured without multiplying these maps into the light bake.
+    prints = bpy.data.images.load(str(dest / "finishes.webp"))
     prints.pack()
-    for i, mat in enumerate(room.data.materials):
+    for i, mat in enumerate(colors):
         if mat not in (*wood, canvas, relief):
             continue
         mat = mat.copy()
@@ -725,13 +721,12 @@ def add_finishes(room):
         tree.links.new(uv.outputs[0], texture.inputs[0])
         tree.links.new(texture.outputs[0], mix.inputs[2])
         tree.links.new(mix.outputs[0], tree.nodes["Principled BSDF"].inputs["Base Color"])
-    sky = bpy.data.images.load(str(root / "artwork/twilight.webp"))
+    sky = bpy.data.images.load(str(dest / "twilight.webp"))
     sky.pack()
     tree = scene.world.node_tree
     tex = tree.nodes.new("ShaderNodeTexEnvironment")
     tex.image = sky
     tree.links.new(tex.outputs[0], tree.nodes["Background"].inputs[0])
-    return sky
 
 
 def sculpt_map(atlas, panel, layers):
@@ -764,28 +759,8 @@ def sculpt_map(atlas, panel, layers):
     bmesh.ops.delete(atlas, geom=list(panel.verts), context="VERTS")
 
 
-def apply_view_transform(mesh, light):
-    # Vertex bakes are scene-linear. Pass them through the same AgX view as the texture bake.
-    count = len(light.data)
-    image = bpy.data.images.new("Vertex light", 256, (count + 255) // 256, float_buffer=True)
-    pixels = np.zeros(len(image.pixels), dtype="f")
-    light.data.foreach_get("color", pixels[: count * 4])
-    image.pixels.foreach_set(pixels)
-    scene.render.image_settings.file_format = "PNG"
-    with TemporaryDirectory() as tmp:
-        path = str(Path(tmp) / "colors.png")
-        image.save_render(path, scene=scene)
-        colors = bpy.data.images.load(path)
-        colors.pixels.foreach_get(pixels)
-        bpy.data.images.remove(colors)
-    bpy.data.images.remove(image)
-    mesh.color_attributes.remove(light)
-    output = mesh.color_attributes.new(name="Light", type="BYTE_COLOR", domain="POINT")
-    output.data.foreach_set("color_srgb", pixels[: count * 4])
-
-
 def bake():
-    resolution = int(os.getenv("ATLAS_SIZE", "4096"))
+    resolution = int(os.getenv("ATLAS_SIZE", "3072"))
     size = 100
     padding = 4
     atlas = bmesh.new()
@@ -799,11 +774,12 @@ def bake():
         if print_rect:
             x, y, dx, dy = print_rect
             coords = [(x, y + dy), (x + dx, y + dy), (x + dx, y), (x, y)]
-            # Reserve at least the original print resolution at the default atlas size.
-            w, h = dx / 60, dy / 60
         else:
             coords = [(1970, 1770)] * 4  # Unprinted white patch
-        if h > w and mat != relief:
+        if mat == relief:
+            # Keep north up and allocate extra texels for the shadows between ridges.
+            w, h = w * 4, h * 4
+        elif h > w:
             coords = coords[1:] + coords[:1]
             pts = pts[1:] + pts[:1]
             w, h = h, w
@@ -845,7 +821,7 @@ def bake():
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         if bm.faces:
             obj = make_object(mat.name, bm, [mat])
-            if mat in (green, velvet, clay, linen, gold, rust, opal, warm, paper, bronze, *leaves):
+            if mat in (green, velvet, clay, linen, gold, rust, *leaves):
                 props.append(obj)
     room = make_object("Architecture", atlas, colors)
     room.data.uv_layers.active_index = 0
@@ -865,54 +841,51 @@ def bake():
     scene.cycles.samples = int(os.getenv("SAMPLES", "96"))
     scene.cycles.max_bounces = 3
     scene.cycles.use_denoising = True
-    camera = bpy.data.objects.new("Entry", bpy.data.cameras.new("Entry"))
-    scene.collection.objects.link(camera)
-    camera.location = (-1.54, -4.81, 1.73)
-    camera.rotation_euler = (Vector((0, 0, 1.49)) - camera.location).to_track_quat("-Z", "Y").to_euler()
-    camera.data.lens = 16.1
-    scene.camera = camera
-    sky = add_finishes(room)
-    scene.world.cycles.sampling_method = "MANUAL"
-    scene.world.cycles.sample_map_resolution = 512
-
-    # Include the picture light and broad window reflections from the entrance viewpoint.
-    scene.render.bake.view_from = "ACTIVE_CAMERA"
-    img = bpy.data.images.new("Lit room", resolution, resolution, float_buffer=True)
-    for m in room.data.materials:
+    img = bpy.data.images.new("Irradiance", resolution, resolution, float_buffer=True)
+    for m in colors:
         node = m.node_tree.nodes.new("ShaderNodeTexImage")
         node.image = img
         m.node_tree.nodes.active = node
-    bpy.ops.object.bake(type="COMBINED", margin=padding, margin_type="EXTEND")
+    bpy.ops.object.bake(
+        type="DIFFUSE", pass_filter={"COLOR", "DIRECT", "INDIRECT"}, margin=4, margin_type="EXTEND"
+    )
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.render.image_settings.file_format = "WEBP"
-    scene.render.image_settings.quality = 96
+    scene.render.image_settings.quality = 93
     scene.render.image_settings.color_mode = "RGB"
     img.save_render(str(dest / "architecture.webp"), scene=scene)
-    sky.save_render(str(dest / "twilight.webp"), scene=scene)
-    for m in room.data.materials:
+    for m in colors:
         m.node_tree.nodes.remove(m.node_tree.nodes.active)
-    bpy.data.images.remove(img)
-    # Bake the fabric, foliage and glowing lamps from the surface normal so they
-    # stay evenly lit from the back as the viewer walks around them.
+    # Cycles can bake directly to the vertices of soft furnishings and foliage.
+    # This keeps the round forms smooth without hundreds of small islands in the light map.
     room.select_set(False)
-    scene.render.bake.view_from = "ABOVE_SURFACE"
     for obj in props:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = props[0]
     bpy.ops.object.join()
     soft = bpy.context.object
     soft.name = "Furnishings"
-    light = soft.data.color_attributes.new(name="Light", type="FLOAT_COLOR", domain="POINT")
+    soft.data.color_attributes.new(name="Light", type="BYTE_COLOR", domain="POINT")
     samples = scene.cycles.samples
     scene.cycles.samples = 256
-    bpy.ops.object.bake(type="COMBINED", target="VERTEX_COLORS")
-    apply_view_transform(soft.data, light)
+    bpy.ops.object.bake(
+        type="DIFFUSE", pass_filter={"COLOR", "DIRECT", "INDIRECT"}, target="VERTEX_COLORS"
+    )
     scene.cycles.samples = samples
     soft.select_set(False)
     room.select_set(True)
     bpy.context.view_layer.objects.active = room
     if path := os.getenv("BLEND_FILE"):
+        add_finishes(room, colors)
+        camera = bpy.data.objects.new("Entry", bpy.data.cameras.new("Entry"))
+        scene.collection.objects.link(camera)
+        camera.location = (-1.54, -4.81, 1.73)
+        camera.rotation_euler = (
+            (Vector((0, 0, 1.49)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+        )
+        camera.data.lens = 16.1
+        scene.camera = camera
         for area in bpy.context.screen.areas:
             if area.type == "VIEW_3D":
                 area.spaces.active.region_3d.view_perspective = "CAMERA"
@@ -921,8 +894,6 @@ def bake():
         bpy.ops.wm.save_as_mainfile(filepath=str(Path(path).resolve()))
     soft.data.materials.clear()
     soft.data.materials.append(material("Baked props", "ffffff"))
-    # The editable file keeps both UV sets. The web material samples just the combined bake.
-    room.data.uv_layers.remove(room.data.uv_layers["Finishes"])
     room.data.materials.clear()
     room.data.materials.append(material("Baked", "ffffff"))
 
