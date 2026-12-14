@@ -51,7 +51,15 @@ When a catalog title calls out a tap and the CAD has a unique matching face bore
 
 New posts seat at their mechanical insertion limit. New optical mounts start with a small random rotation of 0.5° to 3° in either direction for manual adjustment. This is an exercise setting and makes no claim about manufacturing tolerances. Saved settings persist. The reference layouts explicitly use centered LMR1/M assemblies for comparison.
 
-The breadboard uses local Thorlabs meshes when available. The laser barrel is an illustration of an ideal source. Its output window sits at the mount aperture. Light travels in a horizontal plane at each source’s height. The tracer uses the aperture chord at that height and approximates the housing as a circular rim. Empty mounts have no optical effect.
+### Recognize simulated optics
+
+Each **Simulated optical function** has its own 3D illustration. Hover to see the function and mount, or choose **Inspect in 3D** to see the optical face. The inspector names the Thorlabs drawing used as a visual reference. A detector has a square sensor and a BNC connector. A beam splitter uses a coated plate, while a polarizing splitter uses a cube with a diagonal interface.
+
+Turn the pass or fast axis to move the white index marks. The violet band identifies a quarter-wave plate and amber identifies a half-wave plate. Adjust the iris to move the blades and lever. Switching the focal length sign changes the lens curvature.
+
+Self-contained heads and the kinematic mirror illustration on a lens cell replace the upper mount visually. Choose **None** to see the original mount, including its local STEP mesh when available. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
+
+The laser output window sits at the mount aperture. Light travels in a horizontal plane at each source’s height. The tracer uses the aperture chord at that height and approximates the housing as a circular rim. Empty mounts have no optical effect.
 
 The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. Stage travel, full mesh collisions, screw engagement, tool access and support under overhangs remain unchecked. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
 
@@ -135,6 +143,8 @@ sh tools/denoise.sh
 ```
 
 The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. To regenerate the mountain panorama or the wood grain, rug and prints, run `python tools/horizon.py` or `python tools/finishes.py` with NumPy and Pillow 10.4 or newer before saving the Blender scene.
+
+The walkable scene adds the lakeshore in `src/landscape.js`. Nearby firs gain a second layer of branches as you approach the windows. Trees across the lake use clusters of seven firs per instance. The lake samples the mountain panorama for reflections. The [lakeshore report](docs/lakeshore.md) explains the beach profile and tree placement. Run `python tools/landscape.py` with NumPy and Pillow to regenerate the exterior textures independently of the Blender bake.
 
 The room enlarges the 1,200 × 600 mm breadboard fourfold for visibility and uses the same 48 × 24 hole pattern as the editor. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.
 

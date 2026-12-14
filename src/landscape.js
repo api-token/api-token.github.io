@@ -1,0 +1,461 @@
+import * as THREE from 'three';
+import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
+
+const lakeLevel = -3.2;
+const nearSetback = 5.5;
+const noise = new ImprovedNoise();
+const { sin, cos, hypot, PI } = Math;
+
+// Keep the same equirectangular orientation as the room bake. Drawing the sky
+// last avoids both shading the room and converting the image to six 2K faces.
+function createSky(map) {
+  map.wrapS = THREE.RepeatWrapping;
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(126, 64, 32),
+    new THREE.MeshBasicMaterial({ map, side: THREE.BackSide, depthWrite: false }),
+  );
+  sky.scale.z = -1;
+  sky.renderOrder = 10;
+  return sky;
+}
+
+// Two irregular shorelines bound the lake. Measure inland horizontally so a
+// pine on the side of a point also clears the water in the neighbouring cove.
+function nearRadius(a) {
+  return 21.6 + 1.15 * sin(3 * a) - 1.22 * sin(6 * a + 0.8) + 0.68 * cos(9 * a) + 0.3 * sin(15 * a);
+}
+
+function farRadius(a) {
+  return 62 + 8 * sin(4 * a + 0.68) + 4.5 * cos(7 * a) + 2.5 * sin(13 * a + 1.1);
+}
+
+function shorelineDistance(radius, near) {
+  const samples = 320;
+  const coast = Array.from({ length: samples }, (_, i) => {
+    const a = (i * 2 * PI) / samples;
+    return new THREE.Vector2(radius(a) * cos(a), radius(a) * sin(a));
+  });
+  const point = new THREE.Vector2();
+  return (x, z, a, r) => {
+    point.set(x, z);
+    const radial = radius(a) - r;
+    // Start at the exact radial crossing. Only scan the local arc for a
+    // closer point. The two shores never double back around the lab.
+    const center = Math.round((a * coast.length) / (2 * PI)) + coast.length;
+    let closest = radial ** 2;
+    for (let i = center - 40; i <= center + 40; i++) {
+      closest = Math.min(closest, point.distanceToSquared(coast[i % coast.length]));
+    }
+    return Math.sign(near ? radial : -radial) * Math.sqrt(closest);
+  };
+}
+
+// Rise gently across five metres of washed gravel before climbing into the
+// forest. Spread the change in grade over two metres (see docs/lakeshore.md).
+function elevation(x, z, inland, near) {
+  if (inland < 0) return lakeLevel + inland * 0.065 - Math.max(0, -inland - 3) * 0.22;
+  const grade = 0.118 + 0.014 * noise.noise(x / 8, z / 8, 2);
+  // Effective run on the upper bank, with grade ramping up from 4 to 6 m.
+  const upper = inland < 6 ? Math.max(0, inland - 4) ** 2 / 4 : inland - 5;
+  const relief = noise.noise(x * 0.21, z * 0.21, 1.5) * 0.15 + noise.noise(x * 0.71, z * 0.71, 2.6) * 0.045;
+  const roughness = relief * THREE.MathUtils.smoothstep(inland, 4, 9);
+  if (near) {
+    // Approximate the square foundation with rounded corners to avoid a
+    // diagonal crease. Distribute the remaining rise over the upland.
+    const run = Math.max(0, (x ** 8 + z ** 8) ** (1 / 8) - 6);
+    const rise = -0.24 - lakeLevel - grade * 5;
+    return Math.min(-0.12, lakeLevel + grade * (inland - upper) + (rise * upper) / (upper + run) + roughness);
+  }
+  const ridge = -0.7 + noise.noise(x / 12, z / 12, 1) * 2.6;
+  const slope = lakeLevel + grade * inland + upper * 0.095;
+  return Math.min(slope, Math.max(-1.65, ridge)) + roughness;
+}
+
+function terrain(soil, detail, random) {
+  const trees = [],
+    stones = [];
+  // Dense rings under the windows, progressively larger steps across the water.
+  const vertices = [],
+    colors = [],
+    indices = [],
+    submerged = [];
+  const segments = 192;
+  const nearDistance = shorelineDistance(nearRadius, true);
+  const farDistance = shorelineDistance(farRadius, false);
+  const plant = (x, z, h) => {
+    const inland = nearDistance(x, z, Math.atan2(z, x), hypot(x, z));
+    if (inland > nearSetback) trees.push({ x, z, h, y: elevation(x, z, inland, true) });
+  };
+  // Frame the moonlit channel and the two ends of the corner window.
+  plant(-6, -10, 7);
+  plant(-2.7, -13, 5.7);
+  plant(0.3, -11.5, 3.2);
+  plant(6.95, -11.65, 6.6);
+  plant(8.4, -10.6, 3.6);
+  plant(10, -8, 7.3);
+  plant(12, -5.3, 4.6);
+  plant(13.8, -5.4, 2.3);
+  plant(14.4, -4.3, 3.0);
+  plant(10, 2.7, 5.8);
+  plant(12, 5, 6.6);
+  const rings = [];
+  const yAt = (index) => vertices[index * 3 + 1];
+  const snow = new THREE.Color(0x9faed0);
+  const gravel = new THREE.Color(0x586b83);
+  const amber = new THREE.Color(0xffb779);
+  const color = new THREE.Color();
+  for (let r = 5.7, step; r < 102; r += step) {
+    step = r < 29 ? 0.5 : r < 41 ? 4 : r < 84 ? 1.6 : 3;
+    const area = (2 * PI * r * step) / segments;
+    const near = r < 32;
+    const distance = near ? nearDistance : farDistance;
+    const row = vertices.length / 3;
+    rings.push({ r, row });
+    for (let i = 0; i < segments; i++) {
+      // Stagger rows to avoid visible spokes of trees across the lake.
+      const a = ((i + 0.33 * sin(row * 0.001 + i * 2.7)) * 2 * PI) / segments;
+      const x = r * cos(a),
+        z = r * sin(a);
+      const inland = distance(x, z, a, r);
+      const y = elevation(x, z, inland, near);
+      vertices.push(x, y, z);
+      const margin = y - lakeLevel;
+      // Scatter on mesh vertices so the coarse far shore still meets every trunk.
+      if (near) {
+        if (r > 10 && inland > nearSetback && random() < area * 0.08) {
+          const h = 0.72 + random() ** 2 * 2.8;
+          // Leave the two main window sight lines open.
+          const moon = z < -6 && Math.abs(x - 2.43 + (z + 5.1) * 0.36) < (-5.1 - z) * 0.25;
+          const east = x > 6 && Math.abs(z + 1.08) < (x - 5.16) * 0.22;
+          if (!moon && !east) trees.push({ x, y, z, h });
+        }
+        if (r > 7 && inland > 5 && random() < area * 0.065) {
+          const size = 0.09 + random() ** 3 * 0.53;
+          if (Math.max(Math.abs(x), Math.abs(z)) > 6 + size * 1.5) stones.push({ x, y, z, size });
+        }
+      } else if (inland > 7 && random() < area * 0.105) {
+        trees.push({ x, y, z, h: 2.1 + random() ** 2 * 4.3 });
+      }
+
+      const cover = THREE.MathUtils.clamp(
+        0.68 + noise.noise(x * 0.39, z * 0.39, 1) * 0.55 + noise.noise(x, z, 4) * 0.45,
+        0,
+        1,
+      );
+      color.set(0x1e2a41).lerp(snow, cover * THREE.MathUtils.smoothstep(margin, 0, 1));
+      if (!near) color.multiplyScalar(0.078).addScalar(0.003);
+      const beach = 1 - THREE.MathUtils.smoothstep(inland, 3.4, 6.1);
+      color.lerp(gravel, beach * (near ? 0.89 : 0.43));
+      color.multiplyScalar(1 + beach * noise.noise(x * 0.72, z * 0.72, 5.3) * 0.52);
+      // Light spilling from the windows onto the first few metres of snow.
+      const d = Math.max(Math.abs(x), Math.abs(z)) - 6;
+      if (d < 3 && ((z < -6 && x > -3) || (x > 6 && z < 1.5))) {
+        color.lerp(amber, 0.48 * Math.exp(-d * 1.05));
+      }
+      color.toArray(colors, row * 3 + i * 3);
+    }
+    if (!row) continue;
+    for (let i = 0; i < segments; i++) {
+      const b = row + i,
+        c = row + ((i + segments - 1) % segments);
+      const a = c - segments,
+        d = b - segments;
+      // Share the shoreline triangles so the shallow-water tint follows the bank.
+      const high = Math.max(yAt(a), yAt(b), yAt(c), yAt(d));
+      const low = Math.min(yAt(a), yAt(b), yAt(c), yAt(d));
+      if (high >= lakeLevel) indices.push(a, d, c, d, b, c);
+      if (low <= lakeLevel) submerged.push(a, d, c, d, b, c);
+    }
+  }
+  const cobbles = scatterCobbles(vertices, random);
+  // Bake soft contact shadows into the foreground once, without a shadow map.
+  for (const { x, z, h, size } of [...trees, ...stones, ...cobbles]) {
+    const center = hypot(x, z);
+    if (center > 25) continue;
+    const radius = size ? Math.max(0.36, size * 1.8) : h * 0.48;
+    for (const { r, row } of rings) {
+      if (Math.abs(r - center) > radius) continue;
+      for (let i = row * 3; i < (row + segments) * 3; i += 3) {
+        const distance = ((vertices[i] - x) ** 2 + (vertices[i + 2] - z) ** 2) / radius ** 2;
+        if (distance < 1) {
+          color
+            .fromArray(colors, i)
+            .multiplyScalar(1 - 0.86 * (1 - distance) ** 2)
+            .toArray(colors, i);
+        }
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  const water = new THREE.BufferGeometry();
+  water.setAttribute('position', geometry.attributes.position);
+  water.setIndex(submerged);
+  const ground = new THREE.Mesh(geometry, groundMaterial(soil, detail));
+  return { ground, water, trees, stones, cobbles };
+}
+
+function groundMaterial(soil, detail) {
+  // Restrict the pine litter to the high ground beside the lab. The entire
+  // shoreline uses neutral stone grain, including the shadows under trees.
+  return new THREE.ShaderMaterial({
+    vertexColors: true,
+    uniforms: { soil: { value: soil }, detail: { value: detail }, level: { value: lakeLevel } },
+    vertexShader: `
+      varying vec3 point;
+      varying vec3 tint;
+      void main() {
+        point = position;
+        tint = color;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D soil;
+      uniform sampler2D detail;
+      uniform float level;
+      varying vec3 point;
+      varying vec3 tint;
+      void main() {
+        float height = point.y - level;
+        float upland = smoothstep(1.5, 2.35, height) * (1. - smoothstep(8., 10.5, length(point.xz)));
+        float grain = texture2D(detail, point.xz * .58).r;
+        vec3 surface = mix(vec3(grain), texture2D(soil, point.xz * .2).rgb, upland);
+        float wet = 1. - smoothstep(.01, .13, height + .18 * (grain - .63));
+        gl_FragColor = vec4(tint * surface * (1. - .62 * wet), 1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+function lake(sky, detail, geometry) {
+  // Ripple the reflected view direction in world space. Only the distant
+  // skyline is sampled, so the water needs no render target or second pass.
+  const material = new THREE.ShaderMaterial({
+    uniforms: { sky: { value: sky }, detail: { value: detail } },
+    vertexShader: `
+      varying vec3 world;
+      varying float depth;
+      void main() {
+        world = (modelMatrix * vec4(position.x, 0., position.z, 1.)).xyz;
+        depth = world.y - position.y;
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+      }
+    `,
+    fragmentShader: `
+      #include <common>
+      uniform sampler2D sky;
+      uniform sampler2D detail;
+      varying vec3 world;
+      varying float depth;
+      void main() {
+        vec3 ray = normalize(world - cameraPosition);
+        vec2 p = world.xz;
+        float wave = texture2D(detail, p * vec2(.081, .49)).r - .63;
+        float chop = texture2D(detail, p * vec2(.44, .089)).r - .63;
+        vec3 reflected = reflect(ray, normalize(vec3(.082 * chop, 1., .096 * wave)));
+        vec2 uv = equirectUv(reflected);
+        // Bring the panorama's fir silhouettes into the far bank reflection.
+        float farBank = smoothstep(28., 45., length(p));
+        float trees = farBank * (1. - smoothstep(0., 5.5, depth + 1.4 * wave));
+        vec3 canopy = texture2D(sky, vec2(uv.x, .46 + .014 * depth + .05 * chop)).rgb;
+        vec3 light = mix(texture2D(sky, uv).rgb, canopy, trees * .93);
+        vec3 deep = light * vec3(.46, .50, .56) + vec3(.002, .009, .016);
+        vec3 shallow = vec3(.016, .055, .078) * (1. + wave + chop) + light * .24;
+        shallow *= (1. - .55 * farBank) * (.68 + .32 * smoothstep(0., .055, depth));
+        gl_FragColor = vec4(mix(shallow, deep, smoothstep(0., .28, depth + .12 * (wave + chop))), 1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const water = new THREE.Mesh(geometry, material);
+  water.name = 'Lake';
+  water.position.y = lakeLevel;
+  return water;
+}
+
+function rocks(stones, detail, shore = false) {
+  const geometry = new THREE.IcosahedronGeometry(1, shore ? 0 : 1);
+  const { position, normal } = geometry.attributes;
+  const colors = [];
+  const shade = new THREE.Color();
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    const light = 0.65 + normal.getY(i) * 0.35 - normal.getZ(i) * 0.25;
+    position.setY(i, y + 0.16 * sin(5 * position.getX(i) + position.getZ(i)));
+    const stone = y > 0.2 ? 0x8597b6 : 0x263852;
+    shade
+      .set(shore ? stone : y > 0.65 ? 0x98add0 : 0x25324a)
+      .multiplyScalar(light)
+      .toArray(colors, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const mesh = new THREE.InstancedMesh(
+    geometry,
+    new THREE.MeshBasicMaterial({ vertexColors: true, map: detail }),
+    stones.length,
+  );
+  const rock = new THREE.Object3D();
+  stones.forEach(({ x, y, z, size }, i) => {
+    rock.position.set(x, y, z);
+    const flatness = shore ? 0.45 + 0.32 * Math.abs(sin(x + z)) : 0.77;
+    rock.scale.set(size, size * flatness, size * 1.42);
+    rock.rotation.y = x * 3;
+    rock.updateMatrix();
+    mesh.setMatrixAt(i, rock.matrix);
+    if (shore) mesh.setColorAt(i, shade.setScalar(0.36 + 0.52 * Math.abs(cos(x * z))));
+  });
+  return mesh;
+}
+
+// Place clusters at mesh samples, so some stones break the surface and
+// others sit on the dry bank. One batch covers the full perimeter.
+function scatterCobbles(vertices, random) {
+  const stones = [];
+  for (let i = 0; i < vertices.length; i += 3) {
+    const x = vertices[i],
+      y = vertices[i + 1],
+      z = vertices[i + 2];
+    const margin = y - lakeLevel;
+    if (margin < -0.09 || margin > 0.57) continue;
+    const cluster = noise.noise(x * 0.33, z * 0.33, 5.3);
+    const far = hypot(x, z) > 32;
+    if (random() > (far ? 0.235 : 0.135) * (1 + cluster * 4)) continue;
+    const coarse = THREE.MathUtils.smoothstep(margin, 0, 0.5);
+    const size = (far ? 2.4 : 1) * (0.075 + (0.2 + 0.21 * coarse) * random() ** 2);
+    stones.push({ x, y, z, size });
+    if (size > 0.22) {
+      stones.push({ x: x + size, y: y - 0.04, z: z + size * 0.65, size: size * 0.52 });
+    }
+  }
+  return stones;
+}
+
+function forest(group, map, grove, trees, random) {
+  const material = new THREE.MeshBasicMaterial({
+    map,
+    alphaTest: 0.21,
+    alphaToCoverage: true,
+    side: THREE.DoubleSide,
+  });
+  const plane = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const crossed = plane
+    .clone()
+    .rotateY(PI / 2)
+    .scale(1, 1, 0.8);
+  const stands = Array.from({ length: 8 }, () => []);
+  const farMaterial = material.clone();
+  farMaterial.map = grove;
+  const near = trees.filter((t) => hypot(t.x, t.z) < 32);
+  const far = trees.filter((t) => hypot(t.x, t.z) >= 32);
+  const pines = new THREE.InstancedMesh(plane, material, near.length);
+  const woods = new THREE.InstancedMesh(plane, farMaterial, far.length);
+  const tree = new THREE.Object3D();
+  near.forEach(({ x, y, z, h }, i) => {
+    tree.position.set(x, y - 0.11, z);
+    tree.rotation.y = Math.atan2(x, z) + (random() - 0.5) * 0.54;
+    tree.scale.set(h * (0.34 + random() * 0.22), h, h * 0.52);
+    tree.updateMatrix();
+    const bearing = (Math.atan2(z, x) + PI) / (2 * PI);
+    pines.setMatrixAt(i, tree.matrix);
+    if (hypot(x, z) < 20)
+      stands[Math.floor(bearing * stands.length) % stands.length].push(tree.matrix.clone());
+  });
+  // Bury the outer trunks on sloping banks. Alternating the facing and
+  // width breaks up the repeated silhouette of each seven-tree cluster.
+  const shade = new THREE.Color();
+  far.forEach(({ x, y, z, h }, i) => {
+    const size = h * 1.14 + 1.12;
+    tree.position.set(x, y - 0.85, z);
+    tree.rotation.y = Math.atan2(x, z) + (i % 2) * PI;
+    tree.scale.set(size * (1.05 + random() * 0.56), size, 1);
+    tree.updateMatrix();
+    woods.setMatrixAt(i, tree.matrix);
+    woods.setColorAt(i, shade.setScalar(0.5 + 0.6 * THREE.MathUtils.smoothstep(hypot(x, z), 48, 96)));
+  });
+  pines.name = 'Near forest';
+  woods.name = 'Far forest';
+  group.add(pines, woods);
+
+  // Keep one silhouette at every distance. Only nearby stands need a second
+  // crossed layer. Hysteresis prevents repeated switches near the threshold.
+  for (const stand of stands) {
+    if (!stand.length) continue;
+    const branches = new THREE.InstancedMesh(crossed, material, stand.length);
+    stand.forEach((matrix, i) => branches.setMatrixAt(i, matrix));
+    branches.computeBoundingSphere();
+    const lod = new THREE.LOD();
+    lod.position.copy(branches.boundingSphere.center);
+    branches.position.copy(lod.position).negate();
+    lod.addLevel(branches, 0);
+    lod.addLevel(new THREE.Group(), 14, 0.1);
+    group.add(lod);
+  }
+}
+
+function createLandscape(sky, [fir, detail, grove, soil]) {
+  const group = new THREE.Group();
+  group.renderOrder = 1;
+  fir.colorSpace = grove.colorSpace = THREE.SRGBColorSpace;
+  soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
+  detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
+  let seed = 79;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const { ground, water, trees, stones, cobbles } = terrain(soil, detail, random);
+  ground.name = 'Shore';
+  group.add(ground, rocks(stones, detail), lake(sky, detail, water));
+  forest(group, fir, grove, trees, random);
+  group.add(rocks(cobbles, detail, true));
+  return group;
+}
+
+// The only openings in tools/observatory.py are the north and east windows.
+// Include the frames so even a sliver of glass keeps the landscape visible.
+const windows = [
+  new THREE.Box3(new THREE.Vector3(-3.1, 0.6, -6), new THREE.Vector3(6, 4, -5.7)),
+  new THREE.Box3(new THREE.Vector3(5.7, 0.6, -6), new THREE.Vector3(6, 4, 1.6)),
+];
+const frustum = new THREE.Frustum();
+const projection = new THREE.Matrix4();
+
+function seesWindows(camera) {
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(
+    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+  );
+  return windows.some((box) => frustum.intersectsBox(box));
+}
+
+export function installLandscape(scene, sky, textures, invalidate) {
+  const dome = createSky(sky);
+  const outside = new THREE.Group();
+  outside.renderOrder = 2;
+  outside.add(dome);
+  scene.add(outside);
+
+  let started = false;
+  return (camera) => {
+    outside.visible = seesWindows(camera);
+    if (!outside.visible) return;
+    dome.position.copy(camera.position);
+    if (started) return;
+    started = true;
+    Promise.all([
+      textures.loadAsync('/models/fir.webp'),
+      textures.loadAsync('/models/scree.webp'),
+      textures.loadAsync('/models/grove.webp'),
+      textures.loadAsync('/models/ground.webp'),
+    ])
+      .then((maps) => {
+        outside.add(createLandscape(sky, maps));
+        invalidate();
+      })
+      .catch((error) => console.warn('Using the twilight panorama only', error));
+  };
+}

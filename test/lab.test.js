@@ -12,6 +12,50 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
+test('the chair and sofa cushions clear the frame and each other', () => {
+  // A vertical ray should leave each solid before entering the next one.
+  function layers(x, z, expected) {
+    const ray = new Raycaster(new Vector3(x, 0.1, z), new Vector3(0, 1, 0), 0, 1.3);
+    const hits = ray.intersectObject(scene);
+    assert.deepEqual(
+      hits.map(hit => [hit.object.name, Math.sign(hit.face.normal.y)]),
+      expected.flatMap(name => [[name, -1], [name, 1]]),
+      `layers at ${x}, ${z}`,
+    );
+  }
+
+  const wood = 'Architecture', fabric = 'Furnishings';
+  for (const [center, count] of [[-0.26, 1], [3.68, 3]]) {
+    const half = count * 0.89 / 2;
+    for (const side of [-1, 1]) {
+      layers(4.97, center + side * (half + 0.075), [wood, fabric, wood, fabric]);
+    }
+    layers(4.84, center - half + 0.32, [wood, fabric, fabric]); // Throw pillow
+    layers(5.22, center - 0.014, [wood, fabric, fabric]); // Back cushion
+  }
+});
+
+test('all four curtains gather inside their brass rings', () => {
+  const brass = scene.getObjectByName('Brass');
+  const cloth = shell.geometry.attributes.position;
+  for (const [x, z] of [[-2.92, -5.45], [4.9, -5.45], [5.46, 1.51], [5.46, -4.9]]) {
+    // Probe the middle of a flat inner facet, where the opening is narrowest.
+    const angle = Math.PI / 36;
+    const center = new Vector3(x, 1.46, z);
+    const ray = new Raycaster(center, new Vector3(Math.cos(angle), 0, Math.sin(angle)), 0, 0.25);
+    const opening = ray.intersectObject(brass)[0].distance;
+    for (const height of [1.436, 1.484]) {
+      let extent = 0;
+      for (let i = 0; i < cloth.count; i++) {
+        if (Math.abs(cloth.getY(i) - height) > 1e-5) continue;
+        const r = Math.hypot(cloth.getX(i) - x, cloth.getZ(i) - z);
+        if (r < 0.3) extent = Math.max(extent, r);
+      }
+      assert.ok(extent > 0 && extent < opening, `curtain at ${x}, ${height}, ${z}`);
+    }
+  }
+});
+
 test('each library cupboard has two vertical brass pulls beside the center seam', () => {
   const brass = scene.getObjectByName('Brass');
   for (let bay = 0; bay < 5; bay++) {
@@ -24,6 +68,25 @@ test('each library cupboard has two vertical brass pulls beside the center seam'
         assert.ok(ray.intersectObject(brass).length, `missing pull at ${origin.toArray()}`);
       }
     }
+  }
+});
+
+test('the armillary cabinet has two paneled doors flanking three drawers', () => {
+  const brass = scene.getObjectByName('Brass');
+  function front(object, x, height) {
+    const ray = new Raycaster(new Vector3(x, height, 4.7), new Vector3(0, 0, 1), 0, 0.35);
+    return ray.intersectObject(object)[0]?.point.z;
+  }
+  for (const side of [-1, 1]) {
+    // The raised panel should sit just ahead of the frame across the door.
+    const door = 3.4 + side * 0.586;
+    const frame = front(shell, door, 0.83);
+    for (const offset of [-0.18, 0, 0.18]) {
+      const relief = frame - front(shell, door + offset, 0.47);
+      assert.ok(relief > 0 && relief < 0.02);
+    }
+    for (const height of [0.58, 0.73]) assert.ok(front(brass, 3.4 + side * 0.341, height));
+    for (const height of [0.199, 0.47, 0.741]) assert.ok(front(brass, 3.4 + side * 0.075, height));
   }
 });
 
@@ -79,6 +142,26 @@ test('the wall trim has a single exposed surface along the paneling and at corne
     for (const side of [-1, 1]) probe([side * 5.7, height, 4], [side, 0, 0]);
   }
   for (const side of [-1, 1]) probe([side * 5.83, 1, 5.85], [0, -1, 0]);
+});
+
+test('both ends of the optical table have bronze and brass rails and brass studs', () => {
+  const [left, back, right, front] = shell.userData.table;
+  for (const x of [left, right]) {
+    const inward = new Vector3(-Math.sign(x), 0, 0);
+    function finish(height, z) {
+      const origin = new Vector3(x, height, z).addScaledVector(inward, -0.05);
+      return new Raycaster(origin, inward, 0, 0.06).intersectObject(scene)[0]?.object.name;
+    }
+    const center = (back + front) / 2;
+    for (const z of [back + 0.01, center, front - 0.01]) {
+      assert.equal(finish(0.758, z), 'Bronze');
+      assert.equal(finish(0.916, z), 'Brass');
+    }
+    for (let i = 0; i < 8; i++) {
+      assert.equal(finish(0.84, center + (i - 3.5) * 0.32), 'Brass');
+    }
+    assert.equal(finish(0.84, center), 'Architecture');
+  }
 });
 
 test('the Blender export supplies both texture layers, lit furnishings and live display surfaces', () => {
