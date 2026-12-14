@@ -12,6 +12,27 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
+test('all four curtains gather inside their brass rings', () => {
+  const brass = scene.getObjectByName('Brass');
+  const cloth = shell.geometry.attributes.position;
+  for (const [x, z] of [[-2.92, -5.45], [4.9, -5.45], [5.46, 1.51], [5.46, -4.9]]) {
+    // Probe the middle of a flat inner facet, where the opening is narrowest.
+    const angle = Math.PI / 36;
+    const center = new Vector3(x, 1.46, z);
+    const ray = new Raycaster(center, new Vector3(Math.cos(angle), 0, Math.sin(angle)), 0, 0.25);
+    const opening = ray.intersectObject(brass)[0].distance;
+    for (const height of [1.436, 1.484]) {
+      let extent = 0;
+      for (let i = 0; i < cloth.count; i++) {
+        if (Math.abs(cloth.getY(i) - height) > 1e-5) continue;
+        const r = Math.hypot(cloth.getX(i) - x, cloth.getZ(i) - z);
+        if (r < 0.3) extent = Math.max(extent, r);
+      }
+      assert.ok(extent > 0 && extent < opening, `curtain at ${x}, ${height}, ${z}`);
+    }
+  }
+});
+
 test('stacked books show their spines toward the room and pages on the opposite edge', () => {
   // Cast through each book at mid-height, clear of its top and bottom covers.
   function stack(x, z, base, count, dx, dz) {

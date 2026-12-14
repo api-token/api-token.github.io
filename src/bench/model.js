@@ -3,7 +3,8 @@ import { softboxes } from '../softboxes.js';
 import { customPart } from '../mechanics/cad.js';
 import { gridMaterial } from '../mechanics/gridMaterial.js';
 import { matchesModel } from './mountingPoints.js';
-import { aperturePose, stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
+import { addOpticalHead } from './opticalHeads.js';
+import { stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
 
 export const scale = 0.004;
 export const tableHeight = 1.006;
@@ -34,39 +35,16 @@ const upAxes = [
   [0, 0, -1],
 ];
 
-const barrel = new THREE.CylinderGeometry(1, 1, 1, 48).rotateZ(-Math.PI / 2);
-const anodized = metal(0x252b34);
-const red = metal(0xc32e21, 0.35);
-const lit = new THREE.MeshBasicMaterial({ color: 0xff4129 });
-
-// A simulated laser insert belongs to the aperture, independent of whether
-// its surrounding mount is illustrated, loaded from STEP or still loading.
-function addLaser(group, part, assembly) {
-  const { top, opening } = assembly;
-  const pose = aperturePose(part.cad, assembly);
-  const radius = opening / 2;
-  const body = Math.max(radius, Math.min(15, top.part.diameter / 2));
-  const angle = rad(pose.angle);
-  function section(front, back, r, material) {
-    const mesh = new THREE.Mesh(barrel, material);
-    mesh.scale.set(front - back, r, r);
-    mesh.rotation.y = angle;
-    const x = (front + back) / 2;
-    mesh.position.set(pose.x + x * Math.cos(angle), pose.height, pose.z - x * Math.sin(angle));
-    mesh.userData.index = top.index;
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
+// Keep glass, sensor windows, markings and status lights legible during inspection.
+const focused = new WeakMap();
+function focusedFinish(material) {
+  if (!material.emissive || material.transparent) return material;
+  if (!focused.has(material)) {
+    const tint = material.clone();
+    tint.emissive.add(new THREE.Color(0x542707));
+    focused.set(material, tint);
   }
-  // The output window ends exactly at the plane where rays originate.
-  section(0, -0.5, Math.min(radius, part.width / 2), part.power > 0 ? lit : anodized);
-  section(-0.5, -12, radius, cadBlack);
-  section(-12, -16, body, cadSteel);
-  section(-16, -64, body * 0.96, anodized);
-  section(-19, -25, body, red);
-  for (const x of [-47, -51, -55, -59]) section(x, x - 2, body, cadBlack);
-  section(-64, -68, body, cadBlack);
-  section(-68, -72, body * 0.48, cadSteel);
-  section(-72, -73, body * 0.31, part.power > 0 ? lit : anodized);
+  return focused.get(material);
 }
 
 function imported(part, models, skip = 0) {
@@ -74,10 +52,10 @@ function imported(part, models, skip = 0) {
   group.userData.part = part.id;
   const assembly = stack(part.cad);
   const { items, top } = assembly;
-  if (part.type === 'laser') addLaser(group, part, assembly);
+  const integrated = addOpticalHead(group, part, assembly);
   const skipped = new Set();
   for (const [i, item] of items.entries()) {
-    if (i < skip) continue;
+    if (i < skip || (item === top && integrated)) continue;
     const model = models.get(item.code);
     const tap = tapAt(part.cad, i);
     if (skipped.has(item.parentIndex) || (model && tap && !matchesModel(model, tap))) {
@@ -95,6 +73,7 @@ function imported(part, models, skip = 0) {
       );
       // Both halves of a stage and every copy in a rod pack belong to one item.
       mesh.userData.index = i;
+      mesh.userData.optic = item === top && !!part.type && part.type !== 'hardware';
       mesh.castShadow = mesh.receiveShadow = true;
       if (tap) {
         const mount =
@@ -268,7 +247,7 @@ export function createBoard(room, models) {
     for (const mesh of mounted.get(id)?.children ?? []) {
       if (mesh.userData.index !== index) continue;
       highlighted.set(mesh, mesh.material);
-      mesh.material = focusMaterial;
+      mesh.material = mesh.userData.optic ? focusedFinish(mesh.material) : focusMaterial;
     }
   }
 
@@ -318,9 +297,10 @@ export function createBoard(room, models) {
     group.updateMatrixWorld();
   }
 
-  function shapeKey({ cad, type, width, power }) {
+  function shapeKey({ cad, type, width, power, axis, opening, focal }) {
     const laser = type === 'laser' && [width, power > 0];
-    return JSON.stringify([cad, laser, cad.codes.map((code) => models.get(code)?.geometry.id)]);
+    const geometry = cad.codes.map((code) => models.get(code)?.geometry.id);
+    return JSON.stringify([cad, type, laser, axis, opening, focal < 0, geometry]);
   }
   function highlight(p, valid = true, seat = null) {
     overlay.clear();
