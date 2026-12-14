@@ -398,6 +398,83 @@ for (const metric of [true, false]) {
       ),
     };
   }
+  // The original MVS bases have a fifth counterbore on one edge.
+  const mvsSmall = [...grid(row, both(h)), ...grid(both(h), row)];
+  for (const [code, origin, height, fifth, dx = 0, dz = 0] of [
+    ['MVS005', metric ? [24.68775, 0.99354, 14.77393] : [30.5, -8, -17], 63, [0, p]],
+    ['MVS010', [90.01121, 0, 95.06726], metric ? 99.5 : 100.16243, [p, 0]],
+    [
+      'MVS05',
+      metric ? [39.10619, 19.52375, 73.10496] : [29.16538, 19.76474, 74.31221],
+      metric ? 63.16229 : 63,
+      null,
+      0,
+      0.1,
+    ],
+    [
+      'MVS1',
+      metric ? [30.5, 0, 30.5] : [-14.11165, 124.09053, 89.50592],
+      99.5,
+      null,
+      metric ? 0.0001 : -0.0001,
+    ],
+  ]) {
+    add(
+      code,
+      'Manual vertical translation stage',
+      origin,
+      fifth
+        ? { pattern: pattern([...square(p), fifth], '5 counterbores') }
+        : rectangle(2, 2, 'counterbores'),
+      [...taps(thirteen, height, large, dx, dz), ...taps(mvsSmall, height, small, dx, dz)],
+      code === 'MVS1' && !metric ? { rotateX: 180 } : undefined,
+    );
+  }
+
+  // The rear slots sit one pitch behind the first column of platform taps.
+  const jackRow = [0, -p, p, -2 * p, 2 * p];
+  for (const [code, rear, bottom] of [
+    ['MLJ050', -47.4, 0],
+    ['MLJ150', -61.9, 0],
+    ['MLJ250', -50, -0.15],
+  ]) {
+    add(
+      code,
+      'Motorized lab jack',
+      [rear + 2 * p, bottom, 0],
+      rectangle(4, 4),
+      taps(grid(jackRow, jackRow), 65, large, p),
+    );
+  }
+
+  // The slots run 6 mm along the travel axis on 75 mm centers. Center the
+  // pattern so the inch pitch fits through five slots. Longer beds use M6.
+  const ltsRow = [0, -p, p, 2 * p];
+  for (const [code, origin, intervals, height, dz] of [
+    ['LTS150', [-10, 0, 138], 1, metric ? 40.5 : 40.2, metric ? -12.59682 : -14.1],
+    ['LTS150C', [-10, 0, 138], 1, 40.5, metric ? -12.59682 : -19.28439],
+    ['LTS300', [-10, 0, 203], 2, 40.5, metric ? -10.18664 : -14.72014],
+    ['LTS300C', [-10, 0, 203], 2, 40.5, metric ? -10.18664 : -14.72014],
+    ['LTS450C', [414.67809, 353.33926, 314.63306], 3, 45.5, metric ? 212.3316 : 213.47508],
+    ['LTS600C', [779.99947, 1091.13921, 1448.2801], 4, 45.5, metric ? 137.81417 : 139.80554],
+  ]) {
+    const spacing = intervals > 2 ? 75 : 3 * p;
+    const slots = Array.from({ length: 2 * intervals + 1 }, (_, i) => (i - intervals) * spacing);
+    add(
+      code,
+      'Motorized linear translation stage',
+      origin,
+      {
+        pattern: {
+          offsets: grid([0], slots),
+          thread: intervals > 2 ? 'M6' : large,
+          label: slots.length + ' bolts · ' + +spacing.toFixed(1) + ' mm apart',
+        },
+      },
+      taps(grid(ltsRow, ltsRow), height, large, 0, dz),
+    );
+  }
+
   add(
     'MT401',
     'MT series base plate',
@@ -458,6 +535,15 @@ for (const metric of [true, false]) {
     lx,
     taps([...grid([0], row), ...square(h)], 38, large, -0.012),
   );
+  // LXAH1/M omits the base in the supplied assembly.
+  if (!metric)
+    add(
+      'LXAH1',
+      '25 mm single-axis translation stage',
+      [17.86588, -9.30698, -2.7581],
+      lx,
+      taps(lxX, 25.0006, large, -0.03772, 0.00343),
+    );
   add('LX410V', '25 mm vacuum translation stage', [0, -10.033, 0], lx, taps(lxX, 25, large));
 
   // XR slots open outwards along X. Use one verified table position in each

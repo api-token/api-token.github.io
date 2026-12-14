@@ -32,7 +32,9 @@ test('each stage pattern reserves a complete set of distinct board holes at ever
         holes.every(({ x, y }) => x % 25 === 0 && y % 25 === 0),
         code,
       );
-      assert.ok(validLayout([stage]), code);
+      // The LTS600C spans 600 mm across a deck with 575 mm between outer rows.
+      const tooLong = code.startsWith('LTS600C') && angle % 180 === 0;
+      assert.equal(validLayout([stage]), !tooLong, code);
     }
   }
 });
@@ -237,4 +239,55 @@ test('MT1-Z7 uses both inch base screws and retains the narrower STEP carriage g
   assert.equal(attach(part('MT401/M'), part('MT1-Z7')), null);
   assert.equal(attach(stage, part('RP005')), null);
   assert.equal(stack(attach(stage, part('TR2')).cad).top.y, 30.734);
+});
+
+test('LXAH1 seats a post on the offset carriage and uses all four counterbores', () => {
+  assert.equal(stack(attach(part('MB1218'), part('LXAH1')).cad).top.pair.holes.length, 4);
+  const { top } = stack(attach(part('LXAH1'), part('TR2')).cad);
+  assert.deepEqual([top.x, top.y, top.z], [-0.03772, 25.0006, 0.00343]);
+});
+
+test('vertical stages use every base screw and support four-bolt rotation stages', () => {
+  for (const suffix of ['', '/M']) {
+    const board = part(suffix ? 'MB3030/M' : 'MB1218');
+    for (const [code, count, height] of [
+      ['MVS005', 5, 63],
+      ['MVS010', 5, suffix ? 99.5 : 100.16243],
+      ['MVS05', 4, suffix ? 63.16229 : 63],
+      ['MVS1', 4, 99.5],
+      ['MLJ050', 4, 65],
+      ['MLJ150', 4, 65],
+      ['MLJ250', 4, 65],
+    ]) {
+      const stage = part(code + suffix);
+      assert.equal(stack(attach(board, stage).cad).top.pair.holes.length, count, code);
+      const { top } = stack(attach(stage, part('RP01' + suffix)).cad);
+      assert.equal(top.y, height, code);
+      assert.equal(top.pair.holes.length, 4, code);
+      if (code.startsWith('MLJ')) assert.equal(top.x, suffix ? 25 : 25.4, code);
+      else assert.ok(attach(stage, part('LMR1' + suffix)), code);
+    }
+  }
+});
+
+test('LTS beds reserve every slot independently of the carriage thread', () => {
+  for (const suffix of ['', '/M']) {
+    for (const [code, count] of [
+      ['LTS150', 3],
+      ['LTS150C', 3],
+      ['LTS300', 5],
+      ['LTS300C', 5],
+      ['LTS450C', 7],
+      ['LTS600C', 9],
+    ]) {
+      const stage = part(code + suffix);
+      const metricBase = suffix || count > 5;
+      const board = part(metricBase ? 'MB7575/M' : 'MB2436');
+      const { holes } = stack(attach(board, stage).cad).top.pair;
+      assert.equal(holes.length, count, code);
+      assert.equal(+(holes[1].z - holes[0].z).toFixed(1), metricBase ? 75 : 76.2, code);
+      assert.ok(attach(stage, part(suffix ? 'TR30/M' : 'TR2')), code);
+      assert.equal(attach(stage, part(suffix ? 'TR2' : 'TR30/M')), null, code);
+    }
+  }
 });
