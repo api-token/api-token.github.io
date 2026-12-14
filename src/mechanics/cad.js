@@ -59,7 +59,9 @@ export function datum(part, info) {
   if (part.origin) return part.origin;
   const bore = info.bores.find(
     (b) =>
-      b.a[1] <= info.min[1] + 1.2 && Math.abs(b.a[1] - b.b[1]) > 3 && threads[part.base].bores.includes(b.d),
+      b.a[1] <= info.min[1] + 1.2 &&
+      Math.abs(b.a[1] - b.b[1]) > 3 &&
+      threads[part.base].bores.some((d) => Math.abs(d - b.d) < 0.001),
   );
   if (!bore) throw Error('Could not locate the mounting face.');
   return [bore.a[0], info.min[1], bore.a[2]];
@@ -89,28 +91,33 @@ export function faceBores(info) {
   return options;
 }
 
-export function customPart(info, entry, exit) {
+export function mountingFrame(entry, exit) {
   const up = new THREE.Vector3(0, 1, 0);
   const normal = new THREE.Vector3().setComponent(entry.axis, -entry.side);
   const rotation = new THREE.Quaternion().setFromUnitVectors(normal, up);
   const local = (v) =>
     new THREE.Vector3(...v).sub(new THREE.Vector3(...entry.point)).applyQuaternion(rotation);
-  const lo = local(info.min),
-    hi = local(info.max);
   const sockets = [];
   if (exit) {
-    if (exit.axis !== entry.axis || exit.side === entry.side || exit.index === entry.index)
+    if (exit.axis !== entry.axis || exit.side === entry.side ||
+        (entry.index !== undefined && exit.index === entry.index))
       throw Error('Choose a separate tap on the opposite face.');
     const { x, y, z } = local(exit.point);
+    if (y <= 0.001) throw Error('Check the height of the top tap.');
     sockets.push({ x, y, z, type: exit.type, label: 'Confirmed tap' });
   }
+  return { kind: 'custom', origin: entry.point, rotation, base: entry.type, sockets };
+}
+
+export function customPart(info, entry, exit) {
+  const frame = mountingFrame(entry, exit);
+  const bounds = new THREE.Box3(new THREE.Vector3(...info.min), new THREE.Vector3(...info.max));
+  bounds.translate(new THREE.Vector3(...frame.origin).negate());
+  bounds.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(frame.rotation));
+  const { min: lo, max: hi } = bounds;
   return {
-    kind: 'custom',
+    ...frame,
     name: info.title || info.code,
-    origin: entry.point,
-    rotation,
-    base: entry.type,
-    sockets,
     bounds: [
       Math.max(Math.abs(lo.x), Math.abs(hi.x)),
       Math.max(Math.abs(lo.z), Math.abs(hi.z)),

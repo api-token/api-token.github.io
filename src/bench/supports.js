@@ -1,0 +1,416 @@
+export const supports = {};
+
+const large = ['M6', '1/4-20'];
+const small = ['M4', '8-32'];
+const mini = ['M3', '4-40'];
+const counterbore = (threads = large) => ({ type: 'counterbore', threads });
+const stud = (thread) => ({ type: 'stud', thread, label: thread + ' stud' });
+
+// One slot over a board tap, with the center mounting hole along local +X.
+// The STEP datum below is the underside at the *mounting hole*, before
+// offsetting to the slot. Several drawings put the counterbore on +Z.
+function plate(code, center, height, distance, rotationXYZ, pitch = 0, hole = counterbore()) {
+  const origin = [...center];
+  origin[rotationXYZ?.[1] === 90 ? 2 : 0] -= distance;
+  const sockets = [];
+  function add(dx, dz, fit) {
+    const label = dx || dz ? [dx, dz].join(', ') + ' mm' : 'Center';
+    sockets.push({ x: distance + dx, y: height, z: dz, label, ...fit });
+  }
+  if (hole) {
+    add(0, 0, hole);
+    if (pitch) for (const z of [-pitch, pitch]) add(0, z, hole);
+  }
+  supports[code] = {
+    kind: 'base',
+    name: 'Slotted mounting base',
+    slot: true,
+    origin,
+    rotationXYZ,
+    sockets,
+  };
+  return add;
+}
+
+const downZ = [90, 0, 0];
+const alongZ = [0, 90, 0];
+for (const [code, center, height, rotation] of [
+  ['BA1', [0, 0, 0.381], 9.525, downZ],
+  ['BA1/M-P5', [0, -5, 0], 10],
+  ['BA1L', [0, 0, 0], 9.525],
+  ['BA1R', [-7.44255, -9.25538, -2.54963], 9.525, downZ],
+  ['BA1R/M', [0, -5, 0], 10],
+  ['BA1S', [18.6232, -1.83745, 4.89573], 9.525, downZ],
+  ['BA1S/M', [-6.21749, 14.99007, 6.57145], 10.0076, downZ],
+  ['BA1SL', [56.89591, 44.11794, 60.695], 9.525, downZ],
+  ['BA1SL/M', [53.1657, 45.01372, 63.79609], 10, downZ],
+  ['BA1SR', [16.00964, -2.01783, 2.30508], 9.525, downZ],
+  ['BA1SR/M', [17.78, 0, 0], 10.0076],
+  ['BA1SV', [17.78, 0, 0], 9.525, downZ],
+  ['BA1SV/M', [17.78, -5, 0], 10],
+  ['BA1V', [0, 0, 0.381], 9.525, downZ],
+  ['BA1V/M', [0, -5, 0], 10],
+])
+  plate(code, center, height, 25, rotation);
+
+// BA2A1 and A2 are counterbored from beneath. Only A3 is tapped.
+// The small dowel holes and the BA2R rail alignment holes are not post seats.
+for (const [code, center, height, hole] of [
+  ['BA2', [-49.06301, 2.52584, 0.5746], 9.525],
+  ['BA2/M', [0, -5.1905, 0], 10],
+  ['BA2R', [0, -0.381, 25.4], 9.525],
+  ['BA2R/M', [0, -5.1905, 0], 10],
+  ['BA2A1', [16.81593, -32.56622, 9.00531], 12.5, counterbore(small)],
+  ['BA2A1/M', [13.90643, -22.19065, 3.49161], 12.5, counterbore(small)],
+  ['BA2A2', [3.82768, -32.75486, 15.9872], 12.5],
+  ['BA2A2/M', [-8.29863, -2.00545, 1.49539], 12.5],
+  ['BA2A3', [-14.66167, -0.23785, 3.58425], 12.7, { type: '8-32' }],
+  ['BA2A3/M', [5.15557, -13.89019, 2.47011], 12.5, { type: 'M4' }],
+  ['BA3', [-0.78333, -2.94678, -0.82023], 9.525],
+  ['BA3/M', [0, -5, 0], 10],
+]) {
+  const metric = code.endsWith('/M');
+  const rotation = metric && code.startsWith('BA2') ? alongZ : undefined;
+  const spacing = code === 'BA2R/M' ? 12.5 : 12.4968;
+  plate(code, center, height, metric ? 25 : 25.4, rotation, metric ? spacing : 12.7, hole);
+}
+supports.BA2V = supports.BA2R;
+supports['BA2V/M'] = supports['BA2/M'];
+for (const code of ['BA1', 'BA1S', 'BA1S/M', 'BA2', 'BA2/M'])
+  supports[code + '-P5'] = supports[code];
+
+// Keep the adjustable stud at the supplied CAD position.
+plate('BA2T2', [-80.91741, 0, 25.4], 9.525, 25.4, undefined, 0, stud('1/4-20'));
+plate('BA2T2/M', [37.4904, 25, 0], 10, 24.9904, [-90, 0, 0], 0, stud('M6'));
+
+for (const [code, center] of [
+  ['BA2L', [-11.10003, 4.49979, -0.43533]],
+  ['BA2L/M', [-8.0906, 2.97841, -1.15111]],
+  ['BA4', [-18.81021, 19.17273, -6.33535]],
+  ['BA4/M', [11.98432, -16.64664, 1.5886]],
+]) {
+  const metric = code.endsWith('/M');
+  const wide = code.startsWith('BA4');
+  const p = metric ? 12.5 : 12.7;
+  const add = plate(code, center, metric ? 10 : 9.525, (wide ? 4 : 3) * p, undefined, p);
+  for (const x of [-p, p]) {
+    for (const z of [0, -p, p]) {
+      add(x, z, counterbore());
+      // The four outside corners on the imperial plate are 6-32.
+      if (metric || !z) add(2 * x, z, { type: metric ? 'M4' : '8-32' });
+    }
+    if (wide)
+      for (const z of [-2 * p, -p, 0, p, 2 * p]) add(z, 2 * x, { type: metric ? 'M6' : '1/4-20' });
+  }
+}
+
+// BA2S5 has plain center through holes. S6–8 recess the screw head underneath.
+// All four have six tapped holes on either side of the center row.
+for (const [code, center, height] of [
+  ['BA2S5', [-6.52829, -2.84095, 3.21794], 6.35],
+  ['BA2S5/M', [-5.49387, -13.03508, 9.6318], 6.25],
+  ['BA2S6', [-6.17601, -8.91103, 4.99892], 12.7],
+  ['BA2S6/M', [-4.2329, -8.36564, 3.67098], 12.5],
+  ['BA2S7', [-11.23353, -17.71072, 9.33199], 25.4],
+  ['BA2S7/M', [-0.55438, -23.28732, 7.62129], 25],
+  ['BA2S8', [-5.99826, -38.42786, 12.01613], 50.8],
+  ['BA2S8/M', [-11.27034, -46.2677, 20.39617], 50],
+]) {
+  const metric = code.endsWith('/M');
+  const p = metric ? 12.4968 : 12.7;
+  const add = plate(code, center, height, 2 * p, undefined, p, height < 7 ? null : counterbore());
+  for (const x of [p, -p])
+    for (const z of [0, -p, p]) add(x, z, { type: metric ? 'M6' : '1/4-20' });
+}
+
+plate('PB1', [23.60306, 28.04763, 48.13526], 10.16, 25.273);
+plate('PB2', [25.74994, 21.73049, 47.25511], 12.7, 25, undefined, 0, { type: '1/4-20' });
+plate('PB2/M', [21.43353, 25.20188, 47.17441], 12.7, 25, undefined, 0, { type: 'M6' });
+
+// The fork holds a foot against the table, so the socket is at y=0.
+// Put the opening at +Z to keep the short PH20E/M and PH082E knobs
+// pointing away from the fork. Datum is the screw axis at the heel plane.
+function fork(code, pedestal, origin, z, rotationXYZ = [0, 180, 0], x = 0) {
+  const captive = /^CF\d+C/.test(code);
+  supports[code] = {
+    kind: captive ? 'fork' : 'base',
+    name: 'Pedestal clamping fork',
+    ...(captive ? { base: code.includes('/M') ? 'M6' : '1/4-20', captive } : { slot: true }),
+    origin,
+    rotationXYZ,
+    sockets: [{ x, y: 0, z, type: 'fork', pedestal, label: pedestal + ' pedestal' }],
+  };
+}
+
+// A fixed position within the slot for loose screws. The captive versions
+// use the screw as supplied, including small offsets from the slot centerline.
+fork('CF038-P5', 'CF', [-53.53948, 4.64338, 29.05857], 30);
+fork('CF125', 'CF', [0, -6.604, 50], 50);
+fork('CF125-P5', 'CF', [-8.31215, -33.81125, 40.0787], 50);
+fork('CF175', 'CF', [-39.41458, 3.19478, 5.22832], 50, [90, 180, 0]);
+fork('CF038C-P5', 'CF', [12.89372, 5.0397, -0.53886], 35.814);
+fork('CF038C/M-P5', 'CF', [12.89372, 5.0397, -0.53886], 35.814);
+fork('CF125C', 'CF', [-0.1905, -6.604, 41.72059], 41.72059, undefined, -0.1905);
+fork('CF125C/M', 'CF', [0, -6.604, 41.7195], 41.7195);
+fork('CF125C/M-P5', 'CF', [-0.3655, -6.604, 41.72353], 41.72353, undefined, -0.3655);
+fork('CF175C', 'CF', [-0.1905, -6.604, 10.44024], 49.11704, undefined, -0.1905);
+fork('CF175C/M', 'CF', [-0.3655, -6.604, 10.44248], 49.11928, undefined, -0.3655);
+fork('PF85B', 'PF', [-84.95089, -8.06467, 62.7912], 50);
+fork('PF125B', 'PF', [-57.30534, -1.83933, 38.89361], 50);
+fork('PF175B', 'PF', [0, -0.762, 50], 50);
+fork('PF175', 'PF', [-4.57904, -36.88645, 24.00808], 50);
+fork('MSC2', 'MSC', [0, 0, -13.286], 25, [0, 0, 0]);
+fork('SCF1', 'SCF', [0, 15.64, 0], 25, [90, 180, 0]);
+for (const code of ['CF175', 'CF125C', 'CF175C', 'CF175C/M', 'PF85B', 'PF125B', 'PF175B'])
+  supports[code + '-P5'] = supports[code];
+
+function adapter(code, pedestal, origin, length, top, rotationXYZ) {
+  supports[code] = {
+    kind: 'adapter',
+    name: 'Pedestal base adapter',
+    pedestal,
+    origin,
+    length,
+    rotationXYZ,
+    sockets: [{ x: 0, y: length, z: 0, label: 'Center', ...top }],
+  };
+}
+
+adapter('MBE1', 'MSC', [0, 0, 0], 6.35, counterbore(mini));
+for (const suffix of ['', '/M']) {
+  const metric = !!suffix;
+  const thread = metric ? 'M6' : '1/4-20';
+  const type = metric ? 'M4' : '8-32';
+  const be = metric ? [-13.68996, -15.38052, 16.07709] : [-10.51928, -8.15323, 9.49385];
+  const pb = metric ? [16.57901, 18.71917, 36.20423] : [17.21913, 19.07814, 35.62257];
+  // Studs project into the next part. Use the shoulder for the stack height.
+  adapter('BE1' + suffix, 'CF', [0, -4.699, 0], 4.699, stud(thread));
+  supports['BE1' + suffix + '-P5'] = supports['BE1' + suffix];
+  adapter('BE1R' + suffix, 'CF', [0, -0.254, 0], 4.699, stud(thread));
+  adapter('BE1T' + suffix, 'CF', be, 4.699, { type: thread });
+  supports['BE1T' + suffix].base = thread;
+  adapter('PB4' + suffix, 'PF', pb, 6.096, stud(thread));
+  adapter(
+    'PB4R' + suffix,
+    'PF',
+    [metric ? 0 : -17.99812, 0, -6.096],
+    6.096,
+    stud(thread),
+    [-90, 0, 0],
+  );
+  adapter('SBE1' + suffix, 'SCF', [0, 0, 0], metric ? 12.5 : 12.7, { type });
+  supports['SBE1' + suffix].base = type;
+  adapter('SBE2' + suffix, 'SCF', [0, 0, 0], metric ? 25 : 25.4, { type });
+  supports['SBE2' + suffix].base = thread;
+  const length = metric ? 12.5 : 12.7;
+  adapter('RS05PC' + suffix, 'CF', [0, -length / 2, 0], length, counterbore());
+  supports['RS05PC' + suffix].name = 'Ceramic pedestal post';
+}
+
+// The AI reducers have a tapped socket at each end, large end on +Y
+// in the STEP. The AS adapters have a fixed stud above the shoulder.
+for (const [code, base, thread, bottom, length] of [
+  ['AI6M4M', 'M6', 'M4', 6.35, 12.7],
+  ['AI6M8E', 'M6', '8-32', 6.35, 12.7],
+  ['AI25E4M', '1/4-20', 'M4', 6.35, 12.7],
+  ['AI25E8E', '1/4-20', '8-32', 6.35, 12.7],
+  ['AS6M25E', 'M6', '1/4-20', -8.001, 9.652],
+  ['AS25E6M', '1/4-20', 'M6', -8.001, 9.652],
+  ['AS6M4M', 'M6', 'M4', -7.6835, 10.922],
+  ['AS6M8E', 'M6', '8-32', -7.6835, 10.922],
+  ['AS25E4M', '1/4-20', 'M4', -7.6835, 10.922],
+  ['AS25E8E', '1/4-20', '8-32', -7.6835, 10.922],
+  ['AS4M6M', 'M4', 'M6', -8.636, 10.922],
+  ['AS8E6M', '8-32', 'M6', -8.636, 10.922],
+  ['AS4M25E', 'M4', '1/4-20', -8.636, 10.922],
+  ['AS8E25E', '8-32', '1/4-20', -8.636, 10.922],
+  ['AS4M8E', 'M4', '8-32', -7.112, 9.144],
+  ['AS8E4M', '8-32', 'M4', -7.112, 9.144],
+]) {
+  const tapped = code.startsWith('AI');
+  const top = tapped ? { type: thread, label: thread } : { ...stud(thread), fixed: true };
+  supports[code] = {
+    kind: 'adapter',
+    name: 'Thread adapter',
+    origin: [0, bottom, 0],
+    rotateX: tapped ? 180 : undefined,
+    length,
+    base,
+    sockets: [{ x: 0, y: length, z: 0, ...top }],
+  };
+}
+
+// These spacers have a through tap. The plain clearance spacers (RS…M
+// without a slash) need one screw through the stack and cannot act as taps.
+for (const [index, size] of ['016', '020', '024', '028', '031', '035', '039'].entries()) {
+  for (const [code, base, length] of [
+    ['RS' + (index + 4) + '/M', 'M6', index + 4],
+    ['RS' + size, '1/4-20', (size / 100) * 25.4],
+  ]) {
+    supports[code] = {
+      kind: 'riser',
+      name: 'Tapped post spacer',
+      length,
+      base,
+      origin: [0, -length / 2, 0],
+      sockets: [{ x: 0, y: length, z: 0, type: base, label: 'Center' }],
+    };
+  }
+}
+
+// BA2E and BA2F clamp through the plate. The small threaded hole beside
+// the bore is for a rotation stop. RB2 has the same size-specific RS fit.
+for (const [code, origin, x, z, length, tr] of [
+  ['BA2E', [-23.54052, 17.27779, -16.81789], 25.4, 0, 12.065, true],
+  ['BA2E/M', [-24.21354, 3.49438, -6.88072], 25, 0, 12.065, true],
+  ['BA2F', [-19.23175, 1.72395, -8.52452], 25.4, 0, 12.065],
+  ['BA2F/M', [-18.83175, 1.72395, -8.52452], 25, 0, 12.065],
+  ['RB2', [0, 10.071, 0], 0, -50, 22.86],
+  ['RB2/M', [0, 0, -10.071], 0, -50, 22.86],
+]) {
+  const metric = code.endsWith('/M');
+  const diameter = tr ? 12.7 : metric ? 25 : 25.4;
+  supports[code] = {
+    kind: 'holder',
+    name: 'Clamping post base',
+    slot: true,
+    origin,
+    rotateX: code === 'RB2' ? -90 : undefined,
+    length,
+    depth: length,
+    sockets: [
+      {
+        x,
+        y: length,
+        z,
+        type: tr ? 'clamp' : 'rsClamp',
+        minimum: 10,
+        diameter,
+        label: 'Ø' + diameter + ' mm clamp',
+      },
+    ],
+  };
+}
+
+for (const suffix of ['', '/M']) {
+  const length = suffix ? 38 : 38.1;
+  supports['RSHF15' + suffix] = {
+    kind: 'holder',
+    name: 'Forkless pillar post holder',
+    origin: [0, 0, 0],
+    base: suffix ? 'M6' : '1/4-20',
+    captive: true,
+    length,
+    // Stop at the top of the captive thumbscrew in the supplied assembly.
+    depth: length - 14.859,
+    sockets: [
+      {
+        x: 0,
+        y: length,
+        z: 0,
+        type: 'rsClamp',
+        minimum: length - 25.781,
+        label: 'RS flexure clamp',
+      },
+    ],
+  };
+  for (const [size, mm, inches] of [
+    ['05', 12.4968, 12.7],
+    [1, 24.9936, 25.4],
+    [1.5, 37.9984, 38.1],
+    [2, 50.0126, 50.8],
+  ]) {
+    const length = suffix ? mm : inches;
+    const base = suffix ? 'M3' : '4-40';
+    supports['MSP' + size + suffix] = {
+      kind: 'riser',
+      name: 'Mini pedestal pillar post',
+      origin: [0, 0, 0],
+      pedestal: 'MSC',
+      length,
+      base,
+      sockets: [{ x: 0, y: length, z: 0, ...stud(base) }],
+    };
+  }
+}
+
+function miniHolder(code, length, depth, minimum, origin = [0, 0, 0]) {
+  const profile = {
+    kind: 'holder',
+    name: 'Mini post holder',
+    length,
+    depth,
+    origin,
+    sockets: [{ x: 0, y: length, z: 0, type: 'miniClamp', minimum, depth, label: 'Ø6 mm clamp' }],
+  };
+  supports[code] = profile;
+  return profile;
+}
+
+// The bare pedestal holders are through bored. MPH75 has a higher
+// flexure in the supplied model than the nominal drawing height.
+for (const [size, length] of [
+  [25, 24.99465],
+  [50, 49.99465],
+  [75, 76.40665],
+]) {
+  miniHolder('MPH' + size, length, length, 5).pedestal = 'MSC';
+}
+// The section views give maximum insertion and adjustment travel.
+// Minimum engagement is the difference between those dimensions.
+for (const [size, length, depth, minimum] of [
+  ['075T', 19.05, 12.7, 6.35],
+  ['1T', 25.4, 19.05, 6.35],
+  ['15T', 38.1, 19.05, 6.35],
+  ['2T', 50.8, 19.05, 6.35],
+  ['3T', 76.2, 19.05, 6.35],
+  ['19T/M', 19, 13, 6.6],
+  ['25T/M', 25, 19, 6],
+  ['38T/M', 38, 19, 6],
+  ['50T/M', 50, 19, 6],
+  ['75T/M', 75, 19, 6],
+]) {
+  miniHolder('MPH' + size, length, depth, minimum).base = size.endsWith('/M') ? 'M3' : '4-40';
+}
+// MSL uses a swivel base with an M6 or 1/4" slot and an open center.
+for (const [size, length] of [
+  ['075', 19.1262],
+  [1, 25.4],
+  [1.5, 38.1],
+  [2, 50.8762],
+  [3, 76.2],
+]) {
+  const alongX = size === 2;
+  const origin = alongX ? [25, -6.4262, 0] : [0, -0.0762, 25];
+  const part = miniHolder('MSL' + size, length, length, 6.35, origin);
+  part.slot = true;
+  if (alongX) part.sockets[0].x = -25;
+  else part.sockets[0].z = -25;
+}
+
+// undefined delegates to the ordinary thread and clamp rules.
+// null rejects a recognized interface without trying a second joint.
+export function supportJoint(socket, code, part) {
+  if (socket.type === 'fork')
+    return socket.pedestal === part.pedestal
+      ? { depth: 0, screw: 'Pedestal clamping fork' }
+      : null;
+  if (socket.type === 'counterbore')
+    return !part.captive && socket.threads.includes(part.base)
+      ? { depth: 0, screw: part.base + ' cap screw from below' }
+      : null;
+  if (socket.type === 'miniClamp') {
+    if (!part.miniPost) return null;
+    const depth = Math.min(socket.depth, part.length - 3);
+    return depth >= socket.minimum ? { depth, screw: 'Mini post clamp' } : null;
+  }
+  if (socket.type === 'rsClamp' && socket.diameter && part.shaft === 'RS') {
+    const diameter = code.endsWith('/M') ? 25 : 25.4;
+    if (diameter !== socket.diameter) return null;
+  }
+  if (socket.fixed && part.clearance) return null;
+  if (part.captive)
+    return socket.type === part.base
+      ? { depth: 0, screw: 'Captive ' + part.base + ' screw' }
+      : null;
+}

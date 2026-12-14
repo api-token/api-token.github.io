@@ -1,20 +1,30 @@
-import { catalog, library, readModel } from '../mechanics/library.js';
-import { datum, faceBores } from '../mechanics/cad.js';
+import { library } from '../mechanics/library.js';
+import { benchCatalog, readBenchModel } from './models.js';
+import { catalogTap, matchesModel, mountingPoints } from './mountingPoints.js';
+import { cubeTaps } from './postMounts.js';
+import { datum } from '../mechanics/cad.js';
 import {
   mounts,
   kit,
   inserts,
   faces,
-  connection,
+  availableJoint,
+  rotatedPort,
+  assemblyLimit,
   stack,
+  tapAt,
+  boardPattern,
+  forBoard,
   deckCode,
   looseMount,
   attach,
   detachTop,
   onBoard,
+  looseOnly,
 } from './mounts.js';
 import { makePart, parts } from './layout.js';
 import { createPreview } from './preview.js';
+import { categories } from './categories.js';
 
 const $ = (id) => document.getElementById(id);
 const featured = [
@@ -22,70 +32,190 @@ const featured = [
   'LMR1/M',
   'PH40/M',
   'TR30/M',
+  'DTS25/M',
+  'RP01/M',
+  'RP005/M',
   'MS1/M',
   'LMR2/M',
   'KS1',
   'KCB1/M',
   'POLARIS-K1',
 ];
+let catalog = benchCatalog();
 const name = (code) =>
-  catalog.get(code)?.title?.replace(/<[^>]*>/g, '') || mounts[code]?.name || '';
+  catalog
+    .get(code)
+    ?.title?.replace(/<[^>]*>/g, '')
+    .replaceAll('&Oslash;', 'Ø') ||
+  mounts[code]?.name ||
+  '';
 const available = (cad) => cad.codes.every((c) => catalog.has(c));
+const group = (code) => catalog.get(code)?.category;
+
+function describeJoint(profile, tap) {
+  if (tap?.reversible && tap.exit)
+    return tap.type === tap.exit.type
+      ? tap.type + ' on both faces'
+      : tap.type + ' / ' + tap.exit.type + ' · snaps on either face';
+  if (tap)
+    return (
+      tap.type + ' bottom' + (tap.exit ? ' · ' + tap.exit.type + ' top' : '') + ' · Check drawing'
+    );
+  if (profile?.kind === 'tube')
+    return profile.sockets.map((s) => s.thread + (s.male ? ' external' : ' internal')).join(' · ');
+  if (profile?.kind === 'rod')
+    return (
+      (profile.rod === 'ER' ? '30 / 60 mm' : '16 mm') +
+      ' cage · ' +
+      (profile.pack ? 'four rods' : 'one rod')
+    );
+  if (profile?.kind === 'carrier') return 'Slides on RLA dovetail rails';
+  if (profile?.kind === 'breadboard')
+    return profile.sockets.length + ' threaded holes · ' + profile.pitch + ' mm grid';
+  if (profile?.pattern)
+    return profile.pattern.label ?? '4 clearance holes · ' + profile.pattern.spacing + ' mm square';
+  if (profile?.slot) return 'M6 / ¼-20 slot · ' + profile.sockets[0].label;
+  if (profile?.base) return profile.base + ' bottom';
+  if (profile?.postOnly) return 'M4 / #8 clearance · fits a ½″ post';
+  if (profile?.clearance) return 'M4 / #8 clearance';
+  if (profile?.kind === 'holder') return profile.sockets[0].label + ' · separate table clamp';
+  return '';
+}
 
 export function createCatalog(models, refresh, current, place, replace) {
-  const tray = ['BA1/M', 'PH40/M', 'TR30/M', 'MS1/M', 'LMR1/M', 'KM100'];
+  const tray = ['PH40/M', 'TR30/M', 'LMR1/M', 'DTS25/M', 'RP01/M', 'MS1/M'];
   const dialog = $('partsDialog');
   const field = $('partQuery');
   const attachButton = $('attachPreview');
-  const hardware = (code) => makePart(0, 'hardware', 0, 0, { cad: { codes: [code] } });
-  function attachCode(base, code) {
+  const rows = $('partResults');
+  let definitions = new Map(cubeTaps);
+  // Bumped whenever catalog or definitions change, so cached fit lists go stale.
+  let catalogVersion = 0;
+  let fitCache = null;
+  const define = (code, tap) => {
+    definitions.set(code, tap);
+    catalogVersion++;
+  };
+  const hardware = (code) => {
+    const cad = { codes: [code] };
+    if (definitions.get(code)) cad.taps = [definitions.get(code)];
+    return makePart(0, 'hardware', 0, 0, { cad });
+  };
+  let selectedParent;
+  // A two-hole stage may need a quarter turn to fit its base. The picker
+  // chooses the first valid clocking. Dragging respects the user's rotation.
+  function suggestedFit(base, child, index) {
+    const direct = attach(base, child, undefined, index);
+    if (direct || !mounts[child.cad.codes[0]]?.pattern?.offsets) return direct;
+    for (const angle of [90, -90, 180]) {
+      const next = attach(base, { ...child, angle }, undefined, index);
+      if (next) return next;
+    }
+  }
+  function attachCode(base, code, index) {
     const child = hardware(code);
     child.cad = looseMount(child.cad);
-    const next = attach(base, child);
+    const next = suggestedFit(base, child, index);
     if (next) replace(next);
   }
-  const preview = createPreview(models, (code) => {
+  function register(code, model) {
+    if (!model || mounts[code] || code === deckCode || definitions.has(code)) return;
+    const tap = catalogTap(model);
+    if (tap) define(code, tap);
+  }
+  function closePoints() {
+    $('jointEditor')?.remove();
+    $('partActions').hidden = rows.hidden = false;
+    preview.mark([]);
+  }
+  function configure(model, existing) {
+    const { code } = model.info;
+    const selected = existing && tapAt(existing.cad, existing.cad.codes.length - 1);
+    const initial = selected ?? definitions.get(code);
+    const form = mountingPoints(
+      model,
+      matchesModel(model, initial) ? initial : null,
+      preview.mark,
+      (tap) => {
+        define(code, tap);
+        closePoints();
+        if (existing) {
+          const { codes, ...cad } = existing.cad;
+          delete cad.face;
+          delete cad.tap;
+          const taps = cad.taps?.slice() ?? Array(codes.length).fill(null);
+          taps[taps.length - 1] = tap;
+          dialog.close();
+          replace({ ...existing, cad: { ...cad, codes, taps } });
+        } else {
+          showActions(code, model);
+        }
+      },
+      closePoints,
+    );
+    rows.hidden = $('partActions').hidden = true;
+    rows.after(form);
+    form.querySelector('select').focus({ preventScroll: true });
+  }
+  function showActions(code, model) {
+    register(code, model);
     const base = current();
-    const canAttach = base && attach(base, hardware(code));
+    const child = hardware(code);
+    const tap = definitions.get(code);
+    $('previewJoint').textContent = describeJoint(mounts[code], tap);
+    if (model && tap) preview.mark([tap, tap.exit]);
+    const candidates = base ? base.cad.codes.map((_, i) => i).reverse() : [];
+    if (base && selectedParent?.cad === base.cad) candidates.unshift(selectedParent.index);
+    const index = candidates.find((i) => suggestedFit(base, child, i));
+    const canAttach = index !== undefined;
     attachButton.hidden = !canAttach;
     if (canAttach) {
-      attachButton.textContent = 'Attach to ' + base.cad.codes.at(-1);
+      attachButton.textContent = 'Attach to ' + base.cad.codes[index];
       attachButton.onclick = () => {
         dialog.close();
-        attachCode(base, code);
+        attachCode(base, code, index);
       };
     }
+    const edit = $('setTaps');
+    edit.hidden = !model || !!mounts[code] || code === deckCode;
+    edit.textContent = definitions.get(code) ? 'Edit mounting points' : 'Set mounting points';
+    edit.onclick = () => configure(model);
+    $('placePreview').textContent = onBoard(forBoard(child.cad))
+      ? 'Place on board'
+      : looseOnly(child.cad)
+        ? 'Set down loose'
+        : 'Snap to part';
+  }
+  const preview = createPreview(models, showActions);
+  dialog.addEventListener('close', () => {
+    preview.clear();
+    closePoints();
   });
-  const rows = $('partResults');
-  dialog.addEventListener('close', preview.clear);
 
   function addPart(code) {
     dialog.close();
-    place(looseMount({ codes: [code] }));
+    place(looseMount(forBoard(hardware(code).cad)));
   }
   function updateTray() {
+    $('libraryCount').textContent = catalog.size.toLocaleString('en-US');
     const shelf = $('palette');
     shelf.replaceChildren();
     for (const code of tray) {
-      if (!catalog.has(code)) continue;
       const b = document.createElement('button');
       b.dataset.code = code;
       const detail = document.createElement('small');
       detail.textContent = {
-        base: 'Base',
         holder: 'Holder',
         post: 'Post',
-        stage: 'Stage',
-        mount: code === 'KM100' ? 'Mirror mount' : 'Lens mount',
+        stage: code.startsWith('DTS')
+          ? 'Translation'
+          : code.startsWith('RP')
+            ? 'Rotation'
+            : 'Stage',
+        mount: 'Lens mount',
       }[mounts[code].kind];
       b.append(code, detail);
       b.onclick = () => addPart(code);
-      shelf.append(b);
-    }
-    if (!shelf.children.length) {
-      const b = document.createElement('button');
-      b.textContent = 'Browse Thorlabs parts';
-      b.onclick = () => $('openParts').click();
       shelf.append(b);
     }
   }
@@ -93,7 +223,7 @@ export function createCatalog(models, refresh, current, place, replace) {
   $('placePreview').onclick = () => addPart($('previewCode').textContent);
   field.onkeydown = (event) => {
     const current = rows.querySelector('[aria-pressed="true"]');
-    if (!current || event.isComposing) return;
+    if (rows.hidden || !current || event.isComposing) return;
     if (event.key === 'Enter') return addPart(current.dataset.code);
     if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
@@ -117,14 +247,17 @@ export function createCatalog(models, refresh, current, place, replace) {
     }
     for (const code of needed) {
       if (!catalog.has(code) || models.has(code) || errors.has(code) || pending.has(code)) continue;
-      const job = Promise.resolve(preview.take(code) ?? readModel(code, { flat: true }));
+      const job = Promise.resolve(preview.take(code) ?? readBenchModel(code, { flat: true }));
       pending.set(code, job);
       job
         .then((model) => {
-          if (pending.get(code) !== job) return;
+          if (pending.get(code) !== job) {
+            model.geometry.dispose();
+            return;
+          }
           const part = mounts[code];
-          if (part && part.kind !== 'board') model.origin = datum(part, model.info);
-          if (!part && code !== deckCode) model.taps = faceBores(model.info);
+          if (part && part.kind !== 'board' && !model.illustrated)
+            model.origin = datum(part, model.info);
           models.set(code, model);
         })
         .catch((e) => {
@@ -137,29 +270,99 @@ export function createCatalog(models, refresh, current, place, replace) {
         });
     }
     const unavailable = [...needed].find((c) => !catalog.has(c) || errors.has(c));
+    for (const { cad } of layout) {
+      for (const [i, code] of cad.codes.entries()) {
+        const tap = tapAt(cad, i);
+        const model = models.get(code);
+        if (!tap || !model) continue;
+        if (!matchesModel(model, tap)) {
+          $('cadStatus').textContent = code + ' · saved mounting points do not match this model.';
+          return;
+        }
+        if (tap.point && !mounts[code] && !definitions.has(code)) define(code, tap);
+      }
+    }
+    for (const code of needed) register(code, models.get(code));
     $('cadStatus').textContent = unavailable
       ? errors.get(unavailable) || 'Reconnect folder for ' + unavailable
       : pending.size
         ? 'Loading STEP geometry…'
-        : !catalog.size
-          ? 'Choose a Thorlabs models folder to get started.'
-          : !catalog.has(deckCode)
-            ? 'B60120L unavailable · showing hole locations only'
-            : '';
+        : !catalog.has(deckCode)
+          ? 'Illustrated board · Choose a folder for local STEP models.'
+          : '';
   }
 
+  let availableCategories = new Set([...catalog.values()].map((entry) => entry.category));
+  let category = 'all';
+  const tabs = $('partTabs');
+  for (const { id, label } of categories) {
+    const tab = document.createElement('button');
+    tab.setAttribute('role', 'tab');
+    tab.id = 'partTab-' + id;
+    tab.dataset.category = id;
+    tab.dataset.label = label;
+    tab.setAttribute('aria-controls', 'partResults');
+    const count = document.createElement('small');
+    count.setAttribute('aria-hidden', 'true');
+    tab.append(label, count);
+    tabs.append(tab);
+  }
+  tabs.onclick = (event) => {
+    const tab = event.target.closest('[role="tab"]');
+    if (!tab || tab.dataset.category === category) return;
+    category = tab.dataset.category;
+    search();
+  };
+  tabs.onkeydown = (event) => {
+    const list = [...tabs.children].filter((tab) => !tab.hidden);
+    const i = list.indexOf(document.activeElement);
+    const next = {
+      ArrowLeft: i - 1,
+      ArrowRight: i + 1,
+      Home: 0,
+      End: list.length - 1,
+    }[event.key];
+    if (i < 0 || next === undefined) return;
+    event.preventDefault();
+    const tab = list[(next + list.length) % list.length];
+    tab.focus();
+    tab.click();
+  };
+
   function search() {
+    closePoints();
     const query = field.value.trim().toUpperCase();
     preview.clear();
     const codes = [...catalog.keys()];
-    const matches = query
+    const found = query
       ? codes.filter(
           (c) => c.toUpperCase().includes(query) || name(c).toUpperCase().includes(query),
         )
       : codes;
+    const counts = { all: found.length };
+    for (const c of found) counts[group(c)] = (counts[group(c)] ?? 0) + 1;
+    const inTab = (c) => category === 'all' || group(c) === category;
+    const matches = found.filter(inTab);
+    for (const tab of tabs.children) {
+      const active = tab.dataset.category === category;
+      const count = counts[tab.dataset.category] ?? 0;
+      tab.setAttribute('aria-selected', active);
+      if (active) rows.setAttribute('aria-labelledby', tab.id);
+      tab.tabIndex = active ? 0 : -1;
+      tab.hidden = tab.dataset.category !== 'all' && !availableCategories.has(tab.dataset.category);
+      tab.dataset.empty = !count;
+      tab.lastChild.textContent = count.toLocaleString('en-US');
+      tab.setAttribute(
+        'aria-label',
+        tab.dataset.label + ', ' + tab.lastChild.textContent + (count === 1 ? ' model' : ' models'),
+      );
+    }
     const first = query
-      ? matches.filter((c) => c.toUpperCase().startsWith(query))
-      : featured.filter((c) => catalog.has(c));
+      ? [
+          ...matches.filter((c) => c.toUpperCase() === query),
+          ...matches.filter((c) => c.toUpperCase().startsWith(query)),
+        ]
+      : featured.filter((c) => catalog.has(c) && inTab(c));
     const ordered = new Set([...first, ...matches]);
     $('partCount').textContent =
       matches.length.toLocaleString('en-US') + (matches.length === 1 ? ' model' : ' models');
@@ -182,12 +385,13 @@ export function createCatalog(models, refresh, current, place, replace) {
         const sku = document.createElement('b');
         sku.textContent = code;
         text.append(sku, name(code));
+        if (catalog.get(code).illustrated) text.append(' · Illustration');
         b.append(image, text);
         b.onclick = () => preview.select(b);
         const add = document.createElement('button');
         add.className = 'addPart';
         add.textContent = '+';
-        add.title = 'Place ' + code + ' on board';
+        add.title = 'Start placing ' + code;
         add.setAttribute('aria-label', add.title);
         add.onclick = () => addPart(code);
         row.append(b, add);
@@ -209,19 +413,27 @@ export function createCatalog(models, refresh, current, place, replace) {
     more();
     rows.scrollTop = 0;
     if (list.length) preview.select(rows.querySelector('.partOption'));
-    $('partMessage').textContent = !catalog.size
-      ? 'Choose a folder of converted .optomech models. Files stay on this device.'
-      : !matches.length
-        ? 'No models found. Try another part number.'
-        : '';
+    $('partMessage').textContent = !matches.length
+      ? found.length
+        ? 'No ' +
+          categories.find((c) => c.id === category).label.toLowerCase() +
+          ' match. ' +
+          found.length.toLocaleString('en-US') +
+          ' in All.'
+        : 'No models found. Try another part number.'
+      : '';
     for (const button of $('quickParts').children)
       button.hidden =
-        !button.dataset.code.startsWith(query) || !available(kit(button.dataset.code));
+        !button.dataset.code.startsWith(query) ||
+        !inTab(button.dataset.code) ||
+        !available(kit(button.dataset.code));
   }
   $('openParts').onclick = () => {
     field.value = '';
+    category = 'all';
     search();
     dialog.showModal();
+    tabs.scrollLeft = 0;
     field.focus();
   };
   $('chooseParts').onclick = () => $('localCad').click();
@@ -237,12 +449,18 @@ export function createCatalog(models, refresh, current, place, replace) {
   });
   library.addEventListener('change', () => {
     pending.clear();
+    catalog = benchCatalog();
+    availableCategories = new Set([...catalog.values()].map((entry) => entry.category));
+    definitions = new Map(cubeTaps);
+    catalogVersion++;
     errors.clear();
     for (const model of models.values()) model.geometry.dispose();
     models.clear();
     updateTray();
-    $('libraryCount').textContent = catalog.size.toLocaleString('en-US');
-    if (dialog.open) search();
+    if (dialog.open) {
+      category = 'all';
+      search();
+    }
     refresh();
   });
 
@@ -270,7 +488,7 @@ export function createCatalog(models, refresh, current, place, replace) {
       box.append(select);
     }
     const { codes } = p.cad;
-    const { items, top, opening, center, maxDepth } = stack(p.cad);
+    const { items, top, opening, center } = stack(p.cad);
     const apply = (cad, type = p.type) => {
       const { id, x, y, angle } = p;
       const next = p.type === type ? { ...p } : makePart(id, type, x, y, { angle });
@@ -282,27 +500,115 @@ export function createCatalog(models, refresh, current, place, replace) {
     const header = document.createElement('strong');
     header.textContent = codes.join('  /  ');
     box.append(header);
-    note(onBoard(p.cad) ? 'M6 · anchored at board hole' : 'Loose on board · no matching M6 base');
+    note(
+      boardPattern(p.cad)
+        ? 'Anchored · ' + boardPattern(p.cad).length + ' × M6 on the 25 mm grid'
+        : items[0].part?.slot
+          ? 'Anchored · M6 through slot'
+          : onBoard(p.cad)
+            ? 'M6 · anchored at board hole'
+            : 'Loose on board · no matching M6 base',
+    );
     const model = models.get(top.code);
-    const options = Object.keys(mounts).filter((c) => catalog.has(c) && connection(top.part, c));
-    if (options.length && codes.length < 12) {
-      const nextCodes = ['PH40/M', 'TR30/M', 'LMR1/M', 'KM100', 'MS1/M'].filter((c) =>
-        options.includes(c),
-      );
-      for (const c of nextCodes) action('+ Attach ' + c, () => attachCode(p, c));
+    const owners =
+      p.type === 'hardware' && codes.length < assemblyLimit
+        ? items.filter((item) => item.part?.sockets.some((s) => !item.used.has(s)))
+        : [];
+    const owner =
+      owners.find((item) => selectedParent?.cad === p.cad && selectedParent.index === item.index) ??
+      owners.at(-1);
+    if (owners.length > 1 || (owner && owner !== top)) {
       choice(
-        'Attach component',
-        [['', 'All compatible parts…'], ...options.map((c) => [c, c + ' · ' + mounts[c].name])],
-        '',
-        (code) => attachCode(p, code),
+        'Attach to',
+        owners.map(({ code, index }) => [index, 'Attach to ' + code + ' · ' + (index + 1)]),
+        owner.index,
+        (v) => {
+          selectedParent = { cad: p.cad, index: +v };
+          inspect(p);
+        },
       );
     }
-    for (const [i, item] of items.slice(0, -1).entries()) {
+    const key = owner && [JSON.stringify(p.cad), owner.index, catalogVersion].join('|');
+    if (key && fitCache?.key !== key)
+      fitCache = {
+        key,
+        options: [...Object.keys(mounts), ...definitions.keys()].filter(
+          (c) => catalog.has(c) && suggestedFit(p, hardware(c), owner.index),
+        ),
+      };
+    const options = owner ? fitCache.options : [];
+    if (options.length) {
+      const nextCodes = [
+        'PH40/M',
+        'TR30/M',
+        'LMR1/M',
+        'KM100',
+        'MS1/M',
+        'RP01/M',
+        'RP005/M',
+        'ER2-P4',
+        'SM1L10',
+        'CP02/M',
+      ].filter((c) => options.includes(c));
+      for (const c of nextCodes) action('+ Attach ' + c, () => attachCode(p, c, owner.index));
+      choice(
+        'Attach component',
+        [['', 'All compatible parts…'], ...options.map((c) => [c, c + ' · ' + name(c)])],
+        '',
+        (code) => attachCode(p, code, owner.index),
+      );
+    }
+    for (const [i, upper] of items.slice(1).entries()) {
+      const item = items[upper.parentIndex];
+      const child = codes[i + 1];
+      const tap = tapAt(p.cad, i + 1);
+      const pair = upper.pair;
+      if (
+        pair.holes ||
+        pair.locked ||
+        upper.part?.clearance ||
+        upper.part?.slot ||
+        p.cad.parents ||
+        item.part.sockets[upper.port].type === 'fork'
+      )
+        note(item.code + ' → ' + child + ' · ' + pair.screw);
+      if (
+        !pair.locked &&
+        (upper.part?.kind === 'stage' ||
+          upper.part?.slot ||
+          (upper.part?.kind === 'mount' && (upper.part.center == null || upper !== top)) ||
+          tap?.point)
+      ) {
+        const step = pair.holes ? 90 : 45;
+        const angles = Array.from({ length: 360 / step + 1 }, (_, i) => i * step - 180).filter(
+          (v) => rotatedPort(item, upper, v) !== -1,
+        );
+        const current = p.cad.turns?.[i] ?? 0;
+        if (!angles.includes(current)) angles.push(current);
+        choice(
+          'Joint rotation ' + (i + 1),
+          angles.map((angle) => [angle, child + ' · ' + angle + '°']),
+          p.cad.turns?.[i] ?? 0,
+          (v) => {
+            const turns = p.cad.turns?.slice() ?? Array(codes.length - 1).fill(0);
+            turns[i] = +v;
+            const port = rotatedPort(item, upper, +v);
+            if (port === upper.port) return apply({ ...p.cad, turns });
+            const ports = p.cad.ports?.slice() ?? Array(codes.length - 1).fill(0);
+            ports[i] = port;
+            apply({ ...p.cad, turns, ports });
+          },
+        );
+      }
+      if (item.part.kind === 'rail') continue;
       const seats = item.part.sockets
-        .map((s, j) => [j, s.label + ' · ' + s.type])
-        .filter(([j]) => connection(item.part, codes[i + 1], p.cad.tap, j));
+        .map((s, j) => [
+          j,
+          pair.locked ? s.label : s.label + ' · ' + (s.threads?.join(' / ') ?? s.type),
+        ])
+        .filter(([j]) => availableJoint(item, child, tap, j, p.cad.turns?.[i], upper.index));
       if (seats.length <= 1) continue;
-      note(item.code + ' → ' + codes[i + 1] + ' · mounting hole');
+      note(item.code + ' → ' + child + (pair.locked ? ' · connection' : ' · mounting hole'));
       choice('Mounting hole ' + (i + 1), seats, p.cad.ports?.[i] ?? 0, (v) => {
         const ports = p.cad.ports?.slice() ?? Array(codes.length - 1).fill(0);
         ports[i] = +v;
@@ -314,26 +620,27 @@ export function createCatalog(models, refresh, current, place, replace) {
     if (title) note(title);
     if (model) {
       const { min, max } = model.info;
-      note('STEP · ' + max.map((n, i) => (n - min[i]).toFixed(1)).join(' × ') + ' mm');
-    }
-    if (p.cad.tap) {
-      const { index, type, side } = p.cad.tap;
-      const found = model?.taps.some(
-        (b) => b.index === index && b.type === type && b.side === side,
-      );
       note(
-        found
-          ? type + ' tap · Bore ' + (index + 1)
-          : 'Mount unavailable. Check the selected model and tap.',
+        (model.illustrated ? 'Illustration · ' : 'STEP · ') +
+          max.map((n, i) => (n - min[i]).toFixed(1)).join(' × ') +
+          ' mm',
       );
-      if (codes.length === 1) {
-        if (found && ['M4', '8-32'].includes(type)) {
-          const post = type === 'M4' ? 'TR30/M' : 'TR2';
-          const mounted = { codes: ['PH40/M', post, top.code], tap: p.cad.tap };
-          if (available(mounted)) action('Add holder & post', () => apply(mounted));
-          note('Drag onto a matching post or stage to connect this hole.');
-        }
-        action('Clear mounting hole', () => apply({ codes }));
+    }
+    const tap = tapAt(p.cad, codes.length - 1);
+    if (codes.length === 1 && !opening) {
+      const holder = hardware('PH40/M');
+      // apply() keeps the original base angle, so the new joint starts at zero.
+      const withPost = (post) => attach(attach(holder, hardware(post)), { ...p, angle: 0 });
+      const mounted = withPost('TR30/M') ?? withPost('TR2');
+      if (mounted && available(mounted.cad)) action('Add holder & post', () => apply(mounted.cad));
+    }
+    if (tap) {
+      note('Bottom · ' + tap.type + (tap.exit ? '  /  Top · ' + tap.exit.type : ''));
+      if (codes.length === 1 && !mounts[top.code]) {
+        action('Clear mounting points', () => {
+          define(top.code, null);
+          apply({ codes });
+        });
       }
     } else if (!top.part || top.part.kind === 'board') {
       choice(
@@ -343,77 +650,55 @@ export function createCatalog(models, refresh, current, place, replace) {
         (v) => apply({ codes, face: +v }),
       );
     }
-    if (model?.taps?.length && !p.cad.tap) {
-      const options = model.taps;
-      const details = document.createElement('details');
-      const summary = document.createElement('summary');
-      summary.textContent = 'Choose a mounting hole';
-      const select = document.createElement('select');
-      select.setAttribute('aria-label', 'Candidate bottom tap');
-      for (const [i, b] of options.entries()) {
-        select.add(
-          new Option(
-            '#' +
-              (b.index + 1) +
-              ' · ' +
-              b.type +
-              '? · ' +
-              (b.side < 0 ? '−' : '+') +
-              'XYZ'[b.axis] +
-              ' · ' +
-              b.point.map((v) => v.toFixed(1)).join(', '),
-            i,
-          ),
-        );
-      }
-      const label = document.createElement('label');
-      const checked = document.createElement('input');
-      checked.type = 'checkbox';
-      label.append(checked, 'I verified the thread and depth against the drawing.');
-      const button = document.createElement('button');
-      function reset() {
-        checked.checked = false;
-        button.disabled = true;
-        button.textContent = 'Use this ' + options[select.value].type + ' hole';
-      }
-      select.onchange = reset;
-      reset();
-      checked.onchange = () => (button.disabled = !checked.checked);
-      button.onclick = () => {
-        const { index, side, type } = options[select.value];
-        apply({
-          codes,
-          tap: { index, side, type },
-        });
-      };
-      details.append(summary, select);
-      if (
-        typeof model.info.drawing === 'string' &&
-        model.info.drawing.startsWith('https://media.thorlabs.com/')
-      ) {
-        const link = document.createElement('a');
-        link.href = model.info.drawing;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = 'Dimensioned drawing ↗';
-        details.append(link);
-      }
-      details.append(label, button);
-      box.append(details);
+    if (codes.length === 1 && cubeTaps.has(top.code) && !tap?.reversible) {
+      action('Use standard mounting points', () => {
+        const standard = cubeTaps.get(top.code);
+        define(top.code, standard);
+        apply(forBoard({ codes, taps: [standard] }));
+      });
+    } else if (
+      codes.length === 1 &&
+      (tap || p.cad.face !== undefined) &&
+      mounts[top.code] &&
+      mounts[top.code].kind !== 'board'
+    ) {
+      action('Use standard mounting points', () => apply({ codes }));
     }
-    if (maxDepth) {
+    if (model && !mounts[top.code] && top.code !== deckCode) {
+      action(tap ? 'Edit mounting points' : 'Set mounting points', () => {
+        field.value = top.code;
+        category = 'all';
+        search();
+        dialog.showModal();
+        configure(model, p);
+      });
+    }
+    const clamps = items.filter((item) => item.insertion);
+    for (const item of clamps) {
+      const { minimum, maximum, depth } = item.insertion;
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = 'number';
-      input.min = 10;
-      input.max = maxDepth;
+      input.min = minimum;
+      input.max = maximum;
       input.step = 'any';
-      input.value = p.cad.depth ?? maxDepth;
+      input.value = depth;
       input.onchange = () => {
-        if (input.value && input.validity.valid) apply({ ...p.cad, depth: input.valueAsNumber });
-        else input.value = p.cad.depth ?? maxDepth;
+        if (!input.value || !input.validity.valid) {
+          input.value = depth;
+          return;
+        }
+        const { depth: legacy, ...cad } = p.cad;
+        const depths = items
+          .slice(1)
+          .map((part) => (part === item ? input.valueAsNumber : (part.insertion?.depth ?? null)));
+        input.value = depth;
+        apply({ ...cad, depths });
       };
-      label.append('Insertion (mm)', input);
+      label.append(
+        (clamps.length > 1 ? item.code + ' · ' : '') + (item.insertion.label ?? 'Insertion (mm)'),
+        input,
+      );
       box.append(label);
     }
     if (opening) {
@@ -451,5 +736,9 @@ export function createCatalog(models, refresh, current, place, replace) {
       }
     }
   }
-  return { sync, inspect, canLoadExample: () => available(kit('LMR1/M')) };
+  return {
+    sync,
+    inspect,
+    mountingPoints: (code) => definitions.get(code),
+  };
 }

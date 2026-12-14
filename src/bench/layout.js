@@ -1,4 +1,14 @@
-import { kit, stack, validMount, pitch, deckBounds } from './mounts.js';
+import {
+  kit,
+  stack,
+  validMount,
+  pitch,
+  deckBounds,
+  boardPattern,
+  tapAt,
+  worldPoint,
+  mounts,
+} from './mounts.js';
 
 export { pitch };
 export const limits = deckBounds;
@@ -117,50 +127,135 @@ export function restoreBoard(saved) {
     if (!p.cad) {
       const diameter = Math.floor(stack(cad).opening);
       if (p.type === 'laser' && Number.isFinite(p.width)) next.width = Math.min(p.width, diameter);
-      if (p.type === 'iris' && Number.isFinite(p.opening)) next.opening = Math.min(p.opening, diameter);
+      if (p.type === 'iris' && Number.isFinite(p.opening))
+        next.opening = Math.min(p.opening, diameter);
     }
     return next;
   });
-  return validLayout(migrated) ? migrated : [];
+  if (validLayout(migrated)) return migrated;
+  // A stage, offset holder or board can predate its multi-hole footprint.
+  const grown = (p) => {
+    const base = mounts[p?.cad?.codes?.[0]];
+    return !!(base?.pattern || base?.slot || base?.captive || base?.kind === 'breadboard');
+  };
+  const loose = migrated.map((p) =>
+    p?.type === 'hardware' && grown(p) && p.cad.codes.length === 1 && Object.keys(p.cad).length === 1
+      ? { ...p, cad: { codes: p.cad.codes, face: 0 } }
+      : p,
+  );
+  if (!validParts(loose)) return [];
+  const out = loose.map((p) => (grown(p) ? null : p));
+  const placed = () => out.filter(Boolean);
+  if (!placed().every((p) => fits(placed(), p))) return [];
+  // Keep a single part loose if its footprint would conflict. Drop only an
+  // assembly that cannot fit at all.
+  for (const [i, p] of loose.entries()) if (!out[i] && fits(placed(), p)) out[i] = p;
+  // Restore each valid footprint without disturbing the rest of the bench.
+  for (const [i, p] of migrated.entries()) {
+    if (out[i] && p !== out[i] && fits(placed(), p)) out[i] = p;
+  }
+  return placed();
 }
 
-export function fits(layout, { x, y, id, cad }) {
-  return (
-    (!cad || (x % pitch === 0 && y % pitch === 0)) &&
-    (cad
-      ? x >= pitch - limits.x && x <= limits.x && y >= pitch - limits.y && y <= limits.y
-      : Math.abs(x) <= 500 && Math.abs(y) <= 200) &&
-    layout.every((p) => p.id === id || Math.hypot(p.x - x, p.y - y) >= (cad && p.cad ? pitch : 75))
-  );
+export function boardHoles(p) {
+  const offsets = p.cad && boardPattern(p.cad);
+  if (!offsets) return [p];
+  const { x, z } = stack(p.cad).items[0];
+  return offsets.map(([dx, dz]) => {
+    const point = worldPoint(p, x + dx, z + dz);
+    return { x: Math.round(point.x), y: Math.round(point.y) };
+  });
+}
+
+function footprint(p) {
+  const holder = mounts[p.cad.codes[0]];
+  if (
+    ['breadboard', 'rail'].includes(holder?.kind) &&
+    p.cad.face === undefined &&
+    !tapAt(p.cad, 0)
+  ) {
+    const { x, z } = stack(p.cad).items[0];
+    const dx = (holder.width - pitch) / 2,
+      dz = (holder.length - pitch) / 2;
+    const along = holder.kind === 'rail' ? [dz, 0] : [dx, dz];
+    return [-1, 1].flatMap((i) =>
+      [-1, 1].map((j) => worldPoint(p, x + i * along[0], z + j * along[1])),
+    );
+  }
+  if ((holder?.slot || holder?.captive) && p.cad.face === undefined && !tapAt(p.cad, 0)) {
+    const post = holder.sockets[0];
+    return [p, worldPoint(p, post.x, post.z)];
+  }
+  return boardHoles(p);
+}
+
+export function fits(layout, p) {
+  if (!p.cad)
+    return (
+      Math.abs(p.x) <= 500 &&
+      Math.abs(p.y) <= 200 &&
+      layout.every((q) => q.id === p.id || Math.hypot(q.x - p.x, q.y - p.y) >= 75)
+    );
+  if (p.x % pitch !== 0 || p.y % pitch !== 0 || (boardPattern(p.cad) && p.angle % 90 !== 0))
+    return false;
+  const holes = footprint(p);
+  const anchors = boardPattern(p.cad) ? boardHoles(p) : holes;
+  if (
+    anchors.some(
+      ({ x, y }) =>
+        x < pitch - limits.x - 1e-6 ||
+        x > limits.x + 1e-6 ||
+        y < pitch - limits.y - 1e-6 ||
+        y > limits.y + 1e-6,
+    )
+  )
+    return false;
+  // Reserve every bolt and the area between them. A post under a solid
+  // platform would intersect it even if the center tap were still free.
+  const occupied = (a) => {
+    const xs = a.map((h) => h.x),
+      ys = a.map((h) => h.y);
+    return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  };
+  const [left, right, bottom, top] = occupied(holes);
+  return layout.every((q) => {
+    if (q.id === p.id) return true;
+    if (!q.cad) return Math.hypot(q.x - p.x, q.y - p.y) >= 75;
+    const [l, r, b, t] = occupied(footprint(q));
+    const gap = pitch - 1e-6;
+    return l - right >= gap || left - r >= gap || b - top >= gap || bottom - t >= gap;
+  });
+}
+
+function validParts(layout) {
+  if (!Array.isArray(layout) || layout.length > 48) return false;
+  const ids = new Set();
+  return layout.every((p) => {
+    if (
+      !p ||
+      typeof p.type !== 'string' ||
+      (p.type !== 'hardware' && !Object.hasOwn(parts, p.type)) ||
+      !validMount(p) ||
+      !Number.isSafeInteger(p.id) ||
+      p.id < 1 ||
+      ids.has(p.id)
+    )
+      return false;
+    ids.add(p.id);
+    const fields = Object.keys(makePart(p.id, p.type, 0, 0));
+    return (
+      fields.length + (p.cad ? 1 : 0) === Object.keys(p).length &&
+      Number.isInteger(p.x) &&
+      Number.isInteger(p.y) &&
+      fields.every((k) => {
+        if (!controls[k]) return true;
+        const value = k === 'focal' ? Math.abs(p[k]) : p[k];
+        return Number.isFinite(p[k]) && value >= controls[k][2] && value <= controls[k][3];
+      })
+    );
+  });
 }
 
 export function validLayout(layout) {
-  if (!Array.isArray(layout) || layout.length > 48) return false;
-  const ids = new Set();
-  return (
-    layout.every((p) => {
-      if (
-        !p ||
-        typeof p.type !== 'string' ||
-        (p.type !== 'hardware' && !Object.hasOwn(parts, p.type)) ||
-        !validMount(p) ||
-        !Number.isSafeInteger(p.id) ||
-        p.id < 1 ||
-        ids.has(p.id)
-      )
-        return false;
-      ids.add(p.id);
-      const fields = Object.keys(makePart(p.id, p.type, 0, 0));
-      return (
-        fields.length + (p.cad ? 1 : 0) === Object.keys(p).length &&
-        Number.isInteger(p.x) &&
-        Number.isInteger(p.y) &&
-        fields.every((k) => {
-          if (!controls[k]) return true;
-          const value = k === 'focal' ? Math.abs(p[k]) : p[k];
-          return Number.isFinite(p[k]) && value >= controls[k][2] && value <= controls[k][3];
-        })
-      );
-    }) && layout.every((p) => fits(layout, p))
-  );
+  return validParts(layout) && layout.every((p) => fits(layout, p));
 }

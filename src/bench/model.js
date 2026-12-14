@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { softboxes } from '../design/hardware.js';
 import { customPart } from '../mechanics/cad.js';
-import { stack, deckCode, deckOrigin, pitch } from './mounts.js';
+import { gridMaterial } from '../mechanics/gridMaterial.js';
+import { matchesModel } from './mountingPoints.js';
+import { stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
 
 export const scale = 0.004;
 export const tableHeight = 1.006;
@@ -28,12 +30,19 @@ const upAxes = [
   [0, 0, -1],
 ];
 
-function imported(part, models) {
+function imported(part, models, skip = 0) {
   const group = new THREE.Group();
   group.userData.part = part.id;
   const { items, top } = stack(part.cad);
-  for (const item of items) {
+  const skipped = new Set();
+  for (const [i, item] of items.entries()) {
+    if (i < skip) continue;
     const model = models.get(item.code);
+    const tap = tapAt(part.cad, i);
+    if (skipped.has(item.parentIndex) || (model && tap && !matchesModel(model, tap))) {
+      skipped.add(i);
+      continue;
+    }
     if (!model) continue;
     const { geometry, info } = model;
     const kind = item.part?.kind;
@@ -42,11 +51,15 @@ function imported(part, models) {
       model.material ?? (['board', 'post', 'riser'].includes(kind) ? cadSteel : cadBlack),
     );
     mesh.castShadow = mesh.receiveShadow = true;
-    if (!item.part && part.cad.tap) {
-      const { index, type, side } = part.cad.tap;
-      const bore = model.taps.find((b) => b.index === index && b.side === side && b.type === type);
-      if (!bore) continue;
-      const mount = customPart(info, bore);
+    if (tap) {
+      const mount =
+        item.part ??
+        customPart(
+          info,
+          model.taps.find(
+            (b) => b.index === tap.index && b.side === tap.side && b.type === tap.type,
+          ),
+        );
       mesh.quaternion.copy(mount.rotation);
       mesh.position.fromArray(mount.origin).negate().applyQuaternion(mesh.quaternion);
     } else if (!item.part || kind === 'board' || part.cad.face !== undefined) {
@@ -58,30 +71,47 @@ function imported(part, models) {
       mesh.position.y = -bounds.min.y;
     } else {
       mesh.position.fromArray(model.origin).negate();
-      if (item.code === 'KM100') mesh.rotation.z = Math.PI / 2;
-      else if (kind === 'mount') mesh.rotation.y = item.code === 'KS1' ? -Math.PI / 2 : Math.PI / 2;
+      if (item.part.rotationXYZ && !model.illustrated)
+        mesh.rotation.set(...item.part.rotationXYZ.map(rad));
+      else if (item.part.rotateX && !model.illustrated) mesh.rotation.x = rad(item.part.rotateX);
+      else if (kind === 'mount') mesh.rotation.y = Math.PI / 2;
       if (item === top && part.cad.yaw)
         mesh.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), rad(part.cad.yaw));
       mesh.position.applyQuaternion(mesh.quaternion);
     }
+    if (item.angle) {
+      const up = new THREE.Vector3(0, 1, 0);
+      mesh.rotateOnWorldAxis(up, rad(item.angle));
+      mesh.position.applyAxisAngle(up, rad(item.angle));
+    }
     mesh.position.x += item.x;
     mesh.position.y += item.y;
     mesh.position.z += item.z;
-    group.add(mesh);
+    if (item.part?.pack && item.part.cage) {
+      const { holes, y } = item.part.cage;
+      for (const hole of holes) {
+        const copy = mesh.clone();
+        copy.position.add(
+          new THREE.Vector3(0, hole.y - y, hole.z).applyAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            rad(item.angle),
+          ),
+        );
+        group.add(copy);
+      }
+    } else group.add(mesh);
   }
   return group;
 }
 
 function mountingGrid() {
-  const holes = [];
-  for (let i = 0; i < 48; i++)
-    for (let j = 0; j < 24; j++) holes.push((i - 23) * pitch, 0, (j - 12) * pitch);
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(holes, 3));
-  return new THREE.Points(
-    geometry,
-    new THREE.PointsMaterial({ color: 0x617182, size: 2, sizeAttenuation: false }),
+  const grid = new THREE.Mesh(
+    new THREE.BoxGeometry(48 * pitch, 60, 24 * pitch),
+    gridMaterial({ top: 30, pitch, radius: 2.5 }),
   );
+  grid.position.set(pitch / 2, -30, -pitch / 2);
+  grid.receiveShadow = true;
+  return grid;
 }
 
 function rayMesh() {
@@ -130,17 +160,50 @@ export function createBoard(room, models) {
   marker.visible = false;
   marker.renderOrder = 5;
   const guides = new THREE.Group();
-  group.add(rays, marker, guides);
+  const overlay = new THREE.Group();
+  group.add(rays, marker, guides, overlay);
+  const ghost = new THREE.MeshStandardMaterial({
+    color: 0x6dffe0,
+    roughness: 0.4,
+    transparent: true,
+    opacity: 0.7,
+    side: THREE.DoubleSide,
+  });
+  function previewJoint({ base, next }, moving) {
+    const mesh = imported(next, models, base.cad.codes.length);
+    mesh.position.set(next.x, 0, -next.y);
+    mesh.rotation.y = rad(next.angle);
+    for (const child of mesh.children) child.material = ghost;
+    overlay.add(mesh);
+    if (mounted.has(moving)) mounted.get(moving).visible = false;
+  }
+  function showBolts(holes, valid) {
+    marker.visible = false;
+    for (const { x, y } of holes) {
+      const ring = new THREE.Mesh(guideRing, valid ? connected : denied);
+      ring.renderOrder = 5;
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 0.5, -y);
+      overlay.add(ring);
+    }
+  }
   const guideRing = new THREE.RingGeometry(2.5, 4, 24);
   function showTargets(targets) {
+    for (const mesh of guides.children) mesh.dispose();
     guides.clear();
-    for (const { seat } of targets) {
-      const ring = new THREE.Mesh(guideRing, connected);
-      ring.renderOrder = 4;
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(seat.x, seat.height, -seat.y);
-      guides.add(ring);
+    if (!targets.length) return;
+    // Adjacent valid patterns often share the same holes.
+    const seats = new Map();
+    for (const target of targets) {
+      for (const s of target.holes ?? [target.seat])
+        seats.set([s.x, s.y, s.height].map(Math.round).join(','), s);
     }
+    const rings = new THREE.InstancedMesh(guideRing, connected, seats.size);
+    rings.renderOrder = 4;
+    const matrix = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+    let i = 0;
+    for (const s of seats.values()) rings.setMatrixAt(i++, matrix.setPosition(s.x, s.height, -s.y));
+    guides.add(rings);
   }
   const mounted = new Map();
 
@@ -194,6 +257,8 @@ export function createBoard(room, models) {
     return JSON.stringify([cad, cad.codes.map((code) => models.get(code)?.geometry.id)]);
   }
   function highlight(p, valid = true, seat = null) {
+    overlay.clear();
+    for (const mesh of mounted.values()) mesh.visible = true;
     marker.visible = !!p;
     if (p) marker.position.set(seat?.x ?? p.x, seat?.height ?? 1, -(seat?.y ?? p.y));
     marker.material = !valid ? denied : seat ? connected : selected;
@@ -206,5 +271,16 @@ export function createBoard(room, models) {
   function bounds(id) {
     return new THREE.Box3().setFromObject(mounted.get(id));
   }
-  return { update, highlight, pick, group, edit, scene, bounds, showTargets };
+  return {
+    update,
+    highlight,
+    pick,
+    group,
+    edit,
+    scene,
+    bounds,
+    showTargets,
+    showBolts,
+    previewJoint,
+  };
 }

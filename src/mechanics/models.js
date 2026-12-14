@@ -31,6 +31,11 @@ function turned(root, mat, points, y = 0, z = 0, horizontal = false) {
   const m = mesh(root, geometry, mat, 0, y, z);
   if (horizontal) m.rotation.x = Math.PI / 2;
 }
+const bevelSize = 0.14;
+const curveSegments = 16;
+// Three.js samples a full circle with twice curveSegments edges. Size the
+// polygon so even the midpoint of each beveled edge clears the nominal bore.
+const boreScale = 1 / Math.cos(Math.PI / (2 * curveSegments));
 function plate(root, mat, w, h, d, y, holes) {
   const profile = new THREE.Shape();
   const a = w / 2,
@@ -47,17 +52,19 @@ function plate(root, mat, w, h, d, y, holes) {
   profile.quadraticCurveTo(-a, -b, -a + r, -b);
   for (const [x, z, radius] of holes) {
     const hole = new THREE.Path();
-    hole.absarc(x, -z, radius, 0, 2 * Math.PI, true);
+    hole.absarc(x, -z, (radius + bevelSize) * boreScale, 0, 2 * Math.PI, true);
     profile.holes.push(hole);
   }
   const geo = new THREE.ExtrudeGeometry(profile, {
     depth: h - 0.32,
     bevelSegments: 2,
     bevelThickness: 0.16,
-    bevelSize: 0.14,
-    curveSegments: 16,
+    bevelSize,
+    curveSegments,
   });
-  mesh(root, geo, mat, 0, y + 0.16, 0).rotation.x = -Math.PI / 2;
+  const m = mesh(root, geo, mat, 0, y + 0.16, 0);
+  m.rotation.x = -Math.PI / 2;
+  return m;
 }
 function knurl(root, y, z, r, d) {
   round(root, black, r, d, 0, y, z, true);
@@ -94,6 +101,230 @@ export function makePart(part, cad) {
     ];
     plate(root, silver, 6 * s, 6.5, 4 * s, -12.7, [...taps, ...bolts.map(([x, z]) => [x, z, 3.3])]);
     plate(root, silver, 6 * s, 6.2, 4 * s, -6.2, [...taps, ...bolts.map(([x, z]) => [x, z, 5.5])]);
+  } else if (kind === 'platform') {
+    // Schematic stage. Preserve the supplied screw pattern, top taps and
+    // platform height even where the actuator housing isn't illustrated.
+    const { bolts, sockets } = part;
+    const points = [...bolts, ...sockets.map(({ x, z }) => [x, z])];
+    const extent = (axis) => {
+      const values = points.map((p) => p[axis]);
+      const min = Math.min(...values),
+        max = Math.max(...values);
+      return [(min + max) / 2, Math.max(20, max - min + 15)];
+    };
+    const [x, w] = extent(0),
+      [z, depth] = extent(1);
+    const height = sockets[0].y;
+    function layer(mat, inset, bottom, thickness, holes) {
+      const m = plate(root, mat, w - inset, thickness, depth - inset, bottom, holes);
+      m.position.x = x;
+      m.position.z = z;
+    }
+    layer(
+      black,
+      0,
+      0,
+      height * 0.42,
+      bolts.map(([u, v]) => [u - x, v - z, 3.3]),
+    );
+    layer(silver, 5, height * 0.42, height * 0.1, []);
+    layer(
+      steelBlue,
+      0,
+      height * 0.52,
+      height * 0.48,
+      sockets.map((s) => [s.x - x, s.z - z, threads[s.type].diameter * 0.42]),
+    );
+  } else if (kind === 'fork') {
+    // CF125 heel, screw slot and the two prongs that bear on the flange.
+    for (const x of [-9, 9]) {
+      mesh(root, new RoundedBoxGeometry(11, 9, 49, 2, 1), black, x, 7.5, 6);
+      mesh(root, new RoundedBoxGeometry(6, 8, 26, 2, 1), black, x * 1.65, 8, 40);
+    }
+    for (const z of [-16, 25]) mesh(root, new RoundedBoxGeometry(13, 9, 6, 2, 1), black, 0, 7.5, z);
+    mesh(root, new RoundedBoxGeometry(27, 4, 5, 2, 0.6), black, 0, 2, -16);
+  } else if (kind === 'adapter') {
+    const top = part.sockets[0];
+    const r = part.diameter / 2;
+    const pedestal = r > 10;
+    const bore = top.thread ? 0 : threads[top.type].diameter * 0.42;
+    turned(root, steel, [
+      [bore, 0],
+      [r - 0.25, 0],
+      [r, 0.25],
+      [r, l - 0.7],
+      [r - (pedestal ? 2 : 0.3), l],
+      [bore, l],
+      [bore, 0],
+    ]);
+    if (top.thread) round(root, steelBlue, threads[top.thread].diameter / 2, 4, 0, l + 2, 0);
+  } else if (kind === 'rod') {
+    const r = part.rod === 'ER' ? 3 : 2;
+    round(root, steel, r, l, l / 2, 0, 0).rotation.z = -Math.PI / 2;
+    for (const x of [-1.15, l + 1.15])
+      round(root, dark, 1.42, 2.3, x, 0, 0).rotation.z = -Math.PI / 2;
+  } else if (kind === 'tube' && !part.thread) {
+    const radii = {
+      SM05: 6.795,
+      SM1: 13.145,
+      SM30: 15.25,
+      'SM1.5': 19.495,
+      SM2: 25.845,
+      SM3: 38.545,
+    };
+    const r = part.diameter / 2;
+    const [left, right] = part.sockets;
+    const profile = (s) => {
+      const outer = radii[s.thread];
+      const x = s.x;
+      const tip = x + Math.sign(x) * (s.thread === 'SM05' ? 2.032 : 3.048);
+      return s.male
+        ? [
+            [outer - 1, tip],
+            [outer, tip],
+            [outer, x],
+            [r, x],
+          ]
+        : [
+            [outer, x],
+            [r, x],
+          ];
+    };
+    const points = [...profile(left), ...profile(right).reverse()];
+    turned(root, black, [...points, points[0]]);
+    root.children[0].rotation.z = -Math.PI / 2;
+  } else if (kind === 'tube') {
+    const r = part.diameter / 2,
+      a = l / 2;
+    const nose = part.sockets[0].male ? (part.thread === 'SM05' ? 2.032 : 3.048) : 0;
+    const inner = r - (part.sleeved ? 4.5 : 2.6);
+    turned(root, black, [
+      [inner, -a - nose],
+      [inner + 0.65, -a - nose],
+      [inner + 0.65, -a],
+      [r - 0.3, -a],
+      [r, -a + 0.3],
+      [r, a - 0.3],
+      [r - 0.3, a],
+      [inner, a],
+      [inner, -a - nose],
+    ]);
+    root.children[0].rotation.z = -Math.PI / 2;
+    for (let i = 0; i < 4; i++) {
+      const x = a - 0.55 - i * 0.64;
+      turned(root, steelBlue, [
+        [inner - 0.08, x],
+        [inner + 0.05, x - 0.19],
+        [inner + 0.05, x + 0.19],
+        [inner - 0.08, x],
+      ]);
+      root.children.at(-1).rotation.z = -Math.PI / 2;
+    }
+  } else if (kind === 'rail') {
+    const holes = part.pattern.offsets.map(([x]) => [x, 0, 3.35]);
+    plate(root, black, l, 3.175, 19.05, 0, holes);
+    plate(
+      root,
+      steelBlue,
+      l,
+      6.35,
+      12.2,
+      3.175,
+      holes.map(([x]) => [x, 0, 5.15]),
+    );
+    for (const sign of [-1, 1]) {
+      const side = mesh(
+        root,
+        new THREE.BoxGeometry(l, 7.25, 2.45),
+        steelBlue,
+        0,
+        6.35,
+        sign * 6.55,
+      );
+      side.rotation.x = (sign * Math.PI) / 6;
+    }
+  } else if (kind === 'carrier') {
+    plate(
+      root,
+      black,
+      l,
+      9.525,
+      25.4,
+      0,
+      part.sockets.map((s) => [s.x, s.z, s.threads ? 3.35 : 1.65]),
+    );
+    for (const z of [-10.9, 10.9])
+      mesh(root, new THREE.BoxGeometry(l, 5.97, 3.6), black, 0, -2.985, z);
+    round(root, steel, 2, 6, 0, 1, 15, true);
+    knurl(root, 1, 20, 4.5, 5);
+  } else if (kind === 'slotted') {
+    const w = part.sockets[0].x;
+    const holes = part.sockets.map((s) => [s.x - w, s.z, 3.35]);
+    const m = plate(
+      root,
+      black,
+      2 * w + 23,
+      part.sockets[0].y,
+      part.sockets.length === 1 ? 25 : 42,
+      0,
+      [...holes, [-w, 0, 3.5], [w, 0, 3.5]],
+    );
+    m.position.x = w;
+  } else if (kind === 'pillar' || kind === 'flexure') {
+    const sleeve = kind === 'flexure';
+    const r = sleeve ? 18.87 : part.diameter / 2;
+    const bottom = threads[part.base].diameter * 0.42;
+    const top = sleeve ? 12.75 : threads[part.sockets[0].type].diameter * 0.42;
+    const shoulder = sleeve ? l - d : l / 2;
+    turned(root, sleeve ? black : steel, [
+      [bottom, 0],
+      [r - 0.5, 0],
+      [r, 0.5],
+      [r, l - 0.5],
+      [r - 0.5, l],
+      [top, l],
+      [top, shoulder],
+      [bottom, shoulder],
+      [bottom, 0],
+    ]);
+    if (sleeve) {
+      const y = l - part.sockets[0].minimum;
+      round(root, steel, 3.5, 4, 0, y, r, true);
+      round(root, dark, 1.6, 0.2, 0, y, r + 2, true);
+    }
+  } else if (kind === 'upright') {
+    const { width, height, bore, style } = part;
+    const holes = bore ? [[0, height / 2 - h, bore / 2]] : [];
+    if (style === 'cage')
+      for (const spacing of [part.spacing ?? 30, part.outer].filter(Boolean))
+        for (const x of [-1, 1])
+          for (const y of [-1, 1]) {
+            const half = spacing / 2;
+            holes.push([x * half, y * half, half === 8 ? 2.01 : 3.01]);
+          }
+    const upright = (material, z) => {
+      const m = plate(root, material, width - 2 * bevelSize, d, height - 2 * bevelSize, 0, holes);
+      m.rotation.x = 0;
+      m.position.set(0, height / 2, z - d / 2 + 0.16);
+    };
+    upright(black, 0);
+    if (style === 'kinematic') {
+      upright(steelBlue, d + 2);
+      const step = width * 0.35;
+      for (const sign of [-1, 1]) {
+        round(root, steel, width * 0.045, d, sign * step, height / 2 + sign * step, -d, true);
+        round(
+          root,
+          steelBlue,
+          width * 0.105,
+          d * 0.55,
+          sign * step,
+          height / 2 + sign * step,
+          -d * 1.4,
+          true,
+        );
+      }
+    }
   } else if (kind === 'holder') {
     turned(root, black, [
       [2.6, 0],
@@ -124,6 +355,34 @@ export function makePart(part, cad) {
     ]);
     round(root, steelBlue, 2, 5, 0, l + 2.5, 0);
     for (const z of [-6.3, 6.3]) round(root, dark, 1.6, 0.2, 0, l - 10, z, true);
+  } else if (part.pattern) {
+    const rotating = part.pattern.clearance < 7;
+    const height = part.sockets[0].y;
+    const half = part.pattern.spacing / 2;
+    const w = rotating ? (half > 20 ? 62.23 : 38.1) : 68;
+    const length = rotating ? w : part.sockets.length === 17 ? 95 : 75;
+    const bolts = [-half, half].flatMap((x) =>
+      [-half, half].map((z) => [x, z, part.pattern.clearance / 2]));
+    const holes = part.sockets.map((s) => [s.x, s.z, threads[s.type].diameter / 2]);
+    if (rotating) {
+      const r = half > 20 ? 26.4 : 12.7;
+      plate(root, black, w, height - 2, w, 0, bolts);
+      round(root, steel, r, 1, 0, height - 1.5, 0);
+      round(root, steelBlue, r, 1, 0, height - 0.5, 0);
+      for (const [x, z, radius] of holes) round(root, dark, radius, 0.1, x, height, z);
+      for (let i = 0; i < 72; i++) {
+        const angle = (i * Math.PI) / 36;
+        const tick = mesh(root, new THREE.BoxGeometry(0.18, 0.05, i % 6 ? 1 : 2), silver,
+          (r - 1.2) * Math.sin(angle), height, (r - 1.2) * Math.cos(angle));
+        tick.rotation.y = angle;
+      }
+    } else {
+      plate(root, black, w, 7, length, 0, bolts);
+      plate(root, silver, w - 12, 3, length, 7, []);
+      plate(root, steelBlue, w - 0.3, 10, length, 10, holes);
+      round(root, steel, 3, 12, 0, 8, length / 2 + 6, true);
+      knurl(root, 8, length / 2 + 16, 7, 12);
+    }
   } else if (kind === 'stage') {
     plate(root, black, 29.7, 7.6, 29.7, 0, [[0, 0, 1.65]]);
     plate(root, steelBlue, 19, 1, 28, 7.6, []);

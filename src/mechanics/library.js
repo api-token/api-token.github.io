@@ -54,7 +54,7 @@ export async function connectLibrary() {
       const response = await fetch('/__optomech/catalog');
       const entries = await response.json();
       if (!catalog.size) {
-        for (const { code, title } of entries) catalog.set(code, { title });
+        for (const { code, title, category } of entries) catalog.set(code, { title, category });
       }
     } catch {
       // Folder selection also works without a local catalog server.

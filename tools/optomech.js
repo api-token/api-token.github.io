@@ -1,6 +1,7 @@
 // Dev-only Vite middleware that serves local Thorlabs .optomech models without bundling them.
-// GET /__optomech/catalog       -> [{ code, title }] for every .optomech file in the models directory
+// GET /__optomech/catalog       -> [{ code, title, category }] per .optomech file in the models directory
 // GET /__optomech/model?code=X  -> gzip mesh bytes, preferring a current local display cache
+import { categorize } from '../src/bench/categories.js';
 import { constants } from 'node:fs';
 import { lstat, open, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -29,32 +30,36 @@ export async function indexModels(dir) {
   return files;
 }
 
-let titleCache = { file: '', mtime: 0, titles: new Map() };
+let infoCache = { file: '', mtime: 0, info: new Map() };
 
-export async function loadTitles(file) {
+// Reads { title, path } per part number from catalog.jsonl; path is the Thorlabs category trail.
+export async function loadInfo(file) {
   let mtime;
   try {
     mtime = (await stat(file)).mtimeMs;
   } catch {
     return new Map();
   }
-  if (titleCache.file === file && titleCache.mtime === mtime) return titleCache.titles;
-  const titles = new Map();
+  if (infoCache.file === file && infoCache.mtime === mtime) return infoCache.info;
+  const info = new Map();
   for (const line of (await readFile(file, 'utf8')).split('\n')) {
     try {
-      const { code, title } = JSON.parse(line);
-      if (typeof code === 'string' && typeof title === 'string') titles.set(code, title);
+      const { code, title, path } = JSON.parse(line);
+      if (typeof code !== 'string' || typeof title !== 'string') continue;
+      const trail = Array.isArray(path) ? path.filter((s) => typeof s === 'string') : [];
+      info.set(code, { title, path: trail });
     } catch {}
   }
-  titleCache = { file, mtime, titles };
-  return titles;
+  infoCache = { file, mtime, info };
+  return info;
 }
 
 export async function catalog(dir, files) {
-  const titles = await loadTitles(path.join(dir, '..', 'catalog.jsonl'));
-  return [...files.keys()]
-    .sort()
-    .map((code) => ({ code, title: titles.get(code.replace(/~\d+$/, '')) ?? '' }));
+  const info = await loadInfo(path.join(dir, '..', 'catalog.jsonl'));
+  return [...files.keys()].sort().map((code) => {
+    const { title = '', path: trail = [] } = info.get(code.replace(/~\d+$/, '')) ?? {};
+    return { code, title, category: categorize(code, { title, path: trail }) };
+  });
 }
 
 // Loopback peer, localhost Host (DNS rebinding), and no cross-origin browser caller.

@@ -2,6 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { catalog, readModel } from '../src/mechanics/library.js';
+import { previewRotation } from '../src/bench/models.js';
+
+test('CAD previews apply stage tilts and keep illustrations in their mounting frame', () => {
+  const rotation = (code, illustrated = false) => previewRotation({ info: { code }, illustrated });
+  assert.deepEqual(rotation('DT25'), [90, 0, 0]);
+  assert.deepEqual(rotation('PT1-Z7'), [180, 0, 0]);
+  assert.deepEqual(rotation('DT12'), [89.762587, 10.986181, -33.634885]);
+  assert.deepEqual(rotation('KM100'), [-90, 0, 0]);
+  assert.equal(rotation('DT25', true), undefined);
+});
 
 const code = 'Fixture/M';
 const info = { code, min: [0, 0, 0], max: [1, 1, 0], bodies: [], bores: [] };
