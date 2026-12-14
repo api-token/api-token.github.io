@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { softboxes } from '../design/hardware.js';
-import { stages } from './stages.js';
-import { readBenchModel } from './models.js';
+import { previewRotation, readBenchModel } from './models.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -46,9 +45,9 @@ function createRenderer(canvas) {
     const mesh = new THREE.Mesh(geometry, model.material ?? material);
     mesh.scale.setScalar(1 / (Math.max(size.x, size.y, size.z) || 1));
     mesh.position.fromArray(info.min).addScaledVector(size, 0.5).multiplyScalar(-mesh.scale.x);
-    const rotation = info.code === 'KM100' ? -90 : stages[info.code]?.rotateX;
-    if (rotation && !model.illustrated) {
-      mesh.rotation.x = THREE.MathUtils.degToRad(rotation);
+    const rotation = previewRotation(model);
+    if (rotation) {
+      mesh.rotation.set(...rotation.map(THREE.MathUtils.degToRad));
       mesh.position.applyQuaternion(mesh.quaternion);
     }
     scene.add(mesh);

@@ -33,8 +33,9 @@ for (const [code, part] of Object.entries(mounts)) {
   if (/^BA[12](?:\/M)?$/.test(code)) illustrated.set(code, { ...part, kind: 'slotted' });
   if (code === 'MB1015/M' || code === 'MB4') illustrated.set(code, { ...part, kind: 'board' });
   if (part.shaft || /^P[.\d]+(?:\/M)?$/.test(code)) {
-    const diameter =
+    const defaultDiameter =
       part.shaft === 'TR' ? 12.7 : part.shaft === 'RS' ? (code.endsWith('/M') ? 25 : 25.4) : 37.74;
+    const diameter = part.footRadius ? part.footRadius * 2 : defaultDiameter;
     illustrated.set(code, { ...part, kind: 'pillar', diameter });
   }
   if (code.startsWith('RSHT')) illustrated.set(code, { ...part, kind: 'flexure' });
@@ -145,6 +146,13 @@ const finish = new THREE.MeshStandardMaterial({
   side: THREE.DoubleSide,
   flatShading: true,
 });
+
+export function previewRotation({ info: { code }, illustrated }) {
+  if (illustrated) return;
+  if (code === 'KM100') return [-90, 0, 0];
+  const part = mounts[code];
+  return part?.rotationXYZ ?? (part?.rotateX ? [part.rotateX, 0, 0] : undefined);
+}
 
 export async function readBenchModel(code, options) {
   if (files.has(code) || !illustrated.has(code)) return readModel(code, options);

@@ -34,9 +34,15 @@ function imported(part, models, skip = 0) {
   const group = new THREE.Group();
   group.userData.part = part.id;
   const { items, top } = stack(part.cad);
+  const skipped = new Set();
   for (const [i, item] of items.entries()) {
     if (i < skip) continue;
     const model = models.get(item.code);
+    const tap = tapAt(part.cad, i);
+    if (skipped.has(item.parentIndex) || (model && tap && !matchesModel(model, tap))) {
+      skipped.add(i);
+      continue;
+    }
     if (!model) continue;
     const { geometry, info } = model;
     const kind = item.part?.kind;
@@ -45,9 +51,7 @@ function imported(part, models, skip = 0) {
       model.material ?? (['board', 'post', 'riser'].includes(kind) ? cadSteel : cadBlack),
     );
     mesh.castShadow = mesh.receiveShadow = true;
-    const tap = tapAt(part.cad, i);
     if (tap) {
-      if (!matchesModel(model, tap)) break;
       const mount =
         item.part ??
         customPart(

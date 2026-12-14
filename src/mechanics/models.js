@@ -31,6 +31,11 @@ function turned(root, mat, points, y = 0, z = 0, horizontal = false) {
   const m = mesh(root, geometry, mat, 0, y, z);
   if (horizontal) m.rotation.x = Math.PI / 2;
 }
+const bevelSize = 0.14;
+const curveSegments = 16;
+// Three.js samples a full circle with twice curveSegments edges. Size the
+// polygon so even the midpoint of each beveled edge clears the nominal bore.
+const boreScale = 1 / Math.cos(Math.PI / (2 * curveSegments));
 function plate(root, mat, w, h, d, y, holes) {
   const profile = new THREE.Shape();
   const a = w / 2,
@@ -47,15 +52,15 @@ function plate(root, mat, w, h, d, y, holes) {
   profile.quadraticCurveTo(-a, -b, -a + r, -b);
   for (const [x, z, radius] of holes) {
     const hole = new THREE.Path();
-    hole.absarc(x, -z, radius, 0, 2 * Math.PI, true);
+    hole.absarc(x, -z, (radius + bevelSize) * boreScale, 0, 2 * Math.PI, true);
     profile.holes.push(hole);
   }
   const geo = new THREE.ExtrudeGeometry(profile, {
     depth: h - 0.32,
     bevelSegments: 2,
     bevelThickness: 0.16,
-    bevelSize: 0.14,
-    curveSegments: 16,
+    bevelSize,
+    curveSegments,
   });
   const m = mesh(root, geo, mat, 0, y + 0.16, 0);
   m.rotation.x = -Math.PI / 2;
@@ -298,8 +303,7 @@ export function makePart(part, cad) {
             holes.push([x * half, y * half, half === 8 ? 2.01 : 3.01]);
           }
     const upright = (material, z) => {
-      // The 0.14 mm bevel grows each edge of the extruded profile.
-      const m = plate(root, material, width - 0.28, d, height - 0.28, 0, holes);
+      const m = plate(root, material, width - 2 * bevelSize, d, height - 2 * bevelSize, 0, holes);
       m.rotation.x = 0;
       m.position.set(0, height / 2, z - d / 2 + 0.16);
     };

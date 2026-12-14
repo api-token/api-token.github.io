@@ -1,8 +1,64 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Group } from 'three';
+import { readBenchModel } from '../src/bench/models.js';
+import { mounts } from '../src/bench/mounts.js';
 import { board, place, detach, parts, starter, fastener } from '../src/mechanics/joints.js';
 import { customPart, datum, decodeModel, faceBores } from '../src/mechanics/cad.js';
 import { gzipSync } from 'node:zlib';
+
+test('a mismatched CAD tap hides only its subtree, leaving the other board post visible', async (t) => {
+  // The room material creates a canvas texture when the board module loads.
+  const context = { createImageData: () => ({ data: { set() {} } }), putImageData() {} };
+  globalThis.document = { createElement: () => ({ getContext: () => context }) };
+  t.after(() => delete globalThis.document);
+  const { createBoard } = await import('../src/bench/model.js');
+  const tap = {
+    type: '8-32', axis: 1, side: -1, point: [0, 0, 0],
+    exit: { type: '1/4-20', axis: 1, side: 1, point: [0, 20, 0] },
+  };
+  const cad = {
+    codes: ['MB4', 'TR2', 'FMP1', 'TR2', 'TR2', 'KM100'],
+    parents: [0, 1, 2, 0, 3],
+    ports: [0, 0, 0, 23, 0],
+    taps: [null, null, tap, null, null, null],
+  };
+  const models = new Map();
+  for (const code of new Set(cad.codes)) models.set(code, await readBenchModel(code));
+  const board = createBoard(new Group(), models);
+  board.update([{ id: 1, x: 0, y: 0, angle: 0, cad }], []);
+  const assembly = board.group.children.find((child) => child.userData.part === 1);
+  assert.deepEqual(assembly.children.map((mesh) => mesh.position.x), [0, -63.5, 63.5]);
+  for (const model of models.values()) model.geometry.dispose();
+});
+
+test('ER and SR cage bores clear their rods at the faces and inside the plate', async () => {
+  for (const [code, radius] of [['CP02/M', 3], ['SP06/M', 2]]) {
+    const { geometry } = await readBenchModel(code);
+    const { position } = geometry.attributes;
+    const { holes, depth } = mounts[code].cage;
+    for (const hole of holes) {
+      const sections = new Set();
+      // The illustration's bore axis is Z before the mount turns onto the bench.
+      for (let i = 0; i < position.count; i++) {
+        const x = position.getX(i) - hole.z;
+        const y = position.getY(i) - hole.y;
+        const r = Math.hypot(x, y);
+        if (r > radius + 0.5) continue;
+        assert.ok(r >= radius, code + ' bore radius ' + r);
+        // A straight triangle edge can clip the rod even if its endpoints clear it.
+        const j = i % 3 === 2 ? i - 2 : i + 1;
+        const midX = (x + position.getX(j) - hole.z) / 2;
+        const midY = (y + position.getY(j) - hole.y) / 2;
+        assert.ok(Math.hypot(midX, midY) >= radius, code + ' bore edge');
+        const z = position.getZ(i);
+        sections.add(Math.abs(z) < depth / 2 - 0.1 ? 0 : Math.sign(z));
+      }
+      assert.deepEqual(sections, new Set([-1, 0, 1]), code);
+    }
+    geometry.dispose();
+  }
+});
 
 test('the two boards expose only their 24 threaded holes on their respective pitches', () => {
   for (const [code, pitch, type] of [
