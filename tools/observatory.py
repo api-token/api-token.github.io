@@ -820,6 +820,23 @@ def sculpt_map(atlas, panel, layers):
     bmesh.ops.delete(atlas, geom=list(panel.verts), context="VERTS")
 
 
+def smooth_plaster(img, walls):
+    """Filter the flat plaster in linear light, before tone mapping and WebP compression."""
+    pixels = np.empty((img.size[1], img.size[0], 4), dtype=np.float32)
+    img.pixels.foreach_get(pixels.ravel())
+    # A soft falloff over four texels (about 6 cm) keeps the lamp gradients intact.
+    kernel = np.array([1, 4, 9, 15, 18, 15, 9, 4, 1], dtype=np.float32)
+    radius = len(kernel) // 2
+    for x, y, w, h in walls:
+        patch = pixels[y : y + h, x : x + w, :3]
+        # Blur each panel separately so nearby atlas islands cannot bleed into the walls.
+        for axis in (0, 1):
+            rows = np.moveaxis(patch, axis, 0)
+            padded = np.pad(rows, ((radius, radius), (0, 0), (0, 0)), mode="edge")
+            rows[:] = sum(k * padded[i : i + len(rows)] for i, k in enumerate(kernel)) / kernel.sum()
+    img.pixels.foreach_set(pixels.ravel())
+
+
 def bake():
     resolution = int(os.getenv("ATLAS_SIZE", "3072"))
     size = 100
@@ -868,7 +885,10 @@ def bake():
         if size <= 0:
             raise ValueError("Increase ATLAS_SIZE")
     print(f"Packing {len(rects)} surfaces at {size} px/m", flush=True)
-    for (_, _, mat, pts, coords), (x, y, w, h) in zip(rects, packed):
+    walls = []
+    for (width, _, mat, pts, coords), (x, y, w, h) in zip(rects, packed):
+        if mat == plaster and width > 1:  # The small book covers share the plaster color.
+            walls.append((x, y, w, h))
         face = atlas.faces.new([atlas.verts.new(p) for p in pts])
         face.material_index = colors.index(mat)
         corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
@@ -910,6 +930,7 @@ def bake():
     bpy.ops.object.bake(
         type="DIFFUSE", pass_filter={"COLOR", "DIRECT", "INDIRECT"}, margin=4, margin_type="EXTEND"
     )
+    smooth_plaster(img, walls)
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.render.image_settings.file_format = "WEBP"
