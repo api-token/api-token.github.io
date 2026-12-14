@@ -4,7 +4,7 @@ from math import cos, pi, sin
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 
 rng = np.random.default_rng(19)
 atlas = Image.new("RGB", (2048, 2048), "white")
@@ -83,53 +83,69 @@ def kilim():
     return Image.fromarray((np.asarray(rug) * (1 + wear[:, :, None])).clip(0, 255).astype("uint8"))
 
 
-def moon():
-    # Screen-printed lunar plate with a stippled terminator and brass scales.
-    w, h = 752, 928
-    image = Image.new("RGB", (w, h), "#102b37")
+def california():
+    # Hypsometric tints and hillshade preserve small valleys between the mesh vertices.
+    with np.load(Path(__file__).resolve().parents[1] / "artwork/california.npz") as data:
+        elevation = data["elevation"].astype("f")
+    land = elevation > -1000
+    h, w = land.shape
+    colors = [
+        "#6bb798",
+        "#81cfa1",
+        "#bbcb80",
+        "#f6cf81",
+        "#e89753",
+        "#c7663a",
+        "#e5ad73",
+        "#fff0c4",
+        "#fffbed",
+    ]
+    levels = [-86, 65, 300, 750, 1200, 1800, 2350, 2900, 3500]
+    ramp = np.array([ImageColor.getrgb(c) for c in colors])
+    rock = np.stack([np.interp(elevation, levels, channel) for channel in ramp.T], axis=-1)
+    dy, dx = np.gradient(elevation.clip(0))
+    shade = (0.96 + (dx + dy) / 360) / np.sqrt(1 + (dx**2 + dy**2) / 115000)
+    rock *= np.clip(shade, 0.52, 1.32)[:, :, None]
+    # Offset outlines pick out the coast and islands against the dark backing.
+    mask = Image.fromarray(land.astype("uint8") * 255)
+    image = Image.new("RGB", (w, h), "#0a2c37")
     draw = ImageDraw.Draw(image)
-    gold, pearl = "#e6ae62", "#ffe4af"
-    for _ in range(620):
-        x, y = rng.integers(32, w - 32), rng.integers(32, h - 32)
-        if 180 < x < 570 and 744 < y < 854:
-            continue
-        draw.circle((x, y), rng.choice([1, 1, 1, 2]), pearl)
-    for inset in (12, 24):
-        draw.rectangle((inset, inset, w - inset, h - inset), outline=gold, width=3)
-    cx, cy = 376, 388
-    for r in (230, 264, 306, 317):
-        draw.circle((cx, cy), r, outline=gold, width=2)
-    for i in range(120):
-        a = i * pi / 60
-        inner = 267 if i % 5 == 0 else 290
-        draw.line(
-            (cx + inner * cos(a), cy + inner * sin(a), cx + 305 * cos(a), cy + 305 * sin(a)), gold, 3
-        )
-    for i in range(8):
-        a = i * pi / 4
-        x, y = cx + 317 * cos(a), cy + 317 * sin(a)
-        draw.polygon([(x, y - 38), (x - 10, y), (x, y + 38), (x + 10, y)], fill=gold)
-        draw.polygon([(x - 38, y), (x, y - 10), (x + 38, y), (x, y + 10)], fill=gold)
-    n = 422
-    y, x = np.mgrid[-1 : 1 : n * 1j, -1 : 1 : n * 1j]
-    z = np.sqrt((1 - x * x - y * y).clip(0))
-    albedo = sum(noise(n, n, 2**k, 2**k) * 0.66 ** (k - 3) for k in range(3, 9))
-    for _ in range(230):
-        u, v = rng.uniform(-1, 1, 2)
-        r = rng.uniform(0.008, 0.067)
-        d = np.hypot(x - u, y - v) / r
-        albedo += np.where(d < 1, (x - u) / r * 2, 0)
-    intensity = (x * 0.76 + z * 0.65 - y * 0.19).clip(0, 1) ** 0.48
-    intensity *= (0.93 + albedo * 0.08 + noise(n, n, n, n) * 0.04).clip(0.49, 1.1)
-    disc = np.array([29, 58, 66]) + intensity[:, :, None] * [231, 171, 102]
-    image.paste(
-        Image.fromarray(disc.clip(0, 255).astype("uint8")),
-        (cx - n // 2, cy - n // 2),
-        Image.fromarray(z > 0),
+    for x in range(76, w - 26, 75):
+        draw.line((x, 101, x, h - 32), "#183d46")
+    for y in range(124, h - 30, 75):
+        draw.line((30, y, w - 30, y), "#183d46")
+    for radius, color in [(12, "#42767b"), (6, "#80a39a"), (2, "#ffda86")]:
+        expanded = mask.filter(ImageFilter.MaxFilter(2 * radius + 1))
+        edge = expanded.filter(ImageFilter.GaussianBlur(radius / 2)).point(lambda p: (p - 100) * 5)
+        line = ImageChops.subtract(edge, edge.filter(ImageFilter.MinFilter(5 if radius == 2 else 3)))
+        image.paste(color, (0, 0, w, h), line)
+    image.paste(Image.fromarray(rock.clip(0, 255).astype("uint8")), mask=mask)
+    gold, ivory = "#e6ae62", "#fff0c8"
+    for inset in (11, 21):
+        draw.rectangle((inset, inset, w - inset, h - inset), outline=gold, width=2)
+    draw.text(
+        (w // 2, 64), "C A L I F O R N I A", font=ImageFont.load_default(size=56), anchor="mm", fill=ivory
     )
-    draw.circle((cx, cy), n // 2, outline=pearl, width=3)
-    draw.text((cx, 796), "L  U  N  A", fill=pearl, font=ImageFont.load_default(size=76), anchor="mm")
-    draw.line((166, 866, 586, 866), gold, 3)
+    for x in (48, 605):
+        draw.line((x, 65, x + 99, 65), gold, 2)
+    # Compass rose in the open northeast corner.
+    cx, cy = 557, 265
+    draw.text((cx, cy - 108), "N", font=ImageFont.load_default(size=26), anchor="mm", fill=ivory)
+    for r in (54, 69):
+        draw.circle((cx, cy), r, outline=gold, width=2)
+    for i in range(8):
+        angle = pi * i / 4
+        r = 87 if i % 2 == 0 else 45
+        tip = cx + cos(angle) * r, cy + sin(angle) * r
+        for sign, color in [(-1, ivory), (1, "#b47637")]:
+            edge = cx - sign * sin(angle) * 11, cy + sign * cos(angle) * 11
+            draw.polygon([(cx, cy), tip, edge], fill=color)
+    draw.circle((cx, cy), 6, "#0a2c37")
+    # The scale spans 200 km at 1.45 km per pixel.
+    for x in (71, 140):
+        draw.rectangle((x, 761, x + 69, 772), outline=ivory, width=2)
+        draw.rectangle((x, 761, x + 34, 772), fill=ivory)
+    draw.text((140, 796), "200 km", font=ImageFont.load_default(size=24), anchor="mm", fill=ivory)
     return image
 
 
@@ -159,6 +175,6 @@ def plates():
 
 atlas.paste(grain(), (0, 0))
 atlas.paste(kilim(), (8, 552))
-atlas.paste(moon(), (1280, 544))
+atlas.paste(california(), (1280, 544))
 atlas.paste(plates(), (8, 1496))
 atlas.save(Path(__file__).resolve().parents[1] / "public/models/finishes.webp", quality=79)

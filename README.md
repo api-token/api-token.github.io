@@ -130,7 +130,7 @@ Run `npm test` to check the optical laws, example readings and layout constraint
 
 Open [the editable scene](artwork/observatory.blend) in Blender 5.2 to inspect the room, lights and entry camera. The sky and surface textures are packed into the file. The live wavefront screens, movable parts and rays come from Three.js.
 
-To change the web model, edit `tools/observatory.py`. The script builds the room in meters, bakes lighting into a texture for flat surfaces and vertex colors for furnishings, and exports the display UVs, lamp positions and collision boxes. Run it at the repository root. The optional `BLEND_FILE` saves a copy before materials are combined for the web.
+To change the web model, edit `tools/observatory.py`. The script builds the room in meters, bakes lighting into a texture for the architecture and vertex colors for furnishings, and exports the display UVs, lamp positions and collision boxes. Run it at the repository root. The optional `BLEND_FILE` saves a copy before materials are combined for the web.
 
 ```sh
 BLEND_FILE=/tmp/observatory.blend blender -b --factory-startup -t 3 --python-exit-code 1 -P tools/observatory.py
@@ -140,3 +140,9 @@ sh tools/denoise.sh
 The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. To regenerate the mountain panorama or the wood grain, rug and prints, run `python tools/horizon.py` or `python tools/finishes.py` with NumPy and Pillow 10.4 or newer before saving the Blender scene.
 
 The room enlarges the 1,200 × 600 mm breadboard fourfold for visibility and uses the same 48 × 24 hole pattern as the editor. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.
+
+### California relief
+
+The framed map above the desk uses [NOAA ETOPO 2022](https://doi.org/10.25921/fd45-gt74) elevations and the [2024 Census state boundaries](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip). It uses the California Albers projection (EPSG 3310) with about 17× vertical exaggeration. The Blender mesh and the elevation colors both come from `artwork/california.npz`, so normal rebuilds work offline.
+
+To refresh the terrain, put the Census ZIP and the [15 arc-second surface tiles](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/) `ETOPO_2022_v1_15s_N45W135_surface.tif` and `ETOPO_2022_v1_15s_N45W120_surface.tif` in one directory. With NumPy, Pillow, SciPy, pyshp, pyproj and pydelatin installed, run `python tools/california.py /path/to/data`, then `python tools/finishes.py` and rebuild the room as above.

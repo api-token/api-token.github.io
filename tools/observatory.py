@@ -6,6 +6,7 @@ from random import Random
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Euler, Vector
 
 root = Path(__file__).resolve().parents[1]
@@ -48,6 +49,7 @@ clay = material("Terracotta", "b45739")
 rust = material("Russet", "a93f26", rough=0.88)
 gold = material("Saffron", "eda341")
 canvas = material("Cotton", "fff9ef")
+relief = material("California relief", "fff9ef", rough=0.8)
 graphite = material("Graphite", "343940")
 black = material("Anodized", "20252b", 0.48, 0.36)
 rubber = material("Rubber", "121419")
@@ -533,13 +535,13 @@ def library():
 def desk_details():
     slab(walnut, -4.41, 5.8, 2.53, 1.81, 0.127, 2.21)
     slab(oak, -4.41, 5.723, 2.53, 1.74, 0.045, 2.14)
-    panel(canvas, (-5.225, 5.69, 1.52), (1.63, 0, 0), (0, 0, 2.016), (1282, 546, 748, 924))
+    panel(relief, (-5.225, 5.69, 1.52), (1.63, 0, 0), (0, 0, 2.016), (1280.5, 544.5, 751, 927))
     shaft(brass, (-5.04, 5.42, 3.73), (-3.78, 5.42, 3.73), 0.047)
     for x in (-4.79, -4.03):
         shaft(brass, (x, 5.42, 3.73), (x, 5.91, 3.73), 0.018)
-    light((-4.41, 5.32, 3.68), (-4.41, 5.84, 2.4), 22, honey, 1.22, 0.12)
+    light((-4.41, 5.32, 3.68), (-4.41, 5.69, 2.4), 30, honey, 1.22, 0.12)
     plant(-4.53, 5.15, 0.925, 0.55)
-    shade(-3.458, 5.03, 0.925, 0.188)
+    shade(-3.07, 5.11, 0.925, 0.188)
     books(-4.02, 4.83, 0.925, 3)
     mug(-0.6, 4.82, 0.925)
     for x, y, s, pot in ((-5.2, -4.46, 1.3, clay), (4.01, 5.11, 0.94, green), (1.33, 5.04, 1.02, clay)):
@@ -703,7 +705,7 @@ def add_finishes(room, colors):
     prints = bpy.data.images.load(str(dest / "finishes.webp"))
     prints.pack()
     for i, mat in enumerate(colors):
-        if mat not in (*wood, canvas):
+        if mat not in (*wood, canvas, relief):
             continue
         mat = mat.copy()
         room.data.materials[i] = mat
@@ -727,6 +729,36 @@ def add_finishes(room, colors):
     tree.links.new(tex.outputs[0], tree.nodes["Background"].inputs[0])
 
 
+def sculpt_map(atlas, panel, layers):
+    """Replace the flat panel with terrain, keeping both texture layers registered."""
+    with np.load(root / "artwork/california.npz") as data:
+        points, triangles = data["vertices"], data["triangles"]
+    a, b, _, d = panel.loops
+    across, up = b.vert.co - a.vert.co, d.vert.co - a.vert.co
+    # Exaggerate vertical distances about 17 times at the scale of the framed map.
+    normal = across.cross(up).normalized() * 0.000026
+    width, height, _ = map(int, points.max(axis=0))
+    # End the bevel at the backing so coastal slopes don't shade the flat margins.
+    points[points[:, 2] < 100, 2] = 0
+    verts = []
+    mapping = {}
+    for x, y, elevation in points:
+        s, t = float(x) / width, float(y) / height
+        vert = atlas.verts.new(a.vert.co + across * s + up * t + normal * float(elevation))
+        verts.append(vert)
+        mapping[vert] = [
+            a[layer].uv.lerp(b[layer].uv, s) + (d[layer].uv - a[layer].uv) * t for layer in layers
+        ]
+    for indices in triangles:
+        face = atlas.faces.new([verts[i] for i in indices])
+        face.material_index = panel.material_index
+        face.smooth = any(points[indices, 2])
+        for loop in face.loops:
+            for layer, coord in zip(layers, mapping[loop.vert]):
+                loop[layer].uv = coord
+    bmesh.ops.delete(atlas, geom=list(panel.verts), context="VERTS")
+
+
 def bake():
     resolution = int(os.getenv("ATLAS_SIZE", "3072"))
     size = 100
@@ -744,7 +776,10 @@ def bake():
             coords = [(x, y + dy), (x + dx, y + dy), (x + dx, y), (x, y)]
         else:
             coords = [(1970, 1770)] * 4  # Unprinted white patch
-        if h > w:
+        if mat == relief:
+            # Keep north up and allocate extra texels for the shadows between ridges.
+            w, h = w * 4, h * 4
+        elif h > w:
             coords = coords[1:] + coords[:1]
             pts = pts[1:] + pts[:1]
             w, h = h, w
@@ -779,6 +814,8 @@ def bake():
         for loop, (u, v), (s, t) in zip(face.loops, corners, coords):
             loop[details].uv = (s / 2048, 1 - t / 2048)
             loop[uv].uv = (u / resolution, v / resolution)
+        if mat == relief:
+            sculpt_map(atlas, face, (uv, details))
     props = []
     for mat, bm in geometry.items():
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
