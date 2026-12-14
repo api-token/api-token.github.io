@@ -1,9 +1,8 @@
 import { library } from '../mechanics/library.js';
 import { opticalReference } from './opticalHeads.js';
-import { benchCatalog, prepareArticulation, readBenchModel } from './models.js';
+import { benchCatalog, prepareBenchModel, readBenchModel } from './models.js';
 import { catalogTap, matchesModel, mountingPoints } from './mountingPoints.js';
 import { cubeTaps } from './postMounts.js';
-import { datum } from '../mechanics/cad.js';
 import {
   mounts,
   kit,
@@ -230,10 +229,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
             model.geometry.dispose();
             return;
           }
-          const part = mounts[code];
-          if (part && part.kind !== 'board' && !model.illustrated)
-            model.origin = datum(part, model.info);
-          prepareArticulation(code, model);
+          prepareBenchModel(code, model);
           models.set(code, model);
         })
         .catch((e) => {

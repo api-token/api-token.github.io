@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { datum } from '../mechanics/cad.js';
 import { catalog as files, readModel } from '../mechanics/library.js';
 import { makePart } from '../mechanics/models.js';
 import { mounts } from './mounts.js';
@@ -161,8 +162,11 @@ export async function readBenchModel(code, options) {
 
 // STEP imports have a single rigid mesh. Keep it for the catalog preview,
 // and use the articulated model on the bench when the SKU has one.
-export function prepareArticulation(code, model) {
-  if (model.illustrated || !illustrated.has(code) || !motions(code).length) return;
+export function prepareBenchModel(code, model) {
+  const part = mounts[code];
+  if (part && part.kind !== 'board' && !model.illustrated) model.origin = datum(part, model.info);
+  if (model.articulated || model.illustrated || !illustrated.has(code) || !motions(code).length)
+    return;
   model.articulated = illustratedModel(code);
   model.geometry.addEventListener('dispose', () => model.articulated.geometry.dispose());
 }
