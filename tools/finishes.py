@@ -198,41 +198,46 @@ def plates():
 
     def polarization():
         # Project the two transverse electric field components onto the print.
-        period, radius = 106, 62
+        period, radius = 110, 57
 
         def project(x, u=0, v=0):
-            return x + 0.62 * u, 212 + (x - 305) * 0.18 - 0.19 * u - v
+            # The plate's long axis (slope, -1) is perpendicular to the beam (1, slope).
+            slope = 0.18
+            x += 0.51 * u
+            return x + slope * v, 212 + (x - 305) * slope - v
 
         def linear(x):
-            return project(x, 0, radius * sqrt(2) * sin(2 * pi * (x - 66) / period))
+            return project(x, 0, radius * sqrt(2) * sin(2 * pi * (x - 80) / period))
 
         def circular(t):
-            x = 305 + period * t / (2 * pi)
+            x = 351 + period * t / (2 * pi)
             return project(x), project(x, radius * cos(t), radius * sin(t))
 
-        line([project(60), project(566)], cream)
+        # Draw the outgoing wave behind the plate and the incoming wave on its near face.
+        line([project(311), project(566)], cream)
         line([(553, 247), project(566), (550, 265)], cream)
-        for x in range(66, 247, 6):
-            line([project(x), linear(x)], "#bf8539")
-        line([linear(x) for x in range(66, 247)], gold, 6)
+        for t in np.linspace(-pi, 3.5 * pi, 73):
+            line(circular(t), "#db9537" if cos(t) > 0 else "#427d81", 2.5)
+        # Shade the back half of each turn to distinguish the helix from a sine wave.
+        for i in range(-1, 4):
+            start, end = max(-1, i - 0.5), i + 0.5
+            tips = [circular(t)[1] for t in np.linspace(start * pi, end * pi, 90)]
+            line(tips, gold if i % 2 == 0 else "#d87f30", 6)
 
         # A quarter-wave plate at 45° splits the input into equal components
         # and delays one by a quarter cycle, giving a constant-magnitude field.
         for x, fill, border in [(311, "#0c4d63", "#31878b"), (300, "#155565", aqua)]:
             rim = [project(x, 111 * cos(t), 111 * sin(t)) for t in np.linspace(0, 2 * pi, 150)]
             draw.polygon([(u * scale, v * scale) for u, v in rim], fill, outline=border, width=4 * scale)
-        line([project(300), project(300, -68, 68)], aqua, 4)
-        line([project(300, -45, 63), project(300, -68, 68), project(300, -65, 53)], aqua, 4)
-        text(289, 272, "λ/4", cream)
+        line([project(300), project(300, 68, -68)], aqua, 4)
+        line([project(300, 45, -63), project(300, 68, -68), project(300, 65, -53)], aqua, 4)
+        text(316, 154, "λ/4", cream)
 
-        line([project(300), project(550)], cream)
-        for t in np.linspace(0, 3.75 * pi, 61):
-            line(circular(t), "#db9537" if cos(t) > 0 else "#427d81", 2.5)
-        # Shade the back half of each turn to distinguish the helix from a sine wave.
-        for i in range(5):
-            start, end = max(0, i - 0.5), min(3.75, i + 0.5)
-            tips = [circular(t)[1] for t in np.linspace(start * pi, end * pi, 90)]
-            line(tips, gold if i % 2 == 0 else "#d87f30", 6)
+        line([project(60), project(300)], cream)
+        for x in range(80, 301, 6):
+            line([project(x), linear(x)], "#bf8539")
+        line([linear(x) for x in range(80, 301)], gold, 6)
+        disc(*project(300), 6, cream)
         text(141, 335, "Linear", cream)
         text(466, 89, "Circular", cream)
 
