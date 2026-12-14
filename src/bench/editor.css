@@ -471,12 +471,9 @@
   #benchDesign {
     grid-row: 1;
   }
-  #benchHardware {
-    grid-row: 1;
-    justify-self: start;
-  }
   #leave {
-    grid-row: 1;
+    grid-area: 1 / 2 / 2 / 4;
+    justify-self: start;
   }
   #editor #theory {
     grid-area: 1 / 4;
