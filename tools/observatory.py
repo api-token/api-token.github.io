@@ -1,6 +1,6 @@
 import os
 from itertools import pairwise
-from math import cos, pi, sin
+from math import cos, pi, sin, sqrt
 from pathlib import Path
 from random import Random
 
@@ -240,20 +240,31 @@ def architecture():
         slab(m, 5.83, 2.1, z, d, 7.34, h)
     light((1.4, 6.18, 2.3), (0, 0, 0.5), 1060, night, 8, 3)
     light((6.18, 2.4, 2.4), (0, 2, 0.3), 750, night, 6, 2.7)
-    for x in (-2.92, 5.35):
+    # Leave room for the two perpendicular curtains to flare at the corner.
+    for x in (-2.92, 4.9):
         curtain(x, 5.45, False)
-    for y in (-1.51, 5.36):
+    for y in (-1.51, 4.9):
         curtain(5.46, y, True)
 
 
 def curtain(x, y, side):
     obstacle(x, y, 0.3 if side else 0.76, 0.76 if side else 0.3)
-    # Gather the long folds at the tie, then let the hem flare over the sill.
-    rows = [(0.09, 0.46), (0.62, 0.39), (1.38, 0.23), (1.52, 0.21), (2.9, 0.4), (4.09, 0.5)]
+    tie, radius, tube = 1.46, 0.156, 0.024
+    waist = radius - tube - 0.002  # Clear the flat facets of the brass ring.
+    rows = [
+        (0.09, 0.46), (0.62, 0.39),
+        (tie - tube, waist), (tie + tube, waist),
+        (2.9, 0.4), (4.09, 0.5),
+    ]
 
     def point(i, z, spread):
         u = i / 16 - 1
-        v = sin(i * pi * 0.375) * 0.079 + u * u * 0.052
+        fold = sin(i * pi * 0.375)
+        # Fit each pleat to the circular opening throughout the ring's height.
+        if spread == waist:
+            v = fold * waist * sqrt(1 - u * u)
+        else:
+            v = fold * 0.079 + u * u * 0.052
         return Vector((x + v, y + u * spread, z) if side else (x + u * spread, y + v, z))
 
     for (z, w), (top, wt) in pairwise(rows):
@@ -265,7 +276,7 @@ def curtain(x, y, side):
             if side:
                 f.normal_flip()
             surfaces.append((rust, f, None))
-    torus(brass, (x, y, 1.46), 0.205, 0.028)
+    torus(brass, (x, y, tie), radius, tube)
 
 
 def chandelier():
@@ -328,12 +339,18 @@ def bench():
     slab(green, 0.05, 0.05, 0.71, 4.62, 2.25, 0.09)
     slab(walnut, 0.05, 0.05, 0.85, 4.79, 2.39, 0.2)
     block(steel, (0.05, 0.05, 0.966), (4.8, 2.4, 0.078), 0.016)
-    for y in (-1.15, 1.25):
-        block(bronze, (0.05, y, 0.758), (4.79, 0.018, 0.026))
-        block(brass, (0.05, y, 0.916), (4.79, 0.016, 0.009))
+    for side in (-1, 1):
+        x, y = 0.05 + side * 2.4, 0.05 + side * 1.2
+        # Run the long rails through the corners and fit the end rails between them.
+        for mat, z, depth, height in [(bronze, 0.758, 0.018, 0.026), (brass, 0.916, 0.016, 0.009)]:
+            block(mat, (0.05, y, z), (4.8 + depth, depth, height))
+            block(mat, (x, 0.05, z), (depth, 2.4 - depth, height))
         for i in range(15):
-            x = i * 0.33 - 2.26
-            shaft(brass, (x, y - 0.009, 0.84), (x, y + 0.009, 0.84), 0.012, 8)
+            along = 0.05 + (i - 7) * 0.33
+            shaft(brass, (along, y - 0.009, 0.84), (along, y + 0.009, 0.84), 0.012, 8)
+        for i in range(8):
+            along = 0.05 + (i - 3.5) * 0.32
+            shaft(brass, (x - 0.009, along, 0.84), (x + 0.009, along, 0.84), 0.012, 8)
     bm = mesh(rubber)
     for i in range(48):
         for j in range(24):
@@ -453,9 +470,12 @@ def plant(x, y, z, scale=1, pot=clay):
             prev = row
 
 
-def books(x, y, z, count, angle=0):
-    for _ in range(count):
+def books(x, y, z, count, angle=0, *, covers=None):
+    for i in range(count):
+        # Keep the seeded angles and wood grain unchanged for hand-picked covers.
         m = rng.choice([green, rust, gold, velvet, graphite, clay])
+        if covers is not None:
+            m = covers[i]
         a = angle + rng.uniform(-0.19, 0.19)
 
         # Work in the book's frame, with the spine along the near (-Y) edge.
@@ -642,7 +662,7 @@ def lounge():
         post(bronze, 5.42, y, 3.96, 0.32, 0.102)
         post(opal, 5.42, y, 3.955, 0.012, 0.095)
         light((5.3, y, 3.93), (5.83, y, 2.3), 32, honey, 0.36)
-    for x, y in ((3.64, -3.79), (4.66, 1.48)):
+    for x, y, covers in ((3.64, -3.79, (rust, velvet)), (4.66, 1.48, (velvet, gold))):
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
@@ -651,7 +671,7 @@ def lounge():
             shaft(walnut, foot, top, 0.031, 12, 0.047)
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
-        books(x + 0.096, y + 0.155, 0.58, 2, -pi / 2)
+        books(x + 0.096, y + 0.155, 0.58, len(covers), -pi / 2, covers=covers)
         mug(x - 0.13, y - 0.138, 0.58)
 
 

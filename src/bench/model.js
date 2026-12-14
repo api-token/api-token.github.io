@@ -3,6 +3,7 @@ import { softboxes } from '../softboxes.js';
 import { customPart } from '../mechanics/cad.js';
 import { gridMaterial } from '../mechanics/gridMaterial.js';
 import { matchesModel } from './mountingPoints.js';
+import { addOpticalHead } from './opticalHeads.js';
 import { stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
 
 export const scale = 0.004;
@@ -34,13 +35,27 @@ const upAxes = [
   [0, 0, -1],
 ];
 
+// Keep glass, sensor windows, markings and status lights legible during inspection.
+const focused = new WeakMap();
+function focusedFinish(material) {
+  if (!material.emissive || material.transparent) return material;
+  if (!focused.has(material)) {
+    const tint = material.clone();
+    tint.emissive.add(new THREE.Color(0x542707));
+    focused.set(material, tint);
+  }
+  return focused.get(material);
+}
+
 function imported(part, models, skip = 0) {
   const group = new THREE.Group();
   group.userData.part = part.id;
-  const { items, top } = stack(part.cad);
+  const assembly = stack(part.cad);
+  const { items, top } = assembly;
+  const integrated = addOpticalHead(group, part, assembly);
   const skipped = new Set();
   for (const [i, item] of items.entries()) {
-    if (i < skip) continue;
+    if (i < skip || (item === top && integrated)) continue;
     const model = models.get(item.code);
     const tap = tapAt(part.cad, i);
     if (skipped.has(item.parentIndex) || (model && tap && !matchesModel(model, tap))) {
@@ -58,6 +73,7 @@ function imported(part, models, skip = 0) {
       );
       // Both halves of a stage and every copy in a rod pack belong to one item.
       mesh.userData.index = i;
+      mesh.userData.optic = item === top && !!part.type && part.type !== 'hardware';
       mesh.castShadow = mesh.receiveShadow = true;
       if (tap) {
         const mount =
@@ -189,7 +205,9 @@ export function createBoard(room, models) {
     mesh.rotation.y = rad(next.angle);
     for (const child of mesh.children) child.material = ghost;
     overlay.add(mesh);
-    if (mounted.has(moving)) mounted.get(moving).visible = false;
+    // The ghost has no optical effect until drop. Keep the emitting
+    // assembly visible at the origin of the live rays in the meantime.
+    if (mounted.has(moving) && next.type !== 'laser') mounted.get(moving).visible = false;
   }
   function showBolts(holes, valid) {
     marker.visible = false;
@@ -229,7 +247,7 @@ export function createBoard(room, models) {
     for (const mesh of mounted.get(id)?.children ?? []) {
       if (mesh.userData.index !== index) continue;
       highlighted.set(mesh, mesh.material);
-      mesh.material = focusMaterial;
+      mesh.material = mesh.userData.optic ? focusedFinish(mesh.material) : focusMaterial;
     }
   }
 
@@ -279,8 +297,10 @@ export function createBoard(room, models) {
     group.updateMatrixWorld();
   }
 
-  function shapeKey({ cad }) {
-    return JSON.stringify([cad, cad.codes.map((code) => models.get(code)?.geometry.id)]);
+  function shapeKey({ cad, type, width, power, axis, opening, focal }) {
+    const laser = type === 'laser' && [width, power > 0];
+    const geometry = cad.codes.map((code) => models.get(code)?.geometry.id);
+    return JSON.stringify([cad, type, laser, axis, opening, focal < 0, geometry]);
   }
   function highlight(p, valid = true, seat = null) {
     overlay.clear();

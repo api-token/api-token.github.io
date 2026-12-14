@@ -103,13 +103,15 @@ export function example(name) {
   return examples[name].map((args, i) => makePart(i + 1, ...args));
 }
 
-// Reference experiments use centered lens cells. Optical roles are solver inputs only.
+export function mountLaser(laser) {
+  return { ...laser, cad: kit('LMR1/M'), width: 10 };
+}
+
+// Use the same aligned source as the tray, sized for the reference lens cells.
 export function mountedExample(name) {
-  return example(name).map((p) => ({
-    ...p,
-    cad: kit('LMR1/M'),
-    ...(p.type === 'laser' ? { width: 10 } : {}),
-  }));
+  return example(name).map((p) =>
+    p.type === 'laser' ? mountLaser(p) : { ...p, cad: kit('LMR1/M') },
+  );
 }
 
 export function restoreBoard(saved) {

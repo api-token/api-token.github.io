@@ -280,6 +280,11 @@
   border: 1px solid #425051;
   color: #93ffe2;
 }
+#labels .source,
+#editor #palette #addLaser {
+  color: #ff987e;
+  border-color: #974c3d;
+}
 #view,
 #hint {
   position: absolute;
@@ -359,7 +364,7 @@
   }
   #palette {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     gap: 4px;
     padding: 5px;
   }
@@ -401,7 +406,7 @@
   }
   #palette {
     display: grid;
-    grid-template-columns: repeat(6, minmax(52px, 1fr));
+    grid-template-columns: repeat(7, minmax(52px, 1fr));
     gap: 3px;
     padding: 4px;
   }
@@ -435,7 +440,7 @@
 @media (min-width: 801px) and (max-width: 1440px) and (min-height: 610px) {
   #palette {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     gap: 4px;
     padding: 6px;
   }
@@ -909,11 +914,15 @@
 }
 @media (max-width: 540px) {
   #editor #palette {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #editor #palette #addLaser {
+    grid-row: span 2;
   }
   #editor #palette button {
     font-size: 12px;
-    flex-direction: row;
+    padding-block: 4px;
+    gap: 1px;
   }
   #palette button small {
     font-size: 10px;
