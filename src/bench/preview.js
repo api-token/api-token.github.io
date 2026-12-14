@@ -160,11 +160,11 @@ export function createPreview(models, onSelect) {
     release();
     selected = button;
     selected.setAttribute('aria-pressed', 'true');
-    $('previewCode').textContent = button.dataset.code;
     onSelect(button.dataset.code);
     $('previewSize').textContent = '';
     $('resetPreview').hidden = large.hidden = true;
-    status.textContent = 'Loading preview…';
+    status.textContent = button.dataset.code ? 'Loading preview…' : '';
+    if (!button.dataset.code) return pump();
     timer = setTimeout(() => {
       timer = null;
       pump(button);

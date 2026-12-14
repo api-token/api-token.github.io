@@ -6,13 +6,13 @@ Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere
 
 A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The public site loads the [parts catalog](https://models.apitoken.dev/v1/catalog.json) automatically and fetches individual viewer models as needed. If the catalog is unavailable, you can still use the illustrated board and common hardware. The bench uses movable illustrations for supported stages and kinematic mounts because the imported mesh is rigid.
 
-Choose **Mirror** or **Lens** in the tray and tap a free hole. A mirror comes in a **KM100** kinematic mount and a lens in an **LMR1/M** lens mount. Both include a post and holder. **More optics** lists all twelve assemblies, including beam stops, wave plates and the polarizing splitter.
+Open **Add part** and search for **mirror** or **lens**. Choose the mounted optic and tap a free hole. A mirror comes in a **KM100** kinematic mount and a lens in an **LMR1/M** lens mount. Both include a post and holder. You can also place an empty mount and install an optic later.
 
 Place a **Laser** to the left of a **Detector** on the same row to measure a 1 mW beam. Select the laser barrel to change power, wavelength, beam width or polarization. Setting power to zero switches off the beam. A new mirror on that row faces the laser and sends the beam back. Its reflecting face is about 16 mm ahead of the post, so check alignment when you rotate it.
 
 Choose a part and tap a hole. Hover over a component to highlight it and pause briefly to open its controls. Click or tap to select it immediately. The selection stays active when you move to the inspector. For a hidden part, Shift-click the stack to cycle through its components or use the numbered selector in the inspector.
 
-Choose **Duplicate** or press Ctrl+C then Ctrl+V (Cmd+C then Cmd+V on Mac) to copy the selected part and everything mounted on it to a free spot nearby. **Delete** removes that same group and frees its mounting points. Select the bottom stage to copy a whole XY stack, or the upper stage to leave the bottom one in place.
+Choose **Duplicate**, use **Copy** and **Paste**, or press Ctrl+C then Ctrl+V (Cmd+C then Cmd+V on Mac) to copy the selected part and everything mounted on it to a free spot nearby. **Delete** removes that same group and frees its mounting points. Select the bottom stage to copy a whole XY stack, or the upper stage to leave the bottom one in place.
 
 Drag the fixed body to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Select the base and press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
 
@@ -20,7 +20,9 @@ Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fi
 
 ### Place Thorlabs hardware
 
-Open **Thorlabs parts** in the breadboard inspector. Pick a category such as **Posts & rails**, **Mounts** or **Stages**. Search by SKU or description. Tab counts update with the query. The hosted and local catalogs use the Thorlabs category trail when available. Folder imports use part-number patterns, so check **All** if a model is missing from a tab. Select a result to see its 3D model and overall dimensions in millimeters. Drag to rotate, scroll or pinch to zoom, and choose **Fit** to reset the view. Larger models may skip the thumbnail or offer **Load large preview**.
+Open **Add part** to browse by category or search by name, purpose or Thorlabs part number. Try `post`, `mirror mount`, `xy stage` or `1 inch lens`. Folder imports use part-number patterns when titles are missing. Search across all categories if you can't find a model.
+
+Select a hardware result to see its 3D model and overall dimensions in millimeters. Drag to rotate, scroll or pinch to zoom, and choose **Fit** to reset the view. Larger models may skip the thumbnail or offer **Load large preview**.
 
 Choose **Place on board**, **Snap to part** or **+** beside a result. Parts without a matching board interface can be staged with **Set down loose**. From the search field, use the up and down arrows to preview results and Enter to start placement. **Inspect in 3D** centers the camera on the selection.
 
@@ -51,7 +53,7 @@ The TTR001 illustration allows ±2° of pitch and roll and ±5° of yaw. GNL and
 
 For XY travel, place a **Translation** stage and snap a second one onto it. With the upper stage selected, press **R** or click **↺ 90°**. The lower **Travel** control moves the entire upper stage. The upper **Travel** control moves its carriage along the perpendicular axis. Use **Base** to turn the whole stack.
 
-Choose **DTS25/M** from the tray and tap a free area of the board. Choose **RP01/M** and hover over the slide. The green preview aligns the four clearance holes with the M6 taps. Click to attach. Use the rotation selector to turn the upper stage without turning the slide. Add **TR30/M** at the center or **LMR1/M** on a side tap. The mounting-hole selector moves the upper part and everything attached to it.
+Choose the **DTS25/M** translation stage in **Add part** and tap a free area of the board. Choose **RP01/M** and hover over the slide. The green preview aligns the four clearance holes with the M6 taps. Click to attach. Use the rotation selector to turn the upper stage without turning the slide. Add **TR30/M** at the center or **LMR1/M** on a side tap. The mounting-hole selector moves the upper part and everything attached to it.
 
 The [DTS25/M](https://www.thorlabs.com/item/dts25_m) and [DTS50/M](https://www.thorlabs.com/item/dts50_m) slides accept the [RP01/M](https://www.thorlabs.com/item/rp01_m) and [RP005/M](https://www.thorlabs.com/item/rp005_m) platforms. The smaller MS1/M lacks the required M6 pattern. The DTS bases have Ø7.5 mm clearances on a 50.6 mm square. The bench checks the radial offset at each corner against the screw clearance. Four-bolt bases reserve all taps inside their bolt rectangle. The RP005/M sits between four neighboring board holes, with its coordinates referring to one corner.
 
@@ -61,7 +63,7 @@ A stage can also require a pair, a triangle, a cross or a rectangle of bolts. Tr
 
 When a catalog title calls out a tap and the CAD has a unique matching face bore, the picker can suggest that joint. Check it against the drawing. For other imported parts, choose **Set mounting points** in the preview. Orange marks the bottom hole and green marks an optional separate tap on the opposite face. Enter a face, thread and CAD coordinates in millimeters if the model omits a bore. Confirm the thread, depth and access in the drawing. Now use **Attach to** or place the part and snap another component onto its top tap. The bench remembers these points with the assembly.
 
-When building by hand, posts seat at their mechanical insertion limit. Empty optical mounts start with a small random rotation of 0.5° to 3° in either direction for manual adjustment. This is an exercise setting and makes no claim about manufacturing tolerances. Saved settings persist. Complete optics from the tray start at the same beam height. Reference layouts use centered mirrors to turn the beam at grid intersections.
+When building by hand, posts seat at their mechanical insertion limit. Empty optical mounts start with a small random rotation of 0.5° to 3° in either direction for manual adjustment. This is an exercise setting and makes no claim about manufacturing tolerances. Saved settings persist. Complete optics start at the same beam height. Reference layouts use centered mirrors to turn the beam at grid intersections.
 
 ### Recognize simulated optics
 
@@ -118,7 +120,7 @@ This is a separate mechanical layout. It checks occupied sockets, thread type, i
 
 ### Local CAD
 
-**Choose folder** in **Thorlabs parts** or **Hardware → STEP library** replaces the catalog in both views for this session. The browser reads converted `.optomech` files on this device. Breadboard layouts save part numbers and adjustments locally. Reload to restore the default catalog.
+**Choose folder** in **Add part** or **Hardware → STEP library** replaces the catalog in both views for this session. The browser reads converted `.optomech` files on this device. Breadboard layouts save part numbers and adjustments locally. Reload to restore the default catalog.
 
 The Vite development server uses a local catalog. For automatic local access, set `THORLABS_MODELS` in the ignored `.env.local` file to the absolute path of the converted models folder and restart Vite. The development server accepts same-origin loopback requests for the index and individual models. It reads descriptions from an optional `catalog.jsonl` beside the models folder. The production bundle contains no vendor meshes or local catalog files. The breadboard reads up to 288 MiB uncompressed per model. Very large tables can be slow to render.
 

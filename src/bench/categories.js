@@ -3,9 +3,10 @@
 // catalog), title keywords, then the part number alone (models chosen from a folder).
 
 export const categories = [
-  { id: 'all', label: 'All' },
+  { id: 'all', label: 'All parts' },
+  { id: 'optics', label: 'Optical assemblies' },
   { id: 'mounts', label: 'Mounts' },
-  { id: 'posts', label: 'Posts & rails' },
+  { id: 'posts', label: 'Posts, holders & rails' },
   { id: 'cage', label: 'Cage & tubes' },
   { id: 'apertures', label: 'Apertures' },
   { id: 'stages', label: 'Stages' },
