@@ -50,6 +50,8 @@ velvet = material("Velvet", "266664", rough=0.93)
 linen = material("Flax", "ebc891", rough=0.9)
 clay = material("Terracotta", "b45739")
 rust = material("Russet", "a93f26", rough=0.88)
+curtain_cloth = rust.copy()
+curtain_cloth.name = "Curtain"
 gold = material("Saffron", "eda341")
 canvas = material("Cotton", "fff9ef")
 relief = material("California relief", "fff9ef", rough=0.8)
@@ -275,14 +277,16 @@ def curtain(x, y, side, *, behind_desk=False):
         return Vector((x + v, y + u * spread, z) if side else (x + u * spread, y + v, z))
 
     for (z, w), (top, wt) in pairwise(rows):
-        for i in range(32):
-            a, b = (point(j, z, w) for j in (i, i + 1))
-            c, d = (point(j, top, wt) for j in (i + 1, i))
-            bm = mesh(rust)
+        # The flat section behind the desk only needs one continuous light map.
+        edges = (0, 32) if behind_desk and top < tie - tube else range(33)
+        for left, right in pairwise(edges):
+            a, b = point(left, z, w), point(right, z, w)
+            c, d = point(right, top, wt), point(left, top, wt)
+            bm = mesh(curtain_cloth)
             f = bm.faces.new([bm.verts.new(p) for p in (a, b, c, d)])
             if side:
                 f.normal_flip()
-            surfaces.append((rust, f, None))
+            surfaces.append((curtain_cloth, f, None))
     torus(brass, (x, y, tie), radius, tube)
 
 
@@ -848,16 +852,15 @@ def sculpt_map(atlas, panel, layers):
     bmesh.ops.delete(atlas, geom=list(panel.verts), context="VERTS")
 
 
-def smooth_plaster(img, walls):
-    """Filter the flat plaster in linear light, before tone mapping and WebP compression."""
+def smooth_lighting(img, panels):
+    """Filter each wall and curtain fold in linear light before tone mapping."""
     pixels = np.empty((img.size[1], img.size[0], 4), dtype=np.float32)
     img.pixels.foreach_get(pixels.ravel())
     # A soft falloff over four texels (about 6 cm) keeps the lamp gradients intact.
     kernel = np.array([1, 4, 9, 15, 18, 15, 9, 4, 1], dtype=np.float32)
     radius = len(kernel) // 2
-    for x, y, w, h in walls:
+    for x, y, w, h in panels:
         patch = pixels[y : y + h, x : x + w, :3]
-        # Blur each panel separately so nearby atlas islands cannot bleed into the walls.
         for axis in (0, 1):
             rows = np.moveaxis(patch, axis, 0)
             padded = np.pad(rows, ((radius, radius), (0, 0), (0, 0)), mode="edge")
@@ -882,6 +885,9 @@ def bake():
             coords = [(x, y + dy), (x + dx, y + dy), (x + dx, y), (x, y)]
         else:
             coords = [(1970, 1770)] * 4  # Unprinted white patch
+        if mat == curtain_cloth:
+            # Size tapered pleats by the wider edge, even when the lower end is gathered.
+            w = max(w, (pts[2] - pts[3]).length, 0.08)
         if mat == relief:
             # Keep north up and allocate extra texels for the shadows between ridges.
             w, h = w * 4, h * 4
@@ -913,10 +919,10 @@ def bake():
         if size <= 0:
             raise ValueError("Increase ATLAS_SIZE")
     print(f"Packing {len(rects)} surfaces at {size} px/m", flush=True)
-    walls = []
+    panels = []
     for (width, _, mat, pts, coords), (x, y, w, h) in zip(rects, packed):
-        if mat == plaster and width > 1:  # The small book covers share the plaster color.
-            walls.append((x, y, w, h))
+        if mat == curtain_cloth or (mat == plaster and width > 1):  # The small book covers share the plaster color.
+            panels.append((x, y, w, h))
         face = atlas.faces.new([atlas.verts.new(p) for p in pts])
         face.material_index = colors.index(mat)
         corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
@@ -958,7 +964,7 @@ def bake():
     bpy.ops.object.bake(
         type="DIFFUSE", pass_filter={"COLOR", "DIRECT", "INDIRECT"}, margin=4, margin_type="EXTEND"
     )
-    smooth_plaster(img, walls)
+    smooth_lighting(img, panels)
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.render.image_settings.file_format = "WEBP"
