@@ -139,11 +139,6 @@ async function start() {
     document.getElementById('mechanics').hidden = !open;
     resize();
   }
-  document.getElementById('benchHardware').onclick = () => {
-    design(true);
-    hardware(true);
-  };
-  document.getElementById('toMounts').onclick = () => hardware(true);
   document.getElementById('closeMounts').onclick = () => hardware(false);
   new ResizeObserver(() => {
     if (mechanics.active()) resize();
