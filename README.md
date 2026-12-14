@@ -4,13 +4,13 @@ Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere
 
 ## Build an experiment
 
-A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The board and common hardware have built-in illustrations. **Thorlabs parts → Choose folder** adds your local CAD library. Local STEP meshes replace the corresponding illustrations.
+A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The board and common hardware have built-in illustrations. **Thorlabs parts → Choose folder** adds your local CAD library. Catalog previews use local STEP meshes. The bench uses movable illustrations for supported stages and kinematic mounts because the imported mesh is rigid.
 
 Choose **Laser** in the tray and tap a free hole to place a 1 mW source with its mount, post and holder. The red band is near the output end. Select the barrel to change power, wavelength, beam width or polarization. Setting power to zero leaves the source in place and switches off its beam. The same laser is available through **Simulated optical function** on a compatible mount.
 
 Choose a part and tap a hole. Hover over a component to highlight it and pause briefly to open its controls. Click or tap to select it immediately. The selection stays active when you move to the inspector. For a hidden part, Shift-click the stack to cycle through its components or use the numbered selector in the inspector.
 
-Drag any part to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
+Drag the fixed body to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
 
 Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. **Top view** looks straight down for alignment. **Fit** restores the original view.
 
@@ -37,6 +37,12 @@ The green rings show compatible connections throughout the selected assembly. Se
 - **Cage** — Try **TR30/M → CP02/M → ER2-P4 → CP33/M**. A pack places four rods together. Four individual rods of equal length also work. Select the rod set to add another plate and adjust **Plate center** to move it. SR rods fit the 16 mm pattern. ER rods fit 30 or 60 mm patterns. **SP05/M** and **LCP33/M** bridge different spacings.
 - **Empty tubes** — Choose a free SM1 face on **CP02/M** for **SM1L10**, or use **SM1A2** to step up to **SM2L10**. **TR30/M → SM1RC/M → SM1L10** holds the barrel in a slip ring with adjustable **Tube offset**. Threaded fits assume that any obstructing retaining rings have been moved.
 
+### Adjust components in 3D
+
+Drag a knob, carriage, post, carrier, iris lever or optical dial. Drag up or right to increase travel or raise a post. Select a component and drag the labeled controls at the bottom of the view to reach every axis, including those hidden by other parts. **Joint** changes the mounting orientation, **Mount** turns the optic on its post and **Base** rotates the whole assembly. Use the inspector for exact values.
+
+The TTR001 illustration allows ±2° of pitch and roll and ±5° of yaw. GNL and XRNG goniometers tilt by up to 5° around the center of the mounting plane. These pivots, limits and screw turns are illustrative. A single-axis goniometer tilts along its local X axis. Turn its base 90° to tilt across the other axis.
+
 ### Stack stages
 
 Choose **DTS25/M** from the tray and tap a free area of the board. Choose **RP01/M** and hover over the slide. The green preview aligns the four clearance holes with the M6 taps. Click to attach. Use the rotation selector to turn the upper stage without turning the slide. Add **TR30/M** at the center or **LMR1/M** on a side tap. The mounting-hole selector moves the upper part and everything attached to it.
@@ -57,11 +63,13 @@ Each **Simulated optical function** has its own 3D illustration. Hover to see th
 
 Turn the pass or fast axis to move the white index marks. The violet band identifies a quarter-wave plate and amber identifies a half-wave plate. Adjust the iris to move the blades and lever. Switching the focal length sign changes the lens curvature.
 
-Self-contained heads and the kinematic mirror illustration on a lens cell replace the upper mount visually. Choose **None** to see the original mount, including its local STEP mesh when available. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
+Self-contained heads and mirror inserts replace the upper mount visually. Choose **None** to see the empty mount. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
 
-The laser output window sits at the mount aperture. Light travels in a horizontal plane at each source’s height. The tracer uses the aperture chord at that height and approximates the housing as a circular rim. Empty mounts have no optical effect.
+Drag the upper knob on the L-shaped mirror mount to adjust pitch and the lower knob to adjust yaw. Each turns the mirror up to 3° in either direction. Set both angles to zero in the inspector to restore alignment.
 
-The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. Stage travel, full mesh collisions, screw engagement, tool access and support under overhangs remain unchecked. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
+The laser launches a line of rays in the local frame of its aperture. Reflections can steer those rays above or below the launch height. The tracer checks each ray against circular apertures and housing rims. Empty mounts have no optical effect.
+
+The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. Full mesh collisions during travel, screw engagement, tool access and support under overhangs remain unchecked. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
 
 ### Try an interferometer
 
@@ -74,15 +82,25 @@ Choose **Split & focus**. A 1 mW source sends half its power through a lens to D
 
 The origin (0, 0) is the tap 12.5 mm left and below the board center. Positive X points right and positive Y points up in the top view. Angles run counterclockwise from positive X. The sum of base and mount rotation gives the optical normal or laser direction. Mirrors and detectors accept light only from their front. A mirror at 135° turns a rightward beam upward.
 
+## See what a detector receives
+
+Choose **Examples → Interference fringes**. Open **Detector** or select **View field** in the detector list. D1 and D2 see complementary fringes. Sweep the phase delay to move them. The upper mirror has 0.012° of mount rotation, giving a fringe spacing of about 1.51 mm at 632.8 nm. Set it to zero to align the beams. For a diffraction pattern, choose **Thin lens** and switch to **Log**.
+
+Expand the image or double-click it. Point, tap or use the arrow keys to probe the irradiance. Press P to find the peak. Coordinates are in millimetres relative to the detector center, with positive x to your right as you face the detector and positive y upward. A dashed circle marks the clear aperture when its edge is visible. The view automatically frames small spots. The power reading always integrates the full simulated detector.
+
+False color shows irradiance per square millimetre. Each image scales to its own peak by default. **Lock scale** holds that reference across edits and detector switches. Brighter values saturate at the top color. **Log** spans four decades below the reference. The image dims while the worker recalculates.
+
 ## Breadboard physics and limits
 
-The model traces a uniform collimated beam in one plane. It samples 1,025 positions across the beam and draws nine representative rays. A ray carries a complex Jones vector. Its squared magnitude gives power. P lies in the board plane and S points vertically. Laser polarization, polarizer pass axes and wave plate fast axes run from P toward S. The polarizing splitter transmits P and reflects S.
+Each laser launches a collimated, monochromatic circular beam of uniform irradiance. Beam width is its diameter. A worker propagates a 512 × 512 complex field on each branch by scalar Fresnel diffraction. It tracks the quadratic wavefront curvature separately from the sampled envelope. A scaled Fourier transform resolves the neighborhood of a focus. The lens applies the ideal paraxial thin-lens phase in both transverse dimensions. Optical surfaces use their mounted positions, heights, projected circular apertures and rotations. The detector integrates optical power over the mount opening. Its illustrated square sensor and electronics are visual references.
 
-Lenses use the paraxial thin-lens approximation with signed focal length. Stay close to the lens axis for meaningful results. Mirrors reflect specularly. The selected mount limits the clear aperture. An iris can narrow the aperture. The board reports detected, absorbed and escaped power, plus a warning if more than a millionth of the input remains at the tracing limit. Each sample traces up to 128 segments, dropping branches below one billionth of that sample’s initial power. Spot width is the span of detected rays. Zero width at an ideal focus is a geometric prediction.
+The field carries a Jones vector. P lies in the board plane and S points vertically. Laser polarization, polarizer pass axes and wave plate fast axes run from P toward S. An unrotated polarizing splitter transmits P and reflects S. Stage roll rotates the polarization axes. The symmetric lossless splitter adds a 90° phase shift on reflection. Mirror travel changes the optical path by twice the travel times the cosine of the incidence angle, without moving the mount.
 
-Rays from the same laser sample interfere when they leave a splitter at the same position and in the same direction. The arms can contain different numbers of optics. The model adds complex amplitudes using the optical path difference, laser wavelength, thin-lens phase, mirror travel and phase shifter settings. A lossless symmetric beam splitter shifts reflected light by 90° relative to transmission. Mirror travel changes phase without moving the rendered mount. Unmatched rays, separate lasers and successive trips around a feedback loop add in power. The model does not predict cavity resonances.
+The detector sums overlapping fields from the same source and feedback round using path length, wavelength, polarization and local wavefront phase. It averages the relative phase ramp over each detector bin. Independent lasers and separate feedback rounds add in power. The test suite integrates the irradiance map, including any part outside the displayed crop, and compares with the reported milliwatts.
 
-The model omits spatial fringe patterns, diffraction, lens aberrations, finite coherence length, nonideal coatings and out-of-plane propagation. It models clipping in one dimension, so an iris transmits a fraction of beam width. The red lines visualize paths, and detector readings quantify power.
+Use near-axis beams at lenses and detectors. This is a paraxial envelope model with 3D steering and projected masks. Strong convergence, grazing incidence and large offsets can violate the approximation. The finite FFT grid can alias edges, wrap diffracted light around the window or miss weak tails. The interface flags some sampling and angle limits. Peak values and faint fringes are particularly sensitive to resolution. Branches below one ten-millionth of the source power are dropped. The solver flags incomplete results when it reaches its limits of 96 interactions per source, 12 queued branches or 24 arrivals per layout. It omits aberrations, dispersion, nonideal coatings, finite coherence, cavity resonances, detector response and noise.
+
+The red alignment rays, incident estimates and expandable **Geometric ray budget** sample a line across the laser aperture at 1,025 positions, with nine representative rays drawn. These estimates can differ from the two-dimensional measurements. For example, a centered iris half the beam diameter passes roughly one quarter of the power near the laser, while the ray slice passes half.
 
 ## Bolt hardware together
 

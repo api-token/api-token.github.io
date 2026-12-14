@@ -1,8 +1,8 @@
-// Planar ray optics. Millimetres, x right, y up, angles in degrees counter-clockwise.
+// Ray optics in millimetres. x and y span the board, z is height above it.
 //
-// A part is a line segment through (x, y) perpendicular to its normal `angle`.
+// A part is a circular aperture. Its normal's azimuth is counter-clockwise in degrees.
 // A ray carries a Jones vector [Re P, Im P, Re S, Im S] whose squared length is its power in mW.
-// P lies in the board plane, to the left of travel seen from above. S is vertical.
+// For small deflections keep the bench convention: P left of travel, S up.
 // Axis angles run from P toward S, using the part normal as the reference direction.
 
 const BOARD = { x: 540, y: 255 };
@@ -17,11 +17,9 @@ const RADIANS = Math.PI / 180;
 
 const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 
-const intensity = ([pr, pi, sr, si]) => pr * pr + pi * pi + sr * sr + si * si;
+export const intensity = ([pr, pi, sr, si]) => pr * pr + pi * pi + sr * sr + si * si;
 const scale = (jones, factor) => jones.map((value) => value * factor);
 const flipS = ([pr, pi, sr, si]) => [pr, pi, -sr, -si];
-const onlyP = ([pr, pi]) => [pr, pi, 0, 0];
-const onlyS = ([, , sr, si]) => [0, 0, sr, si];
 
 function shiftPhase([pr, pi, sr, si], radians) {
   const c = Math.cos(radians),
@@ -36,8 +34,8 @@ function addField(modes, ray, wavelength) {
     (m) =>
       m.hit === ray.hit &&
       m.round === ray.round &&
-      Math.hypot(m.x - ray.x, m.y - ray.y) < EPSILON &&
-      Math.hypot(m.dx - ray.dx, m.dy - ray.dy) < 1e-9,
+      Math.hypot(m.x - ray.x, m.y - ray.y, m.z - ray.z) < EPSILON &&
+      Math.hypot(m.dx - ray.dx, m.dy - ray.dy, m.dz - ray.dz) < 1e-9,
   );
   if (!match) {
     modes.push(ray);
@@ -74,34 +72,35 @@ function retard([pr, pi, sr, si], angle, phase) {
 }
 
 // The axis is fixed to the part, so a ray travelling against the normal sees it mirrored.
-const seenAxis = (part, dn) => Math.sign(dn) * part.axis * RADIANS;
+export const seenAxis = (part, dn = 1) =>
+  Math.sign(dn) * ((part.axis ?? 0) * RADIANS + (part.frame?.roll ?? 0));
 
-const pass = (ray, jones = ray.jones) => ({ dx: ray.dx, dy: ray.dy, jones });
+const pass = (ray, jones = ray.jones) => ({ dx: ray.dx, dy: ray.dy, dz: ray.dz, jones });
 
-const reflect = (ray, { nx, ny }, dn, jones) => ({
+const reflect = (ray, { nx, ny, nz }, dn, jones) => ({
   dx: ray.dx - 2 * dn * nx,
   dy: ray.dy - 2 * dn * ny,
+  dz: ray.dz - 2 * dn * nz,
   jones,
 });
 
-// Ideal thin lens: the slope against the lens axis drops by height / focal length.
-function refract(ray, { nx, ny, part }, dn, u) {
-  const side = Math.sign(dn);
-  const slope = (ray.dy * nx - ray.dx * ny) / Math.abs(dn) - (part.focal ? u / part.focal : 0);
-  const dx = side * nx - slope * ny;
-  const dy = side * ny + slope * nx;
-  const length = Math.hypot(dx, dy);
-  return { dx: dx / length, dy: dy / length, jones: ray.jones };
+function refract(ray, { x, y, z, part }, dn) {
+  const lensPower = part.focal ? Math.abs(dn) / part.focal : 0;
+  const dx = ray.dx - lensPower * (ray.x2 - x);
+  const dy = ray.dy - lensPower * (ray.y2 - y);
+  const dz = ray.dz - lensPower * (ray.z2 - z);
+  const length = Math.hypot(dx, dy, dz);
+  return { dx: dx / length, dy: dy / length, dz: dz / length, jones: ray.jones };
 }
 
 // What leaves the clear aperture of each part. Power that does not leave is absorbed there.
-const optics = {
+export const optics = {
   laser: () => [],
   stop: () => [],
   detector: () => [],
   iris: (ray) => [pass(ray)],
   phase: (ray, { part }) => [pass(ray, shiftPhase(ray.jones, part.phase * RADIANS))],
-  lens: (ray, element, dn, u) => [refract(ray, element, dn, u)],
+  lens: (ray, element, dn) => [refract(ray, element, dn)],
   mirror: (ray, element, dn) => [reflect(ray, element, dn, flipS(ray.jones))],
   splitter: (ray, element, dn) => {
     // A symmetric lossless splitter puts reflection in quadrature with transmission.
@@ -116,10 +115,11 @@ const optics = {
       ),
     ];
   },
-  pbs: (ray, element, dn) => [
-    pass(ray, onlyP(ray.jones)),
-    reflect(ray, element, dn, flipS(onlyS(ray.jones))),
-  ],
+  pbs: (ray, element, dn) => {
+    const p = polarize(ray.jones, seenAxis(element.part, dn));
+    const s = ray.jones.map((value, i) => value - p[i]);
+    return [pass(ray, p), reflect(ray, element, dn, flipS(s))];
+  },
   polarizer: (ray, element, dn) => [pass(ray, polarize(ray.jones, seenAxis(element.part, dn)))],
   quarter: (ray, element, dn) => [
     pass(ray, retard(ray.jones, seenAxis(element.part, dn), Math.PI / 2)),
@@ -127,17 +127,33 @@ const optics = {
   half: (ray, element, dn) => [pass(ray, retard(ray.jones, seenAxis(element.part, dn), Math.PI))],
 };
 
-function place(part) {
+function freeFrame(part) {
+  const mirror = part.type === 'mirror';
+  const angle = (part.angle + (mirror ? part.tilt ?? 0 : 0)) * RADIANS;
+  const tip = (mirror ? part.tip ?? 0 : 0) * RADIANS;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return {
+    nx: c * Math.cos(tip),
+    ny: s * Math.cos(tip),
+    nz: Math.sin(tip),
+    ux: -s,
+    uy: c,
+    uz: 0,
+  };
+}
+
+export function place(part) {
   if (!Object.hasOwn(optics, part.type)) throw new TypeError(`Unknown part type: ${part.type}`);
-  const angle = part.angle * RADIANS;
+  const aperture = part.clearDiameter ?? APERTURE;
   return {
     part,
     x: part.x,
     y: part.y,
-    nx: Math.cos(angle),
-    ny: Math.sin(angle),
+    z: part.height ?? 76,
+    ...(part.frame ?? freeFrame(part)),
     radius: (part.outerDiameter ?? MOUNT) / 2,
-    clear: (part.type === 'iris' ? clamp(part.opening, 0, APERTURE) : (part.clearDiameter ?? APERTURE)) / 2,
+    clear: (part.type === 'iris' ? clamp(part.opening, 0, aperture) : aperture) / 2,
     incident: 0,
     detected: 0,
     low: Infinity,
@@ -145,10 +161,10 @@ function place(part) {
   };
 }
 
-const toEdge = (position, direction, limit) =>
+export const toEdge = (position, direction, limit) =>
   direction === 0 ? Infinity : (Math.sign(direction) * limit - position) / direction;
 
-function propagate(elements, source, displayPower, result, wavelength, height, board) {
+function propagate(elements, source, displayPower, result, wavelength, board) {
   const initial = intensity(source.jones);
   const center = board.center ?? 0;
   const pending = [source];
@@ -167,28 +183,34 @@ function propagate(elements, source, displayPower, result, wavelength, height, b
     );
     let hit = null;
     let hitDn = 0;
-    let hitU = 0;
+    let radiusSquared = 0;
     for (const element of elements) {
-      const dn = ray.dx * element.nx + ray.dy * element.ny;
+      const dn = ray.dx * element.nx + ray.dy * element.ny + ray.dz * element.nz;
       if (Math.abs(dn) < EPSILON) continue;
-      const distance = ((element.x - ray.x) * element.nx + (element.y - ray.y) * element.ny) / dn;
+      const rx = element.x - ray.x;
+      const ry = element.y - ray.y;
+      const rz = element.z - ray.z;
+      const distance = (rx * element.nx + ry * element.ny + rz * element.nz) / dn;
       if (distance <= EPSILON || distance >= reach) continue;
-      const u =
-        (ray.y + distance * ray.dy - element.y) * element.nx -
-        (ray.x + distance * ray.dx - element.x) * element.ny;
-      if (!element.radius || Math.abs(u) > element.radius) continue;
+      const r2 =
+        (distance * ray.dx - rx) ** 2 +
+        (distance * ray.dy - ry) ** 2 +
+        (distance * ray.dz - rz) ** 2;
+      if (!element.radius || r2 > element.radius ** 2) continue;
       reach = distance;
       hit = element;
       hitDn = dn;
-      hitU = u;
+      radiusSquared = r2;
     }
 
     const x = ray.x + reach * ray.dx;
     const y = ray.y + reach * ray.dy;
+    const z = ray.z + reach * ray.dz;
+    const hitU = hit ? (x - hit.x) * hit.ux + (y - hit.y) * hit.uy + (z - hit.z) * hit.uz : 0;
     const detector = hit?.part.type === 'detector';
     const back = (detector || hit?.part.type === 'mirror') && hitDn > 0;
-    const blocked = hit && (back || hit.clear === 0 || Math.abs(hitU) > hit.clear + EPSILON);
-    Object.assign(ray, { x2: x, y2: y, hit, hitDn, hitU, blocked });
+    const blocked = hit && (back || hit.clear === 0 || radiusSquared > (hit.clear + EPSILON) ** 2);
+    Object.assign(ray, { x2: x, y2: y, z2: z, hit, hitDn, hitU, blocked });
     if (wavelength) addField(modes, ray, wavelength);
     else modes.push(ray);
     if (!hit || blocked || detector) continue;
@@ -196,7 +218,7 @@ function propagate(elements, source, displayPower, result, wavelength, height, b
     let path = ray.path + reach;
     const { type, focal, piston } = hit.part;
     if (type === 'mirror' && piston) path += (2 * Math.abs(hitDn) * piston) / 1e6;
-    if (type === 'lens' && focal) path -= (hitU * hitU) / (2 * focal);
+    if (type === 'lens' && focal) path -= radiusSquared / (2 * focal);
     let { splitters, round } = ray;
     if (wavelength && (type === 'splitter' || type === 'pbs')) {
       if (splitters.includes(hit)) {
@@ -205,8 +227,8 @@ function propagate(elements, source, displayPower, result, wavelength, height, b
       }
       splitters = [...splitters, hit];
     }
-    for (const out of optics[type](ray, hit, hitDn, hitU)) {
-      if (intensity(out.jones) > 0) pending.push({ x, y, path, splitters, round, ...out });
+    for (const out of optics[type](ray, hit, hitDn)) {
+      if (intensity(out.jones) > 0) pending.push({ x, y, z, path, splitters, round, ...out });
     }
   }
 
@@ -221,7 +243,8 @@ function propagate(elements, source, displayPower, result, wavelength, height, b
         y1: ray.y,
         x2: ray.x2,
         y2: ray.y2,
-        height,
+        height: ray.z,
+        height2: ray.z2,
         brightness: displayPower * (power / initial),
       });
     }
@@ -250,19 +273,10 @@ export function trace(parts, board = BOARD) {
   const stride = (SAMPLES - 1) / (SHOWN - 1);
 
   for (const laser of elements) {
-    const { power, axis, width } = laser.part;
+    const { power, width } = laser.part;
     if (laser.part.type !== 'laser' || !(power > 0)) continue;
-    const height = laser.part.height ?? 76;
-    for (const element of elements) {
-      const p = element.part;
-      if (p.height === undefined) continue;
-      const dy = p.height - height;
-      const radius = (d) => Math.sqrt(Math.max(0, (d / 2) ** 2 - dy ** 2));
-      element.radius = radius(p.outerDiameter);
-      element.clear = radius(Math.min(p.clearDiameter, p.opening ?? Infinity));
-    }
     const span = clamp(width, 0, Math.min(APERTURE, laser.clear * 2));
-    const polarization = axis * RADIANS;
+    const polarization = seenAxis(laser.part);
     for (let i = 0; i < SAMPLES; i++) {
       const offset = (i / (SAMPLES - 1) - 0.5) * span;
       const weight = i === 0 || i === SAMPLES - 1 ? 0.5 : 1;
@@ -271,13 +285,15 @@ export function trace(parts, board = BOARD) {
         path: 0,
         splitters: [],
         round: 0,
-        x: laser.x - offset * laser.ny,
-        y: laser.y + offset * laser.nx,
+        x: laser.x + offset * laser.ux,
+        y: laser.y + offset * laser.uy,
+        z: laser.z + offset * laser.uz,
         dx: laser.nx,
         dy: laser.ny,
+        dz: laser.nz,
         jones: [amplitude * Math.cos(polarization), 0, amplitude * Math.sin(polarization), 0],
       };
-      propagate(elements, source, i % stride === 0 ? power : 0, result, laser.part.wavelength, height, board);
+      propagate(elements, source, i % stride === 0 ? power : 0, result, laser.part.wavelength, board);
     }
   }
 

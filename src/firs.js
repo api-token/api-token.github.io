@@ -2,6 +2,8 @@ import * as THREE from 'three';
 
 const { cos, sin, PI } = Math;
 
+export const firVariants = 12;
+
 // Batch by stand so the renderer can cull the trees behind the room.
 // Each bough bends along its spine and folds down on either side of it.
 function foliage() {

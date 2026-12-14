@@ -15,7 +15,7 @@ export const limits = deckBounds;
 export const parts = {
   laser: { name: 'Laser', power: 1, axis: 0, width: 30, wavelength: 632.8 },
   lens: { name: 'Lens', focal: 250 },
-  mirror: { name: 'Mirror', angle: 135, piston: 0 },
+  mirror: { name: 'Mirror', angle: 135, piston: 0, tip: 0, tilt: 0 },
   splitter: { name: 'Beam splitter', angle: -45, reflectance: 50 },
   phase: { name: 'Phase shifter', phase: 90 },
   polarizer: { name: 'Polarizer', axis: 45 },
@@ -30,6 +30,8 @@ export const parts = {
 export const controls = {
   angle: ['Normal', '°', -180, 180, 1],
   phase: ['Phase delay', '°', 0, 360, 1],
+  tip: ['Tip (pitch)', '°', -3, 3, 0.01],
+  tilt: ['Tilt (yaw)', '°', -3, 3, 0.01],
   piston: ['Mirror travel', 'nm', -1000, 1000, 0.1],
   wavelength: ['Wavelength', 'nm', 400, 700, 0.1],
   power: ['Power', 'mW', 0, 10, 0.1],
@@ -99,6 +101,11 @@ export const examples = {
   ],
 };
 
+// A 0.012° mirror tilt gives about 1.51 mm between fringes at 632.8 nm.
+examples['Interference fringes'] = examples['Mach–Zehnder'].map((args, index) =>
+  index === 2 ? ['mirror', -250, 75, { angle: -44.988 }] : args,
+);
+
 export function example(name) {
   return examples[name].map((args, i) => makePart(i + 1, ...args));
 }
@@ -109,9 +116,14 @@ export function mountLaser(laser) {
 
 // Use the same aligned source as the tray, sized for the reference lens cells.
 export function mountedExample(name) {
-  return example(name).map((p) =>
-    p.type === 'laser' ? mountLaser(p) : { ...p, cad: kit('LMR1/M') },
-  );
+  return example(name).map((p) => {
+    if (p.type === 'laser') return mountLaser(p);
+    const cad = kit('LMR1/M');
+    // Keep the base on whole degrees and expose fine alignment in Mount rotation.
+    const angle = Math.round(p.angle);
+    if (angle !== p.angle) cad.yaw = Number((p.angle - angle).toFixed(6));
+    return { ...p, angle, cad };
+  });
 }
 
 export function restoreBoard(saved) {
@@ -121,6 +133,7 @@ export function restoreBoard(saved) {
       return null;
     const cad = p.cad ?? kit(p.type === 'mirror' ? 'KM100' : 'LMR1/M');
     const next = {
+      ...(p.type === 'mirror' && { tip: 0, tilt: 0 }),
       ...p,
       cad,
       x: Math.round(p.x / pitch) * pitch,
