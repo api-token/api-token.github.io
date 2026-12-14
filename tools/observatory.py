@@ -217,6 +217,9 @@ def architecture():
         z, h = (bottom + top) / 2, top - bottom
         if bottom >= 4:
             slab(m, 0, -5.86, z, 2 * 5.79, 0.14, h)
+            # Above the California map, fit the trim between the side board and first window post.
+            left, right = -5.79, -3 - 0.15 / 2
+            slab(m, (left + right) / 2, 5.86, z, right - left, 0.14, h)
         else:
             for side in (-1, 1):
                 x = side * (5.79 + casing_edge) / 2
