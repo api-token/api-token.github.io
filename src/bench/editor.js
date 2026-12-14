@@ -31,13 +31,12 @@ import {
 } from './mounts.js';
 import './editor.css';
 
-const partName = (p) =>
-  p.type === 'laser' ? 'Laser' : (p.cad?.codes.at(-1) ?? parts[p.type].name);
+const partName = (p) => parts[p.type]?.name ?? p.cad.codes.at(-1);
 const componentName = (p, i) => {
   const { codes } = p.cad;
-  const laser = p.type === 'laser' && i === codes.length - 1;
+  const name = i === codes.length - 1 && parts[p.type]?.name;
   return (
-    (laser ? 'Laser · ' : '') + codes[i] + (codes.length > 1 ? ` · ${i + 1}/${codes.length}` : '')
+    (name ? name + ' · ' : '') + codes[i] + (codes.length > 1 ? ` · ${i + 1}/${codes.length}` : '')
   );
 };
 const symbols = {
@@ -511,7 +510,13 @@ export function createEditor(scene, invalidate, resize) {
         if (bounds.isEmpty()) return;
         bounds.getCenter(orbit.target);
         const size = bounds.getSize(new THREE.Vector3()).length();
-        camera.position.copy(orbit.target).add(new THREE.Vector3(3, 2, 4));
+        const view = new THREE.Vector3(3, 2, 4);
+        if (p.type !== 'hardware' && component === p.cad.codes.length - 1) {
+          const [optic] = opticalLayout([p]);
+          if (p.type !== 'laser') view.set(4, 2, 3);
+          view.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(optic.angle));
+        }
+        camera.position.copy(orbit.target).add(view);
         camera.zoom = THREE.MathUtils.clamp(
           (0.8 * Math.min(camera.right - camera.left, camera.top - camera.bottom)) / size,
           orbit.minZoom,
