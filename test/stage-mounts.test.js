@@ -141,3 +141,100 @@ test('the TTR stage uses all three feet on the height adapter, clear of its four
   assert.equal(top.z + top.part.sockets[0].z, 0);
   assert.equal(attach(part('TTR001SP1/M'), part('TTR001')), null);
 });
+
+test('TravelMax stepper plates use all three slots and carry a rotation stage on four taps', () => {
+  for (const suffix of ['', '/M']) {
+    const pitch = suffix ? 25 : 25.4;
+    const short = suffix ? 125 : 127;
+    const long = suffix ? 175 : 177.8;
+    for (const [variant, depth, dz] of [
+      ['2', short, short / 2],
+      ['2E', short, short / 2],
+      ['S', long, suffix ? 100 : 101.55],
+      ['K1', long, suffix ? 100 : 101.55],
+      ['SE', long, suffix ? 99.9 : 101.55],
+      ['SEK1', long, suffix ? 99.9 : 101.55],
+      ...(suffix
+        ? [
+            ['SP100', long, 99.9],
+            ['SP100S', long, 99.9],
+          ]
+        : []),
+    ]) {
+      const code = 'LNR50' + variant + suffix;
+      const stage = part(code);
+      const board = part(suffix ? 'MB3030/M' : 'MB1218');
+      const base = attach(board, stage);
+      assert.ok(base, code);
+      const { holes, seat } = stack(base.cad).top.pair;
+      assert.deepEqual(
+        holes.map(({ x, z }) => [x - seat.x, z - seat.z].map((v) => +v.toFixed(3))),
+        [
+          [0, 0],
+          [-pitch, depth],
+          [pitch, depth],
+        ],
+        code,
+      );
+      const { top } = stack(attach(stage, part('RP01' + suffix)).cad);
+      assert.deepEqual([top.x, top.y, top.z], [0, 37, dz], code);
+      assert.equal(top.pair.holes.length, 4, code);
+      assert.equal(attach(stage, part(suffix ? 'RP01' : 'RP01/M')), null, code);
+    }
+  }
+});
+
+test('manual TravelMax counterbores stay on inch centers with a metric carriage', () => {
+  const board = part('MB1218');
+  for (const code of [
+    'LNR50/M',
+    'LNR50MP20/M',
+    'LNR50MP40/M',
+    'LNR50MP100/M',
+    'LNR50MP40S/M',
+    'LNR50MP100S/M',
+    'LNR50M',
+  ]) {
+    const assembly = attach(board, part(code));
+    const { holes } = stack(assembly.cad).top.pair;
+    assert.equal(holes.length, 2, code);
+    assert.equal(+(holes[1].z - holes[0].z).toFixed(2), 76.2, code);
+    const metric = code.endsWith('/M');
+    assert.ok(connection(mounts[code], metric ? 'RP01/M' : 'RP01'), code);
+    assert.equal(connection(mounts[code], metric ? 'RP01' : 'RP01/M'), null, code);
+  }
+});
+
+test('GNL and CR1 variants expose the supported threads on their moving plates', () => {
+  for (const code of ['GNL10', 'GNL10-Z8', 'GNL18', 'GNL18-Z8', 'GNL18-Z9', 'GNL20', 'GNL20-Z9']) {
+    const stage = mounts[code];
+    assert.equal(stage.sockets.length, 12, code);
+    assert.ok(connection(stage, 'MS05R'), code);
+    assert.equal(connection(stage, 'LMR1/M'), null, code);
+    assert.equal(stack(attach(part('MB1218'), part(code)).cad).top.pair.holes.length, 2, code);
+  }
+  for (const code of ['GNL10/M-Z6', 'GNL18/M-Z6', 'GNL20/M-Z6']) {
+    const stage = mounts[code];
+    assert.equal(stage.sockets.length, 16);
+    assert.ok(connection(stage, 'LMR1/M'));
+    assert.deepEqual(
+      boardHoles(part(code)).map((h) => h.x),
+      [-25, 25],
+    );
+    assert.ok(stage.sockets.some((s) => s.x === 16.002 && s.z === 11.5062));
+  }
+  for (const suffix of ['', '/M']) {
+    const stage = mounts['CR1' + suffix];
+    assert.equal(stage.sockets.length, suffix ? 16 : 8);
+    assert.ok(connection(stage, 'LMR1' + suffix));
+    assert.ok(connection(stage, 'MS05R', undefined, stage.sockets.length - 1));
+  }
+});
+
+test('MT1-Z7 uses both inch base screws and retains the narrower STEP carriage grid', () => {
+  const stage = attach(part('MT401'), part('MT1-Z7'));
+  assert.equal(stack(stage.cad).top.pair.holes.length, 2);
+  assert.equal(attach(part('MT401/M'), part('MT1-Z7')), null);
+  assert.equal(attach(stage, part('RP005')), null);
+  assert.equal(stack(attach(stage, part('TR2')).cad).top.y, 30.734);
+});

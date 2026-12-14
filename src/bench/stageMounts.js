@@ -115,6 +115,76 @@ for (const metric of [true, false]) {
       taps(seven, 20, large),
     );
 
+  // Reference the single slot opposite the paired slots. On the longer inch
+  // plate, center the 177.8 mm bolt pattern in the slots 177.5 mm apart.
+  const lnrHoles = [...grid(row, row), ...grid([0], both(h)), ...grid(both(38.1), [0])];
+  const lnrName = '50 mm TravelMax translation stage';
+  const lnrSlots = (depth) => ({
+    pattern: pattern([...center, ...grid(both(p), [depth])], '3 slots · ' + depth + ' mm apart'),
+  });
+  for (const [code, x, y, z] of [
+    ['LNR502', 50, 0, 72.5],
+    ['LNR502E', -80.14004, 0.18145, -53.1934],
+  ]) {
+    add(code, lnrName, [x, y, z - 5 * h], lnrSlots(5 * p), taps(lnrHoles, 37, large, 0, 5 * h));
+  }
+  // CAD center of the moving plate, base height and distance from the single slot.
+  const lnrS = [50.16422, -14.21734, -48.58023, metric ? 100 : 101.55];
+  const lnrSE = metric ? [50, -12, -50, 99.9] : [56.69592, -8.50153, -55.91015, 101.55];
+  for (const [code, [x, y, z, dz]] of [
+    ['LNR50S', lnrS],
+    ['LNR50K1', lnrS],
+    ['LNR50SE', lnrSE],
+    ['LNR50SEK1', lnrSE],
+    ...(metric ? [['LNR50SP100S', [19.26602, 9.44886, 143.51238, 99.9]]] : []),
+  ]) {
+    add(
+      code,
+      lnrName,
+      [x, y, z - dz],
+      lnrSlots(metric ? 175 : 177.8),
+      taps(lnrHoles, 37, large, 0, dz),
+    );
+  }
+  // The SP100 export has the drive along X. Its single slot is at +X.
+  if (metric)
+    add(
+      'LNR50SP100',
+      lnrName,
+      [101.50758, 2.95386, 50.6387],
+      lnrSlots(175),
+      taps(lnrHoles, 37, large, 0, 99.9),
+      { rotationXYZ: [0, 90, 0] },
+    );
+
+  // These manual stages take 1/4-20 cap screws 3 inches apart even where
+  // the moving plate has M6 taps. The counterbores run across X in CAD.
+  const manualLnr = metric
+    ? [
+        ['LNR50', [1.75609, 11.36629, 52.99768]],
+        ['LNR50MP20', [-87.11024, 19.73559, 94.20525]],
+        ['LNR50MP40', [-46.35185, 3.24886, 83.89844]],
+        ['LNR50MP100', [0.35781, -13.7679, 70.81133]],
+        ['LNR50MP40S', [-52.72139, -4.62546, 92.60926]],
+        ['LNR50MP100S', [45.69435, -7.44197, 42.59011]],
+      ]
+    : [['LNR50M', [0, 0, 0]]];
+  for (const [code, origin] of manualLnr)
+    add(
+      code,
+      lnrName,
+      origin,
+      {
+        pattern: {
+          offsets: grid([0], both(38.1)),
+          thread: '1/4-20',
+          label: '2 counterbores · 76.2 mm apart',
+        },
+      },
+      taps(lnrHoles, 25, large),
+      { rotationXYZ: [0, 90, 0] },
+    );
+
   // M30XY's imperial mesh has no bore metadata. The drawing and circular
   // openings at the two faces give the same grids as M30X.
   const five = [...row, ...both(2 * p)];
@@ -262,6 +332,19 @@ for (const metric of [true, false]) {
     };
   }
 
+  // MT1-Z7 has inch base clearances. The drawing specifies 1/4-20 taps,
+  // and the STEP carriage has 12.4968 mm half-spacing.
+  if (!metric) {
+    const half = 12.4968;
+    add(
+      'MT1-Z7',
+      '12.7 mm translation stage',
+      [-30.607, 0, -43.18],
+      pair,
+      taps([...center, ...grid(both(half), [0, -half, half])], 20.574, large, -0.04322, h),
+    );
+  }
+
   // The drawing and mesh show 16 taps. Some outside rows are split by
   // nearby features and missing from the extracted bore list.
   const ptHoles = [...grid(both(h), row), ...grid(both(p), both(h)), ...grid(row, both(3 * h))];
@@ -330,6 +413,12 @@ for (const metric of [true, false]) {
     taps(grid([0], both(h)), 9.144, large),
     { rotationXYZ: [0, 90, 0] },
   );
+
+  // CR1 has two curved slots. Use both ends of each, clear of the central hub.
+  add('CR1', 'Continuous rotation stage', [-17.145, 0, -19.3548], rectangle(2, 1, 'bolts'), [
+    ...taps([...cross(h), ...(metric ? ring(17.5, 8, 22.5) : [])], 25.4, small),
+    ...taps(cross(5.6515), 25.4, '4-40'),
+  ]);
 
   add('PR01', 'Precision rotation stage', [-16.49979, 9.53623, 0.93781], rectangle(3, 2), [
     ...taps(ring(p, 6, 90), 25.273, large),
@@ -505,31 +594,55 @@ stageMounts['MT406/M'] = {
   ),
 };
 
-// Only the metric GNL platforms have M4 taps. Most imperial positions are
-// #6-32, which the bench does not currently support.
-const gnlHoles = [
-  ...cross(5.969),
-  ...cross(15.875),
-  ...grid(both(11.43), both(15.875)),
-  ...grid(both(15.875), both(11.43)),
+// GNL plates also carry #6-32 or M2.5 taps, outside the supported thread set.
+const gnlMetric = (inner, outer, side) => [
+  ...cross(inner),
+  ...cross(outer),
+  ...grid(both(side), both(outer)),
+  ...grid(both(outer), both(side)),
+];
+const gnlHoles = gnlMetric(5.969, 15.875, 11.43);
+const gnlInch = [
+  ...square(16.383),
+  ...grid(both(11.43), both(5.969)),
+  ...grid(both(5.969), both(11.43)),
 ];
 for (const [size, bottom, height, motorBottom] of [
   [10, -5.08, 24.09996, -24.13],
   [18, -5.07729, 24.12729, -5.08],
   [20, -5.07729, 43.14725, -43.18],
 ]) {
+  const dual = size === 20;
+  const name = dual ? 'Dual-axis goniometer' : 'Single-axis goniometer';
+  const motorHeight = dual ? 43.18 : 24.13;
+  // The Z6 base runs along X even on GNL20. Its top has a wider M4 grid.
+  stageMounts['GNL' + size + '/M-Z6'] = {
+    kind: 'stage',
+    name,
+    origin: size === 10 ? [0, -5.08, 0] : [-0.0127, 0, 0],
+    pattern: { offsets: grid(both(25), [0]), thread: 'M6', label: '2 slots · 50 mm apart' },
+    sockets: taps(gnlMetric(6.2484, 16.002, 11.5062), motorHeight, 'M4'),
+  };
   for (const drive of ['', '-Z8', '-Z9']) {
-    const dual = size === 20;
-    stageMounts['GNL' + size + '/M' + drive] = {
-      kind: 'stage',
-      name: dual ? 'Dual-axis goniometer' : 'Single-axis goniometer',
-      origin: [0, drive ? motorBottom : bottom, 0],
-      pattern: {
-        offsets: dual ? grid([0], both(25)) : grid(both(25), [0]),
-        thread: 'M6',
-        label: '2 slots · 50 mm apart',
-      },
-      sockets: taps(gnlHoles, drive ? (dual ? 43.18 : 24.13) : height, 'M4'),
-    };
+    for (const metric of [true, false]) {
+      // GNL10-Z9 lacks the platform in CAD. GNL20-Z8 lists only ten #4 taps.
+      if (!metric && ((size === 10 && drive === '-Z9') || (dual && drive === '-Z8'))) continue;
+      const p = metric ? 25 : 25.4;
+      stageMounts['GNL' + size + (metric ? '/M' : '') + drive] = {
+        kind: 'stage',
+        name,
+        origin: [0, drive ? motorBottom : bottom, 0],
+        pattern: {
+          offsets: dual ? grid([0], both(p)) : grid(both(p), [0]),
+          thread: metric ? 'M6' : '1/4-20',
+          label: '2 slots · ' + 2 * p + ' mm apart',
+        },
+        sockets: taps(
+          metric ? gnlHoles : gnlInch,
+          drive ? motorHeight : height,
+          metric ? 'M4' : '4-40',
+        ),
+      };
+    }
   }
 }
