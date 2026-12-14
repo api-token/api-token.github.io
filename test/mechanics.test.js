@@ -124,3 +124,14 @@ test('a 6.35 mm cylinder on a metric adapter is not a ¼-20 connection', () => {
     ['1/4-20', '1/4-20'],
   );
 });
+
+test('flat CAD meshes stream an unaligned header and reject unsafe decompressed lengths', async () => {
+  const points = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const bytes = gzipSync(Buffer.concat([Buffer.from(JSON.stringify(info) + '\n'), Buffer.from(points.buffer)]));
+  const model = await decodeModel(new Blob([bytes]), { flat: true });
+  assert.deepEqual(model.geometry.attributes.position.array, points);
+  assert.equal(model.geometry.attributes.normal, undefined);
+  bytes.writeUInt32LE(300 * 1024 * 1024, bytes.length - 4);
+  await assert.rejects(decodeModel(new Blob([bytes]), { flat: true }), /limit/);
+  await assert.rejects(decodeModel(new Blob(['bad'])), /Invalid CAD file/);
+});

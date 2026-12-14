@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { breadboard, softboxes } from '../design/hardware.js';
+import { customPart } from '../mechanics/cad.js';
+import { beamHeight as height, stack } from './mounts.js';
 
 export const scale = 0.004;
 export const tableHeight = 1.006;
-const height = 76;
 
 const cube = new THREE.BoxGeometry();
 const cylinder = new THREE.CylinderGeometry(1, 1, 1, 40);
@@ -68,7 +69,87 @@ function shade() {
 }
 const shadow = shade();
 
-function component(part) {
+const missing = new THREE.MeshBasicMaterial({ color: 0xff9a68, wireframe: true });
+const cadBlack = metal(0x39414a, 0.52);
+const cadSteel = alloy.clone();
+cadBlack.side = cadSteel.side = THREE.DoubleSide;
+cadBlack.flatShading = cadSteel.flatShading = true;
+const upAxes = [
+  [0, 1, 0],
+  [0, -1, 0],
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+];
+
+function imported(part, models) {
+  const group = new THREE.Group();
+  group.userData.part = part.id;
+  const { items, top, center, opening } = stack(part.cad);
+  const offset = top.part?.faceOffset ?? 0;
+  for (const item of items) {
+    const model = models.get(item.code);
+    if (!model) {
+      const placeholder = new THREE.Mesh(cube, missing);
+      placeholder.scale.set(22, 24, 22);
+      placeholder.position.y = item.y + 12;
+      group.add(placeholder);
+      continue;
+    }
+    const { geometry, info } = model;
+    const kind = item.part?.kind;
+    const mesh = new THREE.Mesh(
+      geometry,
+      kind === 'board' || kind === 'post' ? cadSteel : cadBlack,
+    );
+    mesh.castShadow = mesh.receiveShadow = true;
+    if (!item.part && part.cad.tap) {
+      const { index, type, side } = part.cad.tap;
+      const bore = model.taps.find((b) => b.index === index && b.side === side && b.type === type);
+      if (!bore) continue;
+      const mount = customPart(info, bore);
+      mesh.quaternion.copy(mount.rotation);
+      mesh.position.fromArray(mount.origin).negate().applyQuaternion(mesh.quaternion);
+      mesh.position.y += item.y;
+    } else if (!item.part || kind === 'board' || part.cad.face !== undefined) {
+      const up = new THREE.Vector3(...upAxes[part.cad.face ?? 0]);
+      mesh.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+      const bounds = new THREE.Box3(new THREE.Vector3(...info.min), new THREE.Vector3(...info.max));
+      bounds.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(mesh.quaternion));
+      bounds.getCenter(mesh.position).negate();
+      mesh.position.y = -bounds.min.y;
+    } else {
+      mesh.position.fromArray(model.origin).negate();
+      if (item.code === 'KM100') mesh.rotation.z = Math.PI / 2;
+      else if (kind === 'mount') mesh.rotation.y = Math.PI / 2;
+      mesh.position.applyQuaternion(mesh.quaternion);
+      mesh.position.x += item.x - top.x - offset;
+      mesh.position.y += item.y;
+      mesh.position.z += item.z - top.z;
+    }
+    group.add(mesh);
+  }
+  if (part.type !== 'hardware') {
+    const mirror = part.type === 'mirror';
+    const disc = new THREE.Mesh(cylinder, mirror ? alloy : glass[part.type]);
+    const depth = top.code === 'KM100' ? 7 : 2.5;
+    disc.scale.set(opening / 2, depth, opening / 2);
+    disc.rotation.z = Math.PI / 2;
+    disc.position.set(top.code === 'KM100' ? -depth / 2 : 0, center, 0);
+    group.add(disc);
+    const direction = new THREE.Mesh(arrow, ivory);
+    direction.scale.set(0.55, 0.65, 0.25);
+    direction.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+    direction.position.set(24, 1, 0);
+    group.add(direction);
+  }
+  return group;
+}
+
+function component(part, models) {
+  if (part.cad) return imported(part, models);
+
   const group = new THREE.Group();
   group.userData.part = part.id;
   function add(geometry, material, x, y, z, w, h, d) {
@@ -179,7 +260,7 @@ function rayMesh() {
   return mesh;
 }
 
-export function createBoard(room) {
+export function createBoard(room, models) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0f15);
   const deck = breadboard(43, 21);
@@ -222,7 +303,7 @@ export function createBoard(room) {
     }
     for (const p of layout) {
       if (!mounted.has(p.id)) {
-        const mesh = component(p);
+        const mesh = component(p, models);
         mesh.userData.shape = shapeKey(p);
         group.add(mesh);
         mounted.set(p.id, mesh);
@@ -245,7 +326,9 @@ export function createBoard(room) {
     group.updateMatrixWorld();
   }
 
-  function shapeKey({ type, axis, width, opening, focal, power }) {
+  function shapeKey({ type, axis, width, opening, focal, power, cad }) {
+    if (cad)
+      return JSON.stringify([type, cad, cad.codes.map((code) => models.get(code)?.geometry.id)]);
     return [type, axis, width, opening, focal, !!power].join(':');
   }
   function highlight(p, valid = true) {
@@ -257,5 +340,8 @@ export function createBoard(room) {
     return ray.intersectObjects([...mounted.values()]).find((hit) => hit.object.material !== shadow)
       ?.object.parent.userData.part;
   }
-  return { update, highlight, pick, group, edit, scene };
+  function bounds(id) {
+    return new THREE.Box3().setFromObject(mounted.get(id));
+  }
+  return { update, highlight, pick, group, edit, scene, bounds };
 }

@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { softboxes } from '../design/hardware.js';
 import { parts, threads, starter, joint, place, detach } from './joints.js';
 import { makePart, screwFor } from './models.js';
-import { decodeModel, datum, faceBores, customPart } from './cad.js';
+import { catalog, library, readModel } from './library.js';
+import { datum, faceBores, customPart } from './cad.js';
 import './workspace.css';
 
 const $ = (id) => document.getElementById(id);
@@ -30,7 +31,6 @@ export function createMechanics(invalidate) {
   fill.position.set(1, 0.4, -1);
   scene.add(root, key, fill, new THREE.HemisphereLight(0xe4efff, 0x5c6377, 1.45));
   const definitions = Object.assign(Object.create(null), parts),
-    catalog = new Map(),
     cad = new Map(),
     shapes = new Map(),
     history = [];
@@ -444,11 +444,10 @@ export function createMechanics(invalidate) {
   $('sku').oninput = search;
   async function installModels() {
     const failed = [];
-    for (const [code, file] of catalog) {
+    for (const code of catalog.keys()) {
       if (!Object.hasOwn(parts, code) || cad.has(code)) continue;
       try {
-        const { info, geometry } = await decodeModel(file);
-        if (info.code !== code) throw Error('Mismatched part number');
+        const { info, geometry } = await readModel(code);
         cad.set(code, { geometry, origin: datum(parts[code], info) });
         shapes.get(code)?.traverse((o) => o.geometry?.dispose());
         shapes.delete(code);
@@ -461,27 +460,19 @@ export function createMechanics(invalidate) {
       if (failed.length) error('Could not read ' + failed.join(', '));
     }
   }
-  $('localCad').onchange = async (e) => {
-    catalog.clear();
-    for (const file of e.target.files) {
-      if (!file.name.endsWith('.optomech')) continue;
-      try {
-        catalog.set(decodeURIComponent(file.name.slice(0, -9)), file);
-      } catch {}
-    }
-    e.target.value = '';
+  library.addEventListener('change', () => {
     $('browseCad').textContent = catalog.size + ' models · Change folder';
-    for (const id of ['sku', 'matches', 'inspectCad']) $(id).hidden = !catalog.size;
+    for (const id of ['sku', 'matches', 'inspectCad']) $(id).hidden = false;
     search();
-    await installModels();
-  };
+    if (ready) installModels();
+  });
+  library.addEventListener('empty', () => error('Choose a folder containing .optomech files.'));
   $('inspectCad').onclick = async () => {
     const code = $('matches').value;
     $('inspectCad').disabled = true;
     try {
-      const model = await decodeModel(catalog.get(code));
+      const model = await readModel(code);
       const { info } = model;
-      if (info.code !== code) throw Error('Mismatched part number.');
       const options = faceBores(info);
       const url = new URL(info.drawing || 'https://www.thorlabs.com');
       review = { ...model, options };
@@ -529,15 +520,7 @@ export function createMechanics(invalidate) {
       ready = true;
       scene.environment = softboxes();
       focus(selected, port);
-      const pack = document.getElementById('local-models');
-      if (pack) {
-        for (const [code, bytes] of Object.entries(JSON.parse(pack.textContent))) {
-          catalog.set(code, new Blob([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))]));
-        }
-        for (const id of ['sku', 'matches', 'inspectCad']) $(id).hidden = false;
-        search();
-        installModels();
-      }
+      if (catalog.size) installModels();
     }
     fit();
   }

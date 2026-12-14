@@ -3,16 +3,23 @@ import { threads } from './joints.js';
 
 const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
 
-export async function decodeModel(blob) {
+export async function decodeModel(blob, { flat = false } = {}) {
+  // The gzip footer gives the uncompressed size of our single-member files.
+  // Stream into one allocation so a large table never needs several mesh copies.
+  if (blob.size < 18) throw Error('Invalid CAD file.');
+  const footer = new DataView(await blob.slice(-4).arrayBuffer());
+  const size = footer.getUint32(0, true);
+  const limit = flat ? 288 : 128;
+  if (size > limit * 1024 * 1024) throw Error('This mesh exceeds the ' + limit + ' MiB viewer limit.');
+  const bytes = new Uint8Array(size);
+  let offset = 0;
   const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
-  const blocks = [];
-  let size = 0;
   for await (const block of stream) {
-    size += block.length;
-    if (size > 128 * 1024 * 1024) throw Error('This mesh exceeds the 128 MB viewer limit.');
-    blocks.push(block);
+    if (offset + block.length > size) throw Error('Invalid CAD mesh size.');
+    bytes.set(block, offset);
+    offset += block.length;
   }
-  const bytes = new Uint8Array(await new Blob(blocks).arrayBuffer());
+  if (offset !== size) throw Error('Incomplete CAD mesh.');
   const line = bytes.indexOf(10);
   if (line <= 0 || line === size - 1 || (size - line - 1) % 36) throw Error('Invalid CAD mesh.');
   const info = JSON.parse(new TextDecoder().decode(bytes.subarray(0, line)));
@@ -25,11 +32,12 @@ export async function decodeModel(blob) {
     !info.bores.every((b) => vector(b.a) && vector(b.b) && Number.isFinite(b.d))
   )
     throw Error('Invalid CAD dimensions.');
-  const vertices = new Float32Array(bytes.buffer.slice(line + 1));
+  bytes.copyWithin(0, line + 1);
+  const vertices = new Float32Array(bytes.buffer, 0, (size - line - 1) / 4);
   if (!vertices.every(Number.isFinite)) throw Error('Invalid CAD coordinates.');
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-  geometry.computeVertexNormals();
+  if (!flat) geometry.computeVertexNormals();
   return { info, geometry };
 }
 

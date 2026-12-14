@@ -72,11 +72,31 @@
           <div id="hint" role="status"></div>
         </div>
         <div id="panel">
+          <div id="modelShelf">
+            <button id="openParts">＋ Thorlabs parts <span id="libraryCount"></span></button>
+            <output id="cadStatus" role="status"></output>
+          </div>
           <div id="properties"></div>
           <div id="readings" aria-label="Detector readings"></div>
           <div id="balance"></div>
         </div>
         <div id="palette" aria-label="Add a component"></div>
+        <dialog id="partsDialog" aria-labelledby="partsTitle">
+          <form method="dialog"><button aria-label="Close parts library">×</button></form>
+          <h2 id="partsTitle">Thorlabs parts</h2>
+          <div class="sourceRow">
+            <span id="partCount"></span>
+            <button id="chooseParts">Choose folder</button>
+          </div>
+          <input id="partQuery" type="search" placeholder="Search by part number or description" aria-label="Find Thorlabs parts">
+          <div id="quickParts">
+            <button data-code="KM100" data-type="mirror">KM100 mirror</button>
+            <button data-code="LMR1/M" data-type="lens">LMR1/M lens</button>
+            <button data-code="KM100" data-type="example">Mounted Mach–Zehnder</button>
+          </div>
+          <p id="partMessage"></p>
+          <div id="partResults"></div>
+        </dialog>
         <dialog id="guide">
           <form method="dialog"><button aria-label="Close guide">×</button></form>
           <h2>Using the breadboard</h2>
@@ -92,6 +112,14 @@
             direction. The gold arrow points along the normal. Mirrors and detectors work on their front
             face only. Point the arrow toward incoming light. A mirror at 135° turns a rightward beam
             upward.
+          </p>
+          <h3>Thorlabs parts</h3>
+          <p>
+            Choose a local model and tap the board, or fit a mount to an existing optic.
+            To build a lens assembly, place a PH40/M holder, attach TR30/M and LMR1/M,
+            then choose a lens insert. A post insertion of 16.098 mm centers it on the 76 mm beam.
+            The KM100 and LMR mounts clip inserted optics at the clear bore. Other hardware
+            and empty mounts have no effect on rays. The grid locates the optical center.
           </p>
           <h3>Build an interferometer</h3>
           <p>
@@ -122,8 +150,8 @@
             of relative phase. Two ideal polarizers obey Malus’s law.
           </p>
           <p>
-            This is a scaled, single-plane geometric model with ideal elements and a 60 mm clear
-            aperture. Rays from the same laser sample interfere when they leave a splitter at
+            This is a scaled, single-plane geometric model with ideal elements. Standard mounts have a
+            60 mm clear aperture. Rays from the same laser sample interfere when they leave a splitter at
             the same point in the same direction. Separate lasers and successive trips around a
             feedback loop add in power. The model omits spatial fringes, diffraction, aberrations,
             coating losses and mechanical collisions. Rays end at the board edge. A warning appears

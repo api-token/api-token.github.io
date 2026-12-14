@@ -8,6 +8,16 @@ Choose **Blank board** to start from scratch. Select a component in the tray, th
 
 Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. **Top view** looks straight down for alignment. **Fit** restores the original view.
 
+### Place Thorlabs hardware
+
+Open **Thorlabs parts** in the breadboard inspector. Search the local catalog by SKU or description, choose a model and click a position on the board. **Inspect in 3D** centers the camera on the selection. Drag to orbit and choose **Fit** to see the whole board again. **Mounted Mach–Zehnder** loads two KM100 mirror mounts and three LMR1/M mounts for plate splitters and a phase shifter. Each sits on a PH40/M holder and TR30/M post. **Undo** restores the previous experiment.
+
+- Select an existing mirror and choose **Fit KM100 mount**, or use **Fit LMR1/M mount** on a lens, plate, polarizer or splitter. These shortcuts preserve the optical settings and set the axis to the 76 mm beam height.
+- To build a stack manually, place PH40/M, then use **Attach component** to add TR30/M followed by LMR1/M. Set **Insertion** to 16.098 mm and choose a lens insert. Adjust insertion to see the beam clip as the mount moves off axis. The supported PH, TR, MS1 and LMR combinations use the central connection and a common rotation. A stack moves and copies as one item.
+- Other models can rest on any of their six bounding faces. **Mount on a post** appears for candidate M4 or 8-32 taps when compatible post models are available. Verify the chosen bore against the dimensioned drawing first. The detector cannot distinguish every tap from a clearance hole.
+
+The library supplies mechanical meshes in millimeters. The selected insert supplies ideal optical behavior. For the KM100 and supported LMR mounts, the tracer uses the clear bore and the width available at beam height. It approximates the housing by a circular rim. Other hardware and empty mounts are mechanical only. The board snaps the optical center of mounted optics, so an offset post can sit between holes. The 75 mm center spacing does not check the full CAD footprints, fasteners or clearance of large assemblies. Use **Hardware** to check individual joints.
+
 ### Try an interferometer
 
 - **Mach–Zehnder** opens on the first visit. A 50/50 splitter sends light down two arms. Two mirrors steer the beams into a second splitter. Sweep the phase shifter from 0° to 180° to send the 1 mW input from D1 to D2. At 90° each reads 0.500 mW. Place a stop at (−125, 75) to block one arm. Both detectors now read 0.250 mW regardless of the phase setting.
@@ -23,7 +33,7 @@ The board center is (0, 0). Positive X points right and positive Y points up in 
 
 The model traces a uniform collimated beam in one plane. It samples 1,025 positions across the beam and draws nine representative rays. A ray carries a complex Jones vector. Its squared magnitude gives power. P lies in the board plane and S points vertically. Laser polarization, polarizer pass axes and wave plate fast axes run from P toward S. The polarizing splitter transmits P and reflects S.
 
-Lenses use the paraxial thin-lens approximation with signed focal length. Stay close to the lens axis for meaningful results. Mirrors reflect specularly. Each optic has a 60 mm clear aperture within a 70 mm mount. An iris can narrow the aperture. The board reports detected, absorbed and escaped power, plus a warning if more than a millionth of the input remains at the tracing limit. Each sample traces up to 128 segments, dropping branches below one billionth of that sample’s initial power. Spot width is the span of detected rays. Zero width at an ideal focus is a geometric prediction.
+Lenses use the paraxial thin-lens approximation with signed focal length. Stay close to the lens axis for meaningful results. Mirrors reflect specularly. Standard optics have a 60 mm clear aperture within a 70 mm mount. An iris can narrow the aperture. The board reports detected, absorbed and escaped power, plus a warning if more than a millionth of the input remains at the tracing limit. Each sample traces up to 128 segments, dropping branches below one billionth of that sample’s initial power. Spot width is the span of detected rays. Zero width at an ideal focus is a geometric prediction.
 
 Rays from the same laser sample interfere when they leave a splitter at the same position and in the same direction. The arms can contain different numbers of optics. The model adds complex amplitudes using the optical path difference, laser wavelength, thin-lens phase, mirror travel and phase shifter settings. A lossless symmetric beam splitter shifts reflected light by 90° relative to transmission. Mirror travel changes phase without moving the rendered mount. Unmatched rays, separate lasers and successive trips around a feedback loop add in power. The model does not predict cavity resonances.
 
@@ -39,7 +49,11 @@ This is a separate mechanical layout. It checks occupied sockets, thread type, i
 
 ### Local CAD
 
-**Local STEP library** reads a folder of converted `.optomech` files on the device. Matching part numbers replace the illustrations with local meshes. Inspect another model to see its bodies and possible mounting points. Choose a bottom tap and optionally a separate tap on the opposite face. Verify both against the drawing before enabling them. STEP can represent a tap using a pilot or nominal diameter and can omit threads, holes and individual parts. The detector considers straight cylindrical faces only. Automatic suggestions cover common M3, M4, M6, 4-40, 8-32 and ¼-20 sizes near the six outer faces. A candidate can also be a clearance hole or a shaft bore.
+**Choose folder** in **Thorlabs parts** and **Local STEP library** in Hardware share the same converted `.optomech` files on this device. Browser folder selection supports SKU search. Breadboard layouts save part numbers and adjustments locally. Reconnect the folder after reloading to replace wireframe placeholders with the meshes.
+
+For automatic local access, set `THORLABS_MODELS` in the ignored `.env.local` file to the absolute path of the converted models folder and restart Vite. The development server accepts same-origin loopback requests for the index and individual models. It reads descriptions from an optional `catalog.jsonl` beside the models folder. The production bundle contains no catalog or vendor geometry. The breadboard reads up to 288 MiB uncompressed per model. Very large tables can be slow to render.
+
+In **Hardware**, the library works with the joint editor. Matching part numbers replace the illustrations with local meshes. Inspect another model to see its bodies and possible mounting points. Choose a bottom tap and optionally a separate tap on the opposite face. Verify both against the drawing before enabling them. STEP can represent a tap using a pilot or nominal diameter and can omit threads, holes and individual parts. The detector considers straight cylindrical faces only. Automatic suggestions cover common M3, M4, M6, 4-40, 8-32 and ¼-20 sizes near the six outer faces. A candidate can also be a clearance hole or a shaft bore.
 
 The optional offline converter uses CMake, a C++17 compiler, Open CASCADE 7.9, nlohmann/json and Python 3. Run from the repository root with your own STEP files. Use the SKU as the filename, encoding a slash as `%2F`. Keep vendor CAD and generated meshes outside the site.
 

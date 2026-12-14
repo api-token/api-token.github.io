@@ -1,3 +1,5 @@
+import { kit, validMount } from './mounts.js';
+
 export const pitch = 25;
 export const limits = { x: 500, y: 200 };
 export const parts = {
@@ -29,7 +31,7 @@ export const controls = {
 };
 
 export function makePart(id, type, x, y, overrides = {}) {
-  const { name, ...defaults } = parts[type];
+  const { name, ...defaults } = parts[type] ?? {};
   return { id, type, x, y, angle: 0, ...defaults, ...overrides };
 }
 
@@ -91,6 +93,16 @@ export function example(name) {
   return examples[name].map((args, i) => makePart(i + 1, ...args));
 }
 
+export function mountedInterferometer() {
+  const layout = example('Mach–Zehnder');
+  for (const p of layout) {
+    if (p.type === 'mirror') p.cad = kit('KM100');
+    if (p.type === 'phase' || p.type === 'splitter') p.cad = kit('LMR1/M');
+    if (p.type === 'laser') p.width = 10;
+  }
+  return layout;
+}
+
 export function fits(layout, { x, y, id }) {
   return (
     Math.abs(x) <= limits.x &&
@@ -107,7 +119,8 @@ export function validLayout(layout) {
       if (
         !p ||
         typeof p.type !== 'string' ||
-        !Object.hasOwn(parts, p.type) ||
+        (p.type !== 'hardware' && !Object.hasOwn(parts, p.type)) ||
+        !validMount(p) ||
         !Number.isSafeInteger(p.id) ||
         p.id < 1 ||
         ids.has(p.id)
@@ -116,7 +129,7 @@ export function validLayout(layout) {
       ids.add(p.id);
       const fields = Object.keys(makePart(p.id, p.type, 0, 0));
       return (
-        fields.length === Object.keys(p).length &&
+        fields.length + (p.cad ? 1 : 0) === Object.keys(p).length &&
         Number.isInteger(p.x) &&
         Number.isInteger(p.y) &&
         fields.every((k) => {

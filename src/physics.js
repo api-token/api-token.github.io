@@ -136,7 +136,8 @@ function place(part) {
     y: part.y,
     nx: Math.cos(angle),
     ny: Math.sin(angle),
-    clear: (part.type === 'iris' ? clamp(part.opening, 0, APERTURE) : APERTURE) / 2,
+    radius: (part.outerDiameter ?? MOUNT) / 2,
+    clear: (part.type === 'iris' ? clamp(part.opening, 0, APERTURE) : (part.clearDiameter ?? APERTURE)) / 2,
     incident: 0,
     detected: 0,
     low: Infinity,
@@ -174,7 +175,7 @@ function propagate(elements, source, displayPower, result, wavelength) {
       const u =
         (ray.y + distance * ray.dy - element.y) * element.nx -
         (ray.x + distance * ray.dx - element.x) * element.ny;
-      if (Math.abs(u) > MOUNT / 2) continue;
+      if (!element.radius || Math.abs(u) > element.radius) continue;
       reach = distance;
       hit = element;
       hitDn = dn;

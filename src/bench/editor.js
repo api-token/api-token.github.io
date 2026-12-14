@@ -13,9 +13,13 @@ import {
   validLayout,
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
+import { createCatalog } from './catalog.js';
+import { opticalLayout } from './mounts.js';
 import './editor.css';
 
+const partName = (p) => p.cad?.codes.at(-1) ?? parts[p.type].name;
 const symbols = {
+  hardware: 'M4 7L16 2L28 7V17L16 22L4 17ZM4 7L16 12L28 7M16 12V22',
   laser: 'M2 6h16v12H2zM18 10h3v4h-3m3-2h10M5 9v6m3-6v6',
   lens: 'M16 2Q5 12 16 22Q27 12 16 2ZM2 12h28',
   mirror: 'M6 21L25 2M9 22L28 3M2 11h14V2m-3 3 3-3 3 3',
@@ -51,7 +55,8 @@ function load() {
 }
 
 export function createEditor(scene, invalidate, resize) {
-  const board = createBoard(scene);
+  const models = new Map();
+  const board = createBoard(scene, models);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 25);
   const surface = $('surface');
   const ray = new THREE.Raycaster();
@@ -68,7 +73,7 @@ export function createEditor(scene, invalidate, resize) {
   const orbit = new OrbitControls(camera, surface);
   orbit.maxPolarAngle = Math.PI * 0.43;
   orbit.minZoom = 0.65;
-  orbit.maxZoom = 6;
+  orbit.maxZoom = 16;
   orbit.zoomToCursor = true;
   orbit.screenSpacePanning = false;
   orbit.addEventListener('change', () => {
@@ -81,6 +86,26 @@ export function createEditor(scene, invalidate, resize) {
   const active = () => !$('editor').hidden;
   const current = () => layout.find((p) => p.id === selected);
   const nextId = () => Math.max(0, ...layout.map((p) => p.id)) + 1;
+
+  const catalog = createCatalog(
+    models,
+    () => {
+      catalog.sync(placing ? [...layout, placing] : layout);
+      board.update(experiment(), result.segments);
+      invalidate();
+      if ($('mountPanel')) catalog.inspect(current());
+    },
+    (type, cad) => select(null, makePart(nextId(), type, 0, 0, { cad })),
+    (next) =>
+      replace(
+        layout.map((p) => (p.id === next.id ? next : p)),
+        next.id,
+      ),
+    (next) => {
+      replace(next, next.find((p) => p.type === 'mirror').id);
+      resetCamera();
+    },
+  );
 
   function record(before) {
     if (before === JSON.stringify(layout)) return;
@@ -167,7 +192,7 @@ export function createEditor(scene, invalidate, resize) {
 
   function simulate() {
     const trial = experiment();
-    result = trace(trial);
+    result = trace(opticalLayout(trial));
     board.update(trial, result.segments);
     invalidate();
   }
@@ -226,7 +251,7 @@ export function createEditor(scene, invalidate, resize) {
       ? 'Drag to move · Tap a part to edit'
       : 'Drag to move · R to rotate · Drag board to orbit';
     $('hint').textContent = placing
-      ? 'Place ' + parts[placing.type].name.toLowerCase() + ' · ' + placing.angle + '°'
+      ? 'Place ' + partName(placing) + ' · ' + placing.angle + '°'
       : current()
         ? moveHint
         : 'Pick a part below · Drag board to orbit';
@@ -259,15 +284,18 @@ export function createEditor(scene, invalidate, resize) {
     surface.title = '';
     if (!p) {
       panel.innerHTML = placing
-        ? `<h2>${icon(placing.type)}${parts[placing.type].name}</h2><p>Tap a free position on the board.</p>${rotationButtons()}<button id="cancel">Cancel placement</button>`
+        ? `<h2>${icon(placing.type)}<span id="placingName"></span></h2><p>Tap a free position on the board.</p>${rotationButtons()}<button id="cancel">Cancel placement</button>`
         : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Choose a part below, then tap the board. Select any mount to move or rotate it.</p>
         <p class="detail">${layout.length} / 48 parts · planar optics</p>
         <button id="interferometer">Load Mach–Zehnder</button>`;
+      if (placing) $('placingName').textContent = partName(placing);
       return;
     }
     const pos = (key) =>
       `<label>${key.toUpperCase()} <input type="number" data-field="${key}" min="${-limits[key]}" max="${limits[key]}" step="1" value="${p[key]}"></label>`;
-    panel.innerHTML = `<h2>${icon(p.type)}${parts[p.type].name}</h2>
+    panel.innerHTML = `<h2>${icon(p.type)}${parts[p.type]?.name ?? 'Thorlabs hardware'}</h2>
+      <div id="mountPanel"></div>
+      ${p.cad ? '<button id="inspectPart">Inspect in 3D</button>' : ''}
       ${p.type === 'phase' ? '<p>Sweep from 0° to 180° to swap the outputs of a balanced interferometer.</p>' : ''}
       ${p.type === 'phase' ? property('phase', p) : ''}
       ${p.type === 'mirror' ? property('piston', p) : ''}
@@ -280,14 +308,16 @@ export function createEditor(scene, invalidate, resize) {
       ${p.type === 'splitter' ? '<p class="detail">At −45°, a rightward beam splits right and up. Use another splitter to recombine the arms.</p>' : ''}
       ${p.type === 'mirror' ? '<p class="detail">Positive travel increases the optical path. At normal incidence the path changes by twice the travel.</p>' : ''}
       ${p.type === 'detector' || p.type === 'mirror' ? '<div class="detail">Face the gold arrow toward the incoming beam.</div>' : ''}
-      ${p.type !== 'laser' ? '<div class="row detail">Incident power <span id="incident"></span></div>' : ''}
+      ${p.type !== 'laser' && p.type !== 'hardware' ? '<div class="row detail">Incident power <span id="incident"></span></div>' : ''}
       <div class="row"><button id="copy">Copy</button><button id="remove">Remove</button></div>`;
+    catalog.inspect(p);
   }
   function select(id, part = null) {
     clearPreview();
     selected = id;
     placing = part;
     drag = null;
+    catalog.sync(placing ? [...layout, placing] : layout);
     properties();
     $('panel').scrollTop = 0;
     measurements();
@@ -322,6 +352,7 @@ export function createEditor(scene, invalidate, resize) {
   };
   panel.onchange = (e) => {
     const el = e.target;
+    if (!el.dataset.field) return;
     if (el.type === 'range') {
       if (sliderStart) record(sliderStart);
       sliderStart = null;
@@ -346,6 +377,22 @@ export function createEditor(scene, invalidate, resize) {
   panel.onclick = (e) => {
     const p = current();
     switch (e.target.id) {
+      case 'inspectPart': {
+        const bounds = board.bounds(p.id);
+        bounds.getCenter(orbit.target);
+        const size = bounds.getSize(new THREE.Vector3()).length();
+        camera.position.copy(orbit.target).add(new THREE.Vector3(3, 2, 4));
+        camera.zoom = THREE.MathUtils.clamp(
+          (0.8 * Math.min(camera.right - camera.left, camera.top - camera.bottom)) / size,
+          orbit.minZoom,
+          orbit.maxZoom,
+        );
+        camera.updateProjectionMatrix();
+        orbit.update();
+        projectLabels();
+        invalidate();
+        return;
+      }
       case 'rotate':
         return rotate(45);
       case 'rotateBack':
@@ -477,7 +524,7 @@ export function createEditor(scene, invalidate, resize) {
       gridPoint(e);
       const id = board.pick(ray);
       const part = layout.find((q) => q.id === id);
-      surface.title = part ? parts[part.type].name + ' · ' + part.x + ', ' + part.y + ' mm' : '';
+      surface.title = part ? partName(part) + ' · ' + part.x + ', ' + part.y + ' mm' : '';
       return;
     }
     const p = candidate(gridPoint(e)),
@@ -490,7 +537,7 @@ export function createEditor(scene, invalidate, resize) {
       if (valid) previewAt(p);
       else clearPreview();
       $('hint').textContent = valid
-        ? parts[p.type].name + ' · ' + p.x + ', ' + p.y + ' mm'
+        ? partName(p) + ' · ' + p.x + ', ' + p.y + ' mm'
         : 'Keep mounts on the grid and 75 mm apart.';
       board.highlight(p, valid);
       invalidate();
@@ -584,7 +631,14 @@ export function createEditor(scene, invalidate, resize) {
   $('openBench').onclick = () => toggle(true);
   $('leave').onclick = () => toggle(false);
   window.addEventListener('keydown', (e) => {
-    if (!$('studio').hidden || !$('mechanics').hidden || $('guide').open || e.altKey) return;
+    if (
+      !$('studio').hidden ||
+      !$('mechanics').hidden ||
+      $('guide').open ||
+      $('partsDialog').open ||
+      e.altKey
+    )
+      return;
     if (!active()) {
       if (e.code === 'KeyB' && !e.metaKey && !e.ctrlKey) toggle(true);
       return;

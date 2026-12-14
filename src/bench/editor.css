@@ -555,3 +555,162 @@
     font-size: 11px;
   }
 }
+
+#panel #modelShelf {
+  padding: 10px 14px;
+  background: #111317;
+}
+#editor #openParts {
+  width: 100%;
+  justify-content: space-between;
+  color: #ffb29c;
+  background: #2c201e;
+  border-color: #644039;
+  font-weight: 600;
+}
+#libraryCount {
+  color: #e1b8ae;
+  font: 12px monospace;
+}
+#cadStatus:not(:empty) {
+  display: block;
+  margin-top: 6px;
+  color: #ffbc91;
+  font-size: 12px;
+}
+#partsDialog {
+  width: min(540px, 94vw);
+  max-height: 88dvh;
+  box-sizing: border-box;
+  background: #11151b;
+  color: #edf1f5;
+  border-radius: 12px;
+  border: 1px solid #393e47;
+  padding: 20px;
+}
+#partsDialog::backdrop {
+  background: #03060bbd;
+}
+#partsDialog form {
+  float: right;
+}
+.sourceRow,
+#quickParts:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sourceRow {
+  color: var(--soft);
+  margin-bottom: 10px;
+}
+#partsDialog #chooseParts {
+  font-size: 12px;
+  min-height: 26px;
+  padding: 3px 8px;
+}
+#partQuery {
+  border: 1px solid #4b525b;
+  background: #07090c;
+  width: 100%;
+  padding: 11px;
+  border-radius: 6px;
+  outline-color: var(--accent);
+}
+#quickParts:not([hidden]) {
+  margin-top: 12px;
+}
+#quickParts button {
+  color: #ffaf98;
+  font-size: 12px;
+  padding-inline: 9px;
+}
+#partsDialog button[hidden] {
+  display: none;
+}
+#partMessage {
+  font-size: 13px;
+}
+#partResults {
+  max-height: 45dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#partResults button {
+  display: flex;
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+  line-height: 1.5;
+  white-space: normal;
+  justify-content: start;
+  align-items: baseline;
+  gap: 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 12px 6px;
+  background: none;
+  border-radius: 0;
+}
+#partResults b {
+  flex: 0 0 26%;
+  font: 13px monospace;
+  color: #8df8e1;
+  overflow-wrap: anywhere;
+}
+#partResults button:hover,
+#partResults button:focus {
+  background: #21262e;
+}
+#mountPanel:not(:empty) {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+#mountPanel strong {
+  font: 13px/1.6 monospace;
+  color: #8df8e1;
+  overflow-wrap: anywhere;
+}
+#mountPanel select {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+#mountPanel label {
+  justify-content: space-between;
+}
+#mountPanel p {
+  margin: 0;
+  font-size: 12px;
+}
+#mountPanel button {
+  color: #ffb29c;
+}
+#editor #inspectPart {
+  width: 100%;
+  font-size: 13px;
+}
+#mountPanel details {
+  min-width: 0;
+}
+#mountPanel summary {
+  cursor: pointer;
+  padding: 6px 0;
+  color: #ffb29c;
+}
+#mountPanel details > * {
+  margin-bottom: 8px;
+}
+#mountPanel details a {
+  color: #9fddf6;
+  display: block;
+}
+#mountPanel details label {
+  line-height: 1.4;
+}
+#mountPanel details button:disabled {
+  color: var(--soft);
+}

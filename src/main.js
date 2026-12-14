@@ -5,6 +5,7 @@ import { createInput } from './input.js';
 import { installOptics } from './optics.js';
 import './style.css';
 import { createStudio } from './design/studio.js';
+import { connectLibrary } from './mechanics/library.js';
 import { createMechanics } from './mechanics/workspace.js';
 import { createEditor } from './bench/editor.js';
 
@@ -228,6 +229,7 @@ async function start() {
     if (!blocked(p.x, z)) p.z = z;
     renderer.render(scene, camera);
   });
+  connectLibrary();
   status.hidden = true;
   if (location.hash === '#hardware' || document.getElementById('local-models')) {
     design(true);
