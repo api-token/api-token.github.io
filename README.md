@@ -6,7 +6,9 @@ Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere
 
 A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The public site loads the [parts catalog](https://models.apitoken.dev/v1/catalog.json) automatically and fetches individual viewer models as needed. If the catalog is unavailable, you can still use the illustrated board and common hardware. The bench uses movable illustrations for supported stages and kinematic mounts because the imported mesh is rigid.
 
-Choose **Laser** in the tray and tap a free hole to place a 1 mW source with its mount, post and holder. The red band is near the output end. Select the barrel to change power, wavelength, beam width or polarization. Setting power to zero leaves the source in place and switches off its beam. The same laser is available through **Simulated optical function** on a compatible mount.
+Choose **Mirror** or **Lens** in the tray and tap a free hole. A mirror comes in a **KM100** kinematic mount and a lens in an **LMR1/M** lens mount. Both include a post and holder. **More optics** lists all twelve assemblies, including beam stops, wave plates and the polarizing splitter.
+
+Place a **Laser** to the left of a **Detector** on the same row to measure a 1 mW beam. Select the laser barrel to change power, wavelength, beam width or polarization. Setting power to zero switches off the beam. A new mirror on that row faces the laser and sends the beam back. Its reflecting face is about 16 mm ahead of the post, so check alignment when you rotate it.
 
 Choose a part and tap a hole. Hover over a component to highlight it and pause briefly to open its controls. Click or tap to select it immediately. The selection stays active when you move to the inspector. For a hidden part, Shift-click the stack to cycle through its components or use the numbered selector in the inspector.
 
@@ -22,7 +24,7 @@ Choose **Place on board**, **Snap to part** or **+** beside a result. Parts with
 
 1. Place **PH40/M** over an M6 hole, then choose **TR30/M** and tap the holder. Green rings show compatible mounting points. You can also drag a loose part onto another part or select an assembly and use **Attach to** in search.
 2. Add **LMR1/M** directly to the post or put an **MS1/M** stage between them. Choose a different M4 hole on the stage in the inspector. The base stays fixed when the upper mount moves. **Detach** removes the most recently attached part. **Undo** restores it.
-3. Choose a **Simulated optical function** at the aperture. For a simple alignment exercise, use one mount as a laser and another as a detector. Turn the detector toward the source. Adjust **Insertion** and **Mount rotation** while watching the measured power.
+3. Select **Install optic** on the LMR1/M and choose **Lens**. For a mirror, start with a **KM100** on the post and choose **Install mirror**. **Remove lens** or **Remove mirror** leaves the aligned mount in place. **Detach** removes the mount and its optic together.
 
 For a purely mechanical build, try **RSHT2/M → RS75/M → PH40/M → TR30/M → CP02/M**. The two **Insertion** controls adjust the pillar and the smaller post independently. A threaded **KM05/M** takes the M4 post stud. **POLARIS-K1** takes an M4 or #8 cap screw in place of the stud.
 
@@ -57,15 +59,15 @@ A stage can also require a pair, a triangle, a cross or a rectangle of bolts. Tr
 
 When a catalog title calls out a tap and the CAD has a unique matching face bore, the picker can suggest that joint. Check it against the drawing. For other imported parts, choose **Set mounting points** in the preview. Orange marks the bottom hole and green marks an optional separate tap on the opposite face. Enter a face, thread and CAD coordinates in millimeters if the model omits a bore. Confirm the thread, depth and access in the drawing. Now use **Attach to** or place the part and snap another component onto its top tap. The bench remembers these points with the assembly.
 
-New posts seat at their mechanical insertion limit. New optical mounts start with a small random rotation of 0.5° to 3° in either direction for manual adjustment. This is an exercise setting and makes no claim about manufacturing tolerances. Saved settings persist. The reference layouts explicitly use centered LMR1/M assemblies for comparison.
+When building by hand, posts seat at their mechanical insertion limit. Empty optical mounts start with a small random rotation of 0.5° to 3° in either direction for manual adjustment. This is an exercise setting and makes no claim about manufacturing tolerances. Saved settings persist. Complete optics from the tray start at the same beam height. Reference layouts use centered mirrors to turn the beam at grid intersections.
 
 ### Recognize simulated optics
 
-Each **Simulated optical function** has its own 3D illustration. Hover to see the function and mount, or choose **Inspect in 3D** to see the optical face. The inspector names the Thorlabs drawing used as a visual reference. A detector has a square sensor and a BNC connector. A beam splitter uses a coated plate, while a polarizing splitter uses a cube with a diagonal interface.
+Each optic has its own 3D illustration. Hover to identify the optic and its mount, or choose **Inspect in 3D** to see the optical face. The inspector names the Thorlabs drawing used as a visual reference. A detector has a square sensor and a BNC connector. A beam splitter uses a coated plate, while a polarizing splitter uses a cube with a diagonal interface.
 
 Turn the pass or fast axis to move the white index marks. The violet band identifies a quarter-wave plate and amber identifies a half-wave plate. Adjust the iris to move the blades and lever. Switching the focal length sign changes the lens curvature.
 
-Self-contained heads and mirror inserts replace the upper mount visually. Choose **None** to see the empty mount. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
+Self-contained heads such as detectors attach directly to their posts. Previously saved layouts retain their original mounts and optical positions. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
 
 Drag the upper knob on the L-shaped mirror mount to adjust pitch and the lower knob to adjust yaw. Each turns the mirror up to 3° in either direction. Set both angles to zero in the inspector to restore alignment.
 
@@ -75,7 +77,7 @@ The bench supports up to 48 parts per assembly. It checks modeled holes, threads
 
 ### Try an interferometer
 
-- Choose **Mach–Zehnder** from **Examples**. A 50/50 splitter sends light down two arms. Two mirrors steer the beams into a second splitter. Sweep the phase shifter from 0° to 180° to send the 1 mW input from D1 to D2. At 90° each reads 0.500 mW. Set a mount at (−125, 75) to act as a beam stop to block one arm. Both detectors now read 0.250 mW regardless of the phase setting.
+- Choose **Mach–Zehnder** from **Examples**. A 50/50 splitter sends light down two arms. Two mirrors steer the beams into a second splitter. Sweep the phase shifter from 0° to 180° to send the 1 mW input from D1 to D2. At 90° each reads 0.500 mW. Place a **Beam stop** at (−125, 75) to block one arm. Both detectors now read 0.250 mW regardless of the phase setting.
 - **Michelson** uses the same splitter twice. Move one mirror with the **Mirror travel** control. A displacement of 158.2 nm at a wavelength of 632.8 nm adds half a wavelength to the round trip, changing the detector from bright to dark. The other output returns to the laser and counts as absorbed power.
 
 ### More examples
