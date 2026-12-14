@@ -155,17 +155,14 @@ Run `npm test` to check the optical laws, example readings and layout constraint
 
 Open [the editable scene](artwork/observatory.blend) in Blender 5.2 to inspect the room, lights and entry camera. The sky and surface textures are packed into the file. The live wavefront screens, movable parts and rays come from Three.js.
 
-To change the web model, edit `tools/observatory.py`. Cycles bakes the finished surfaces, bounced light and broad reflections into a 4096 × 4096 texture. Reflections on the optical table, floor and wall art use the entry camera and stay fixed as you walk. Lamps, fabric and foliage use baked vertex colors. The room and sky share Blender’s AgX color transform.
-
-Run Blender at the repository root. The optional `BLEND_FILE` saves a copy with the original materials before export.
+To change the web model, edit `tools/observatory.py`. The script builds the room in meters, bakes lighting into a texture for the architecture and vertex colors for furnishings, and exports the display UVs, lamp positions and collision boxes. Run it at the repository root. The optional `BLEND_FILE` saves a copy before materials are combined for the web.
 
 ```sh
 BLEND_FILE=/tmp/observatory.blend blender -b --factory-startup -t 3 --python-exit-code 1 -P tools/observatory.py
+sh tools/denoise.sh
 ```
 
-The bake defaults to CPU and includes Cycles denoising. Set `OPTIX=1` to use a supported NVIDIA device. For a quick lighting preview, set `ATLAS_SIZE=2048` and `SAMPLES=12` when running Blender.
-
-The original panorama and surface patterns live in `artwork/twilight.webp` and `artwork/finishes.webp`. Run `python tools/horizon.py` or `python tools/finishes.py` with NumPy and Pillow 10.4 or newer to regenerate them before baking. Blender writes the web textures to `public/models`.
+The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. To regenerate the mountain panorama or the wood grain, rug and prints, run `python tools/horizon.py` or `python tools/finishes.py` with NumPy and Pillow 10.4 or newer before saving the Blender scene.
 
 The room enlarges the 1,200 × 600 mm breadboard fourfold for visibility and uses the same 48 × 24 hole pattern as the editor. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.
 
