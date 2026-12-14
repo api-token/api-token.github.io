@@ -6,8 +6,7 @@ import { stageMounts } from './stageMounts.js';
 import { motions } from './travel.js';
 import { categorize } from './categories.js';
 
-// The public site can assemble the common hardware without distributing
-// STEP files. Catalog previews prefer local meshes.
+// Common hardware remains available while the catalog loads or if it is offline.
 const illustrated = new Map();
 for (const [code, part] of Object.entries(mounts)) {
   if (

@@ -1,5 +1,6 @@
 import { decodeModel } from './cad.js';
 
+const hostedCatalog = 'https://models.apitoken.dev/v1/catalog.json';
 export const catalog = new Map();
 export const library = new EventTarget();
 
@@ -9,7 +10,9 @@ export async function readModel(code, options = {}) {
   const { signal, maxBytes = Infinity } = options;
   let file = entry.file;
   if (!file) {
-    const response = await fetch('/__optomech/model?code=' + encodeURIComponent(code), { signal });
+    if (entry.bytes > maxBytes) return null;
+    const url = entry.url ?? '/__optomech/model?code=' + encodeURIComponent(code);
+    const response = await fetch(url, { signal });
     if (!response.ok) throw Error('Could not load ' + code + '.');
     if (Number(response.headers.get('content-length')) > maxBytes) {
       await response.body?.cancel();
@@ -49,15 +52,28 @@ export async function connectLibrary() {
       const file = new Blob([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))]);
       catalog.set(code, { file });
     }
-  } else if (import.meta.env.DEV) {
+  } else {
+    const local = import.meta.env?.DEV;
     try {
-      const response = await fetch('/__optomech/catalog');
+      const response = await fetch(local ? '/__optomech/catalog' : hostedCatalog);
+      if (!response.ok) throw Error('Catalog request failed: ' + response.status);
       const entries = await response.json();
-      if (!catalog.size) {
-        for (const { code, title, category } of entries) catalog.set(code, { title, category });
+      // A folder chosen while the request was in flight takes priority.
+      if (catalog.size) return;
+      const models = new Map();
+      for (const { code, title, category, url, bytes } of entries) {
+        if (local) models.set(code, { title, category });
+        else {
+          // The catalog already escapes filenames, including literal %2F in metric SKUs.
+          if (typeof url !== 'string' || !/^[\w%.~-]+\.optomech$/.test(url))
+            throw Error('Invalid catalog filename.');
+          models.set(code, { title, category, bytes, url: new URL(url, hostedCatalog).href });
+        }
       }
-    } catch {
-      // Folder selection also works without a local catalog server.
+      for (const [code, entry] of models) catalog.set(code, entry);
+    } catch (error) {
+      console.warn('Using built-in illustrations. Could not load the parts catalog.', error);
+      return;
     }
   }
   if (catalog.size) notify();
