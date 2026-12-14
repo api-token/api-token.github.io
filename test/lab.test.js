@@ -12,6 +12,50 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
+test('the chair and sofa cushions clear the frame and each other', () => {
+  // A vertical ray should leave each solid before entering the next one.
+  function layers(x, z, expected) {
+    const ray = new Raycaster(new Vector3(x, 0.1, z), new Vector3(0, 1, 0), 0, 1.3);
+    const hits = ray.intersectObject(scene);
+    assert.deepEqual(
+      hits.map(hit => [hit.object.name, Math.sign(hit.face.normal.y)]),
+      expected.flatMap(name => [[name, -1], [name, 1]]),
+      `layers at ${x}, ${z}`,
+    );
+  }
+
+  const wood = 'Architecture', fabric = 'Furnishings';
+  for (const [center, count] of [[-0.26, 1], [3.68, 3]]) {
+    const half = count * 0.89 / 2;
+    for (const side of [-1, 1]) {
+      layers(4.97, center + side * (half + 0.075), [wood, fabric, wood, fabric]);
+    }
+    layers(4.84, center - half + 0.32, [wood, fabric, fabric]); // Throw pillow
+    layers(5.22, center - 0.014, [wood, fabric, fabric]); // Back cushion
+  }
+});
+
+test('all four curtains gather inside their brass rings', () => {
+  const brass = scene.getObjectByName('Brass');
+  const cloth = shell.geometry.attributes.position;
+  for (const [x, z] of [[-2.92, -5.45], [4.9, -5.45], [5.46, 1.51], [5.46, -4.9]]) {
+    // Probe the middle of a flat inner facet, where the opening is narrowest.
+    const angle = Math.PI / 36;
+    const center = new Vector3(x, 1.46, z);
+    const ray = new Raycaster(center, new Vector3(Math.cos(angle), 0, Math.sin(angle)), 0, 0.25);
+    const opening = ray.intersectObject(brass)[0].distance;
+    for (const height of [1.436, 1.484]) {
+      let extent = 0;
+      for (let i = 0; i < cloth.count; i++) {
+        if (Math.abs(cloth.getY(i) - height) > 1e-5) continue;
+        const r = Math.hypot(cloth.getX(i) - x, cloth.getZ(i) - z);
+        if (r < 0.3) extent = Math.max(extent, r);
+      }
+      assert.ok(extent > 0 && extent < opening, `curtain at ${x}, ${height}, ${z}`);
+    }
+  }
+});
+
 test('stacked books show their spines toward the room and pages on the opposite edge', () => {
   // Cast through each book at mid-height, clear of its top and bottom covers.
   function stack(x, z, base, count, dx, dz) {
