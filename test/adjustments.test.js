@@ -4,7 +4,7 @@ import { BoxGeometry, Group } from 'three';
 import { adjustments, dragValue, rotationControl } from '../src/bench/adjustments.js';
 import { makePart, restoreBoard, validLayout } from '../src/bench/layout.js';
 import { createBoard } from '../src/bench/model.js';
-import { prepareArticulation } from '../src/bench/models.js';
+import { prepareBenchModel } from '../src/bench/models.js';
 import { attach, kit, mounts, opticalLayout, stack } from '../src/bench/mounts.js';
 import { motions } from '../src/bench/travel.js';
 
@@ -109,7 +109,7 @@ test('a rigid STEP preview retains its geometry and the bench gets a moving carr
   const code = 'DTS25/M';
   const geometry = new BoxGeometry();
   const model = { geometry };
-  prepareArticulation(code, model);
+  prepareBenchModel(code, model);
   const board = createBoard(new Group(), new Map([[code, model]]));
   board.update([drag(hardware(code), 0, 'z', 120)], []);
   const pieces = board.group.children.find((m) => m.userData.part === 1).children;

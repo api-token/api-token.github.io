@@ -1,9 +1,58 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { softboxes } from '../softboxes.js';
-import { previewRotation, readBenchModel } from './models.js';
+import { assemblyGroup } from './model.js';
+import { mounts } from './mounts.js';
+import { prepareBenchModel, previewRotation, readBenchModel } from './models.js';
 
 const $ = (id) => document.getElementById(id);
+const grey = new THREE.MeshStandardMaterial({
+  color: 0x8897aa,
+  metalness: 0.65,
+  roughness: 0.32,
+  flatShading: true,
+  side: THREE.DoubleSide,
+});
+// Turn the optic's face partway toward the camera so the mount still shows beside it.
+const assemblyYaw = THREE.MathUtils.degToRad(-30);
+
+function hardwareMesh(model) {
+  const { geometry, info } = model;
+  const size = new THREE.Vector3(...info.max).sub(new THREE.Vector3(...info.min));
+  const mesh = new THREE.Mesh(geometry, model.material ?? grey);
+  mesh.scale.setScalar(1 / (Math.max(size.x, size.y, size.z) || 1));
+  mesh.position.fromArray(info.min).addScaledVector(size, 0.5).multiplyScalar(-mesh.scale.x);
+  const rotation = previewRotation(model);
+  if (rotation) {
+    mesh.rotation.set(...rotation.map(THREE.MathUtils.degToRad));
+    mesh.position.applyQuaternion(mesh.quaternion);
+  }
+  return mesh;
+}
+
+const eye = new THREE.OrthographicCamera();
+eye.position.set(2.6, 1.9, 4.4);
+eye.lookAt(0, 0, 0);
+eye.updateMatrixWorld();
+
+// Fit what the camera sees, so tall, thin assemblies fill the frame's height.
+function assemblyObject(part, models) {
+  const group = assemblyGroup(part, models);
+  group.rotation.y = assemblyYaw;
+  group.updateMatrixWorld();
+  const seen = new THREE.Box3();
+  const toEye = new THREE.Matrix4();
+  for (const mesh of group.children) {
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    toEye.multiplyMatrices(eye.matrixWorldInverse, mesh.matrixWorld);
+    seen.union(mesh.geometry.boundingBox.clone().applyMatrix4(toEye));
+  }
+  const size = seen.getSize(new THREE.Vector3());
+  group.scale.setScalar(1.3 / (Math.max(size.x, size.y) || 1));
+  const center = seen.getCenter(new THREE.Vector3()).applyMatrix4(eye.matrixWorld);
+  group.position.copy(center).multiplyScalar(-group.scale.x);
+  return group;
+}
 
 // A single WebGL context draws the interactive view and the small stills in the list.
 function createRenderer(canvas) {
@@ -15,13 +64,6 @@ function createRenderer(canvas) {
   const rim = new THREE.DirectionalLight(0xb7dcff, 3);
   rim.position.set(-3, 2, -3);
   scene.add(key, rim, new THREE.HemisphereLight(0xeef4ff, 0x808da3, 1.4));
-  const material = new THREE.MeshStandardMaterial({
-    color: 0x8897aa,
-    metalness: 0.65,
-    roughness: 0.32,
-    flatShading: true,
-    side: THREE.DoubleSide,
-  });
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
@@ -37,29 +79,19 @@ function createRenderer(canvas) {
   });
   let current;
   let points = [];
-  function draw(target, model, view) {
-    const { geometry, info } = model;
+  function draw(target, object, view) {
     const { width, height } = target;
     if (!width || !height) return;
-    const size = new THREE.Vector3(...info.max).sub(new THREE.Vector3(...info.min));
-    const mesh = new THREE.Mesh(geometry, model.material ?? material);
-    mesh.scale.setScalar(1 / (Math.max(size.x, size.y, size.z) || 1));
-    mesh.position.fromArray(info.min).addScaledVector(size, 0.5).multiplyScalar(-mesh.scale.x);
-    const rotation = previewRotation(model);
-    if (rotation) {
-      mesh.rotation.set(...rotation.map(THREE.MathUtils.degToRad));
-      mesh.position.applyQuaternion(mesh.quaternion);
-    }
-    scene.add(mesh);
+    scene.add(object);
     if (target === canvas) {
       for (const [i, hole] of points.entries()) {
         if (!hole) continue;
         const marker = markers[i];
         marker.position
           .fromArray(hole.point)
-          .multiplyScalar(mesh.scale.x)
-          .applyQuaternion(mesh.quaternion)
-          .add(mesh.position);
+          .multiplyScalar(object.scale.x)
+          .applyQuaternion(object.quaternion)
+          .add(object.position);
         marker.quaternion.copy(view.quaternion);
         scene.add(marker);
       }
@@ -77,7 +109,7 @@ function createRenderer(canvas) {
     try {
       renderer.render(scene, view);
     } finally {
-      scene.remove(mesh, ...markers);
+      scene.remove(object, ...markers);
     }
     const ctx = target.getContext('2d');
     ctx.clearRect(0, 0, width, height);
@@ -87,13 +119,13 @@ function createRenderer(canvas) {
     if (current) draw(canvas, current, camera);
   }
   function fit() {
-    camera.position.set(2.6, 1.9, 4.4);
+    camera.position.copy(eye.position);
     camera.zoom = 1;
     controls.update();
     redraw();
   }
   const thumbCamera = camera.clone();
-  thumbCamera.position.set(2.6, 1.9, 4.4);
+  thumbCamera.position.copy(eye.position);
   thumbCamera.lookAt(0, 0, 0);
   controls.addEventListener('change', redraw);
   function resize() {
@@ -110,14 +142,14 @@ function createRenderer(canvas) {
       points = holes;
       redraw();
     },
-    show(model) {
+    show(object) {
       points = [];
-      current = model;
-      if (model) fit();
+      current = object;
+      if (object) fit();
       else canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
     },
-    thumbnail(target, model) {
-      draw(target, model, thumbCamera);
+    thumbnail(target, object) {
+      draw(target, object, thumbCamera);
     },
   };
 }
@@ -127,6 +159,8 @@ export function createPreview(models, onSelect) {
   const status = $('previewState');
   const large = $('loadPreview');
   const shown = new Set();
+  const subjects = new WeakMap();
+  const components = new Map();
   let renderer, selected, active, job, timer;
   const visible = new IntersectionObserver(
     (entries) => {
@@ -155,43 +189,71 @@ export function createPreview(models, onSelect) {
     visible.disconnect();
     shown.clear();
   }
+  function close() {
+    clear();
+    for (const [code, model] of components) {
+      if (models.get(code) !== model) model.geometry.dispose();
+    }
+    components.clear();
+  }
   function select(button) {
     if (button === selected) return;
     release();
     selected = button;
     selected.setAttribute('aria-pressed', 'true');
-    onSelect(button.dataset.code);
+    onSelect(subjects.get(button.querySelector('canvas')).code);
     $('previewSize').textContent = '';
     $('resetPreview').hidden = large.hidden = true;
-    status.textContent = button.dataset.code ? 'Loading preview…' : '';
-    if (!button.dataset.code) return pump();
+    status.textContent = 'Loading preview…';
     timer = setTimeout(() => {
       timer = null;
       pump(button);
     }, 120);
+  }
+  async function assembly(part, read, signal) {
+    const loaded = new Map();
+    for (const code of part.cad.codes) {
+      if (mounts[code]?.head) continue;
+      let model = models.get(code) ?? components.get(code);
+      if (!model) {
+        model = await read(code);
+        if (!model || signal.aborted) {
+          model?.geometry.dispose();
+          return null;
+        }
+        prepareBenchModel(code, model);
+        components.set(code, model);
+      }
+      loaded.set(code, model);
+    }
+    return assemblyObject(part, loaded);
   }
   // Only one decode runs at a time. A new selection takes priority over visible thumbnails.
   async function pump(button, explicit = false) {
     if (!selected || job || timer) return;
     const target = button?.querySelector('canvas') ?? shown.values().next().value;
     if (!target) return;
-    const code = target.dataset.code;
+    const { code, part } = subjects.get(target);
     shown.delete(target);
 
     const controller = new AbortController();
     job = controller;
-    let model;
+    const read = (c) =>
+      readBenchModel(c, {
+        flat: true,
+        signal: controller.signal,
+        maxBytes: explicit ? Infinity : (button ? 8 : 2) * 1024 * 1024,
+      });
+    let model, object;
     try {
-      model =
-        models.get(code) ??
-        (await readBenchModel(code, {
-          flat: true,
-          signal: controller.signal,
-          maxBytes: explicit ? Infinity : (button ? 8 : 2) * 1024 * 1024,
-        }));
+      if (part) object = await assembly(part, read, controller.signal);
+      else {
+        model = models.get(code) ?? (await read(code));
+        object = model && hardwareMesh(model);
+      }
       if (controller.signal.aborted) return;
       visible.unobserve(target);
-      if (!model) {
+      if (!object) {
         target.hidden = true;
         if (button) {
           status.textContent = '';
@@ -201,14 +263,16 @@ export function createPreview(models, onSelect) {
       }
       renderer ??= createRenderer(canvas);
       target.hidden = false;
-      renderer.thumbnail(target, model);
+      renderer.thumbnail(target, object);
       if (button) {
-        renderer.show(model);
+        renderer.show(object);
         active = model;
         onSelect(code, model);
-        const { min, max } = model.info;
-        $('previewSize').textContent =
-          max.map((v, i) => (v - min[i]).toFixed(1)).join(' × ') + ' mm';
+        if (model) {
+          const { min, max } = model.info;
+          $('previewSize').textContent =
+            max.map((v, i) => (v - min[i]).toFixed(1)).join(' × ') + ' mm';
+        }
         $('resetPreview').hidden = false;
         status.textContent = '';
       }
@@ -245,12 +309,20 @@ export function createPreview(models, onSelect) {
   return {
     select,
     clear,
+    close,
     mark: (holes) => renderer?.mark(holes),
-    watch: (target) => visible.observe(target),
+    watch(target, entry) {
+      subjects.set(target, entry);
+      visible.observe(target);
+    },
     take(code) {
-      if (active?.info.code !== code) return;
-      const model = active;
-      active = null;
+      if (active?.info.code === code) {
+        const model = active;
+        active = null;
+        return model;
+      }
+      const model = components.get(code);
+      components.delete(code);
       return model;
     },
   };
