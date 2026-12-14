@@ -364,6 +364,77 @@ def bench():
     return bounds
 
 
+def rounded_rect(w, h, radius, segments):
+    for corner, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        for i in range(segments + 1):
+            a = (corner + i / segments) * pi / 2
+            yield sx * (w / 2 - radius) + radius * cos(a), sy * (h / 2 - radius) + radius * sin(a)
+
+
+def join_rings(bm, inner, outer):
+    for i in range(len(inner)):
+        bm.faces.new((inner[i - 1], outer[i - 1], outer[i], inner[i]))
+
+
+def rounded_plate(mat, x, y, w, d, profile, radius=0.012, segments=3):
+    bm = mesh(mat)
+    prev = None
+    for inset, z in profile:
+        outline = rounded_rect(w - 2 * inset, d - 2 * inset, radius, segments)
+        ring = [bm.verts.new((x + dx, y + dy, z)) for dx, dy in outline]
+        if prev is None:
+            bm.faces.new(ring)
+        else:
+            join_rings(bm, prev, ring)
+        prev = ring
+
+
+def monitor():
+    rounded_plate(black, -2, 5.16, 0.48, 0.26, ((0.008, 0.951), (0, 0.943), (0, 0.925)))
+    post(steel, -2, 5.19, 0.95, 0.56, 0.034)
+
+    bm = mesh(black)
+    glass = mesh(screen)
+    rim = [(-2 + x, 5.096, 1.57 + z) for x, z in rounded_rect(1.44, 0.81, 0.005, 3)]
+    glass.faces.new([glass.verts.new(p) for p in rim])
+    prev = [bm.verts.new(p) for p in rim]
+    for y, w, h, z, radius in (
+        (5.096, 1.464, 0.846, 1.564, 0.017),
+        (5.100, 1.472, 0.854, 1.564, 0.021),
+        (5.128, 1.472, 0.854, 1.564, 0.021),
+        (5.136, 1.456, 0.838, 1.564, 0.018),
+        (5.174, 0.84, 0.46, 1.54, 0.06),
+        (5.202, 0.38, 0.26, 1.54, 0.04),
+    ):
+        ring = [bm.verts.new((-2 + dx, y, z + dz)) for dx, dz in rounded_rect(w, h, radius, 3)]
+        join_rings(bm, prev, ring)
+        prev = ring
+    bm.faces.new(prev[::-1])
+
+
+def keyboard():
+    ansi_60_rows = (
+        [1] * 13 + [2],
+        [1.5] + [1] * 12 + [1.5],
+        [1.75] + [1] * 11 + [2.25],
+        [2.25] + [1] * 10 + [2.75],
+        [1.25] * 3 + [6.25] + [1.25] * 4,
+    )
+    pitch = 0.036
+    case = ((0.004, 0.947), (0, 0.943), (0, 0.929), (0.003, 0.925))
+    rounded_plate(black, -2, 4.78, 15 * pitch + 0.026, 5 * pitch + 0.026, case)
+    keycap = ((0.006, 0.963), (0.004, 0.961), (0.0015, 0.946))
+    for row, widths in enumerate(ansi_60_rows):
+        y = 4.78 + (2 - row) * pitch
+        left = -2 - 7.5 * pitch
+        for units in widths:
+            w = units * pitch
+            x = left + w / 2
+            left += w
+            mat = paper if units in (1, 6.25) else steel
+            rounded_plate(mat, x, y, w, pitch, keycap, radius=0.002, segments=1)
+
+
 def workstation():
     for x in [-0.1, 0.65]:
         post(black, x, 5.25, 0.94, 0.61, 0.046)
@@ -395,13 +466,8 @@ def workstation():
             block(brass, (x, 4.64, z + 0.035), (0.31, 0.052, 0.018))
 
     # Center the monitor and keyboard on the stool.
-    block(black, (-2, 5.16, 0.95), (0.48, 0.26, 0.04), 0.018)
-    post(steel, -2, 5.18, 0.96, 0.54, 0.04)
-    block(black, (-2, 5.15, 1.57), (1.5, 0.09, 0.89), 0.028)
-    block(screen, (-2, 5.1, 1.57), (1.44, 0.008, 0.81))
-    block(black, (-2, 4.78, 0.942), (0.52, 0.19, 0.03), 0.012)
-    for i in range(5):
-        block(steel, (-2, 4.71 + i * 0.035, 0.96), (0.48, 0.014, 0.006))
+    monitor()
+    keyboard()
     light((-2, 5.04, 1.48), (-2, 4.56, 0.87), 18, (0.26, 0.59, 1), 0.9)
 
     post(black, -2, 3.7, 0.03, 0.44, 0.05)
