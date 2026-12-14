@@ -97,7 +97,9 @@
           <div id="readings" aria-label="Detector readings"></div>
           <div id="balance"></div>
         </div>
-        <div id="palette" aria-label="Thorlabs hardware"></div>
+        <div id="palette" aria-label="Sources and hardware">
+          <button id="addLaser" title="Place a laser with its mount, post and holder">Laser<small>Source</small></button>
+        </div>
         <dialog id="partsDialog" aria-labelledby="partsTitle">
           <form method="dialog"><button aria-label="Close parts library">×</button></form>
           <h2 id="partsTitle">Thorlabs parts</h2>
@@ -170,9 +172,10 @@
             bottom hole and optional top tap against the drawing before attaching.
           </p>
           <p>
-            Optical functions are ideal simulations at a mount aperture. Assign a laser to one
-            mount and a detector to another. Light travels at the source height. Compare the
-            axis heights and adjust the posts to clear the apertures.
+            Choose Laser in the tray to place a complete source, or set a mounted aperture’s
+            optical function to Laser. Select the barrel to adjust the beam. Set power to zero
+            to switch it off. Assign Detector to another mount facing the source. Light travels
+            at the source height. Adjust the posts to clear the apertures.
           </p>
           <h3>Build an interferometer</h3>
           <p>

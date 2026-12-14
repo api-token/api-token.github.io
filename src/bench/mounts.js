@@ -773,22 +773,34 @@ export function worldPoint(p, x, z) {
   return { x: p.x + x * Math.cos(a) + z * Math.sin(a), y: p.y + x * Math.sin(a) - z * Math.cos(a) };
 }
 
+// The aperture is in the assembly frame. Both the source model and the
+// tracer use this pose, including any offset or rotation from a stage.
+export function aperturePose(cad, { top, center }) {
+  const angle = top.angle + (cad.yaw ?? 0);
+  const face = top.part.faceOffset ?? 0;
+  const a = (angle * Math.PI) / 180;
+  return {
+    x: top.x + face * Math.cos(a),
+    z: top.z - face * Math.sin(a),
+    height: center,
+    angle,
+  };
+}
+
 export function opticalLayout(layout) {
   return layout
     .filter((p) => p.type !== 'hardware')
     .map((p) => {
       if (!p.cad) return p;
-      const { center, opening, top } = stack(p.cad);
-      const angle = p.angle + top.angle + (p.cad.yaw ?? 0);
-      const face = top.part.faceOffset ?? 0;
-      const pos = worldPoint(p, top.x, top.z);
+      const assembly = stack(p.cad);
+      const pose = aperturePose(p.cad, assembly);
       return {
         ...p,
-        ...worldPoint({ ...pos, angle }, face, 0),
-        angle,
-        height: center,
-        clearDiameter: opening,
-        outerDiameter: top.part.diameter,
+        ...worldPoint(p, pose.x, pose.z),
+        angle: p.angle + pose.angle,
+        height: pose.height,
+        clearDiameter: assembly.opening,
+        outerDiameter: assembly.top.part.diameter,
       };
     });
 }

@@ -202,7 +202,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   function updateTray() {
     $('libraryCount').textContent = catalog.size.toLocaleString('en-US');
     const shelf = $('palette');
-    shelf.replaceChildren();
+    shelf.replaceChildren($('addLaser'));
     for (const code of tray) {
       const b = document.createElement('button');
       b.dataset.code = code;

@@ -3,7 +3,7 @@ import { softboxes } from '../softboxes.js';
 import { customPart } from '../mechanics/cad.js';
 import { gridMaterial } from '../mechanics/gridMaterial.js';
 import { matchesModel } from './mountingPoints.js';
-import { stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
+import { aperturePose, stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
 
 export const scale = 0.004;
 export const tableHeight = 1.006;
@@ -34,10 +34,47 @@ const upAxes = [
   [0, 0, -1],
 ];
 
+const barrel = new THREE.CylinderGeometry(1, 1, 1, 48).rotateZ(-Math.PI / 2);
+const anodized = metal(0x252b34);
+const red = metal(0xc32e21, 0.35);
+const lit = new THREE.MeshBasicMaterial({ color: 0xff4129 });
+
+// A simulated laser insert belongs to the aperture, independent of whether
+// its surrounding mount is illustrated, loaded from STEP or still loading.
+function addLaser(group, part, assembly) {
+  const { top, opening } = assembly;
+  const pose = aperturePose(part.cad, assembly);
+  const radius = opening / 2;
+  const body = Math.max(radius, Math.min(15, top.part.diameter / 2));
+  const angle = rad(pose.angle);
+  function section(front, back, r, material) {
+    const mesh = new THREE.Mesh(barrel, material);
+    mesh.scale.set(front - back, r, r);
+    mesh.rotation.y = angle;
+    const x = (front + back) / 2;
+    mesh.position.set(pose.x + x * Math.cos(angle), pose.height, pose.z - x * Math.sin(angle));
+    mesh.userData.index = top.index;
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  // The output window ends exactly at the plane where rays originate.
+  section(0, -0.5, Math.min(radius, part.width / 2), part.power > 0 ? lit : anodized);
+  section(-0.5, -12, radius, cadBlack);
+  section(-12, -16, body, cadSteel);
+  section(-16, -64, body * 0.96, anodized);
+  section(-19, -25, body, red);
+  for (const x of [-47, -51, -55, -59]) section(x, x - 2, body, cadBlack);
+  section(-64, -68, body, cadBlack);
+  section(-68, -72, body * 0.48, cadSteel);
+  section(-72, -73, body * 0.31, part.power > 0 ? lit : anodized);
+}
+
 function imported(part, models, skip = 0) {
   const group = new THREE.Group();
   group.userData.part = part.id;
-  const { items, top } = stack(part.cad);
+  const assembly = stack(part.cad);
+  const { items, top } = assembly;
+  if (part.type === 'laser') addLaser(group, part, assembly);
   const skipped = new Set();
   for (const [i, item] of items.entries()) {
     if (i < skip) continue;
@@ -189,7 +226,9 @@ export function createBoard(room, models) {
     mesh.rotation.y = rad(next.angle);
     for (const child of mesh.children) child.material = ghost;
     overlay.add(mesh);
-    if (mounted.has(moving)) mounted.get(moving).visible = false;
+    // The ghost has no optical effect until drop. Keep the emitting
+    // assembly visible at the origin of the live rays in the meantime.
+    if (mounted.has(moving) && next.type !== 'laser') mounted.get(moving).visible = false;
   }
   function showBolts(holes, valid) {
     marker.visible = false;
@@ -279,8 +318,9 @@ export function createBoard(room, models) {
     group.updateMatrixWorld();
   }
 
-  function shapeKey({ cad }) {
-    return JSON.stringify([cad, cad.codes.map((code) => models.get(code)?.geometry.id)]);
+  function shapeKey({ cad, type, width, power }) {
+    const laser = type === 'laser' && [width, power > 0];
+    return JSON.stringify([cad, laser, cad.codes.map((code) => models.get(code)?.geometry.id)]);
   }
   function highlight(p, valid = true, seat = null) {
     overlay.clear();
