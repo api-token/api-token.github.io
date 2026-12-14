@@ -47,6 +47,68 @@ for (const metric of [true, false]) {
     stageMounts[code + suffix] = { kind: 'stage', name, origin, ...joint, sockets, ...orientation };
   };
 
+  // The small goniometers sit on a post. GN2 turns its upper stage by 90°.
+  for (const [code, origin, height] of [
+    ['GN05', [1.49903, -5.1369, 0.97328], 17.73979],
+    ['GN1', [3.34369, -4.95078, -0.12658], 17.75993],
+    ['GN2', [3.34369, -4.95078, -0.12658], 30.41972],
+  ]) {
+    const points = metric
+      ? [
+          ...grid([0, -10.541, 10.541], both(5.715)),
+          ...grid(code === 'GN1' ? [] : both(5.715), [0]),
+        ]
+      : grid(both(6.35), both(8.89));
+    add(
+      code,
+      'Miniature goniometer',
+      origin,
+      { base: small },
+      taps(code === 'GN2' ? points.map(([x, z]) => [z, x]) : points, height, tiny),
+    );
+  }
+
+  add('XP10X', '10 mm miniature crossed-roller stage', [0, -13, 0], { clearance: true }, [
+    ...taps(center, 13, large),
+    ...taps(cross(h / 2), 13, small),
+  ]);
+  for (const code of ['DT12CTA', 'DT12CTAV'])
+    add(code, 'DT12 top plate', [0, 0, 0], { clearance: true }, [
+      ...taps(square(10), 5.5, small),
+      ...taps(
+        [...square(5.08), ...grid(both(5.08), both(9.08)), ...grid(both(9.08), both(5.08))],
+        5.5,
+        tiny,
+      ),
+    ]);
+
+  // The two post taps on the base plate face opposite directions.
+  for (const [code, origin] of [
+    ['DT12B', metric ? [-157.24463, 6.68888, 64.36872] : [21.5, 3, 0]],
+    ['DT12BV', [0, 3, -12.7]],
+  ])
+    add(code, 'DT12 base plate on post', origin, { base: small }, taps(center, 25.4, small), {
+      rotateX: -90,
+    });
+
+  // Once the stage is fitted the base plate captures the countersunk screw.
+  // The vacuum export includes its shank below the table surface.
+  add(
+    'DT12XY',
+    '12.7 mm XY dovetail stage',
+    metric ? [-15.22274, 18.85207, -16.03908] : [12.7, -12.7, 35.63578],
+    { base: large, captive: true },
+    taps(center, 35.63578, small),
+    { rotateX: metric ? -90 : 90 },
+  );
+  add(
+    'DT12XYV',
+    '12.7 mm vacuum XY dovetail stage',
+    [0, 0, 0],
+    { base: large, captive: true },
+    taps(center, 35.63789, small),
+  );
+
   // Both DT12 meshes use the same oblique frame. The drawings distinguish
   // M4 from 8-32 despite the identical CAD bore diameters. The reference axes
   // come from the tapped base and the transverse adjuster.
@@ -128,6 +190,16 @@ for (const metric of [true, false]) {
   ]) {
     add(code, lnrName, [x, y, z - 5 * h], lnrSlots(5 * p), taps(lnrHoles, 37, large, 0, 5 * h));
   }
+  const lnrEnd = metric ? 100 : 101.65;
+  add(
+    'LNR50P1',
+    'TravelMax table mounting plate',
+    [15.07986 - lnrEnd, -5.26688, -50],
+    lnrSlots(metric ? 175 : 177.8),
+    taps(grid([0], both(38)), 12, large, 0, lnrEnd),
+    { rotationXYZ: [0, -90, 0] },
+  );
+
   const lnrS = [50.16422, -14.21734, -48.58023, metric ? 100 : 101.55];
   const lnrSE = metric ? [50, -12, -50, 99.9] : [56.69592, -8.50153, -55.91015, 101.55];
   for (const [code, [x, y, z, slotDistance]] of [
@@ -156,8 +228,37 @@ for (const metric of [true, false]) {
       { rotationXYZ: [0, 90, 0] },
     );
 
-  // These manual stages take 1/4-20 cap screws 3 inches apart even where
-  // the moving plate has M6 taps. The counterbores run across X in CAD.
+  if (metric) {
+    add(
+      'LNR50V',
+      lnrName,
+      [-66.21429, 37.75148, 20.82081],
+      lnrSlots(175),
+      taps(lnrHoles, 35, large, 0, 82.10246),
+      { rotationXYZ: [0, -90, 0] },
+    );
+    // The upper stage is transverse to the base. Use the plate position in the assembly.
+    add(
+      'LNR50SEK2',
+      '50 mm XY TravelMax stage',
+      [-134.33491, -48.35266, 5.53512],
+      {
+        pattern: pattern(
+          [
+            [0, 0],
+            [175, -25],
+            [175, 25],
+          ],
+          '3 slots · 175 mm apart',
+        ),
+      },
+      taps(lnrHoles, 86, large, 100.1, 0.2),
+    );
+  }
+
+  // The 76.2 mm counterbores run across X in CAD. On a 75 mm grid the
+  // 0.6 mm shift at each end exceeds the 0.5 mm radial clearance of an
+  // M6 socket head in the 11 mm recess. Keep the inch base on both carriages.
   const manualLnr = metric
     ? [
         ['LNR50', [1.75609, 11.36629, 52.99768]],
@@ -167,7 +268,11 @@ for (const metric of [true, false]) {
         ['LNR50MP40S', [-52.72139, -4.62546, 92.60926]],
         ['LNR50MP100S', [45.69435, -7.44197, 42.59011]],
       ]
-    : [['LNR50M', [0, 0, 0]]];
+    : [];
+  manualLnr.push(
+    ['LNR50M', [0, 0, 0]],
+    ['LNR50DD', metric ? [15.88817, 47.75148, 20.82081] : [12.86035, 47.6856, 19.30711]],
+  );
   for (const [code, origin] of manualLnr)
     add(
       code,
@@ -184,9 +289,313 @@ for (const metric of [true, false]) {
       { rotationXYZ: [0, 90, 0] },
     );
 
+  const five = [...row, ...both(2 * p)];
+  const staggered = [-3 * h, -h, h, 3 * h];
+  const halfPitchRow = [0, -h, h, -p, p];
+  add(
+    'KVS30',
+    'Motorized vertical stage',
+    [-13, 0, 19.6],
+    { pattern: { spacing: 100.8, clearance: 7.8 } },
+    [...taps(grid(five, five), 127.5, large), ...taps(grid(staggered, staggered), 127.5, small)],
+  );
+
+  // The center of each GNM platform is a dowel hole.
+  if (metric) {
+    add(
+      'GNM2',
+      '70 mm motorized goniometer',
+      [0, -120, 0],
+      rectangle(4, 4, 'counterbores'),
+      taps([...grid(staggered, staggered), ...grid(both(p), both(3 * h))], 50, large),
+    );
+    add(
+      'GNM3',
+      '120 mm motorized goniometer',
+      [0, -190, 0],
+      rectangle(5, 5, 'counterbores'),
+      taps([...grid(five, five).filter(([x, z]) => x || z), ...square(3 * h)], 70, large),
+    );
+  }
+
+  add(
+    'MTRS',
+    'Motorized tilt and rotation stage',
+    [0, -40.85, 0],
+    {
+      pattern: pattern(
+        [
+          [-2 * p, -2 * p],
+          [2 * p, 2 * p],
+        ],
+        '2 diagonal slots',
+      ),
+    },
+    [
+      ...taps(
+        [
+          ...grid(halfPitchRow, halfPitchRow),
+          ...grid(both(3 * h), [0, -h, h]),
+          ...grid(both(h), both(3 * h)),
+        ],
+        57.0841,
+        large,
+      ),
+      ...taps(square(5.3), 57.0841, 'M3'),
+    ],
+  );
+  add(
+    'SL20',
+    'Articulating ball stage',
+    metric ? [3.2166, -5.32905, -1.18303] : [1.87069, -9.85466, 2.60182],
+    rectangle(3, 3, 'counterbores'),
+    taps(grid(halfPitchRow, halfPitchRow), 95.76164, large),
+  );
+  add(
+    'HDR50',
+    'Heavy-duty rotation stage',
+    [0, -5.3, 0],
+    rectangle(2, 4, 'counterbores'),
+    taps(square(20.85965), 43.95, small),
+  );
+
+  // DDSM carriages are not all exported at mid travel.
+  for (const [code, origin, spacing, dz] of [
+    ['DDSM50', [44.48007, 32.79579, 45.0846], 5 * p, metric ? -25 : -8.74595],
+    ['DDSM100', metric ? [-9.88757, -12.67424, 5.23702] : [44.48007, 32.79579, 70.0846], 7 * p, 0],
+  ])
+    add(
+      code,
+      'Compact direct drive stage',
+      origin,
+      {
+        pattern: pattern(
+          grid([0], both(spacing / 2)),
+          '2 slots · ' + +spacing.toFixed(1) + ' mm apart',
+        ),
+      },
+      [
+        ...taps(grid([0, -p], row), 35, large, 0, dz),
+        ...taps([...grid([0, -p], both(h)), ...grid(both(h), row)], 35, small, 0, dz),
+      ],
+    );
+  add('DDS220', '220 mm direct drive stage', [-0.18828, -24.07042, 5.35557], rectangle(2, 14), [
+    ...taps([...center, ...cross(p)], 44, large),
+    ...taps(square(37.5), 44, small),
+    ...taps(grid(both(37.5), both(8)), 44, tiny),
+  ]);
+
+  // The -E beds have complete rows of circular counterbores. The carriage
+  // positions vary between exports, even with the same travel.
+  for (const [code, origin, count, dx] of [
+    ['DDS300-E', [-525.10165, 37.9392, 72.38431], 4, metric ? -11.7747 : -11.1427],
+    ['DDS600-E', [-48.32623, 43.98926, -23.10815], 6, metric ? -82.9124 : -63.0716],
+  ]) {
+    const xs = Array.from({ length: count }, (_, i) => (2 * i - count + 1) * 2 * p);
+    add(
+      code,
+      'Direct drive linear stage',
+      origin,
+      { pattern: pattern(grid(xs, both(2 * p)), 2 * count + ' counterbores') },
+      [
+        ...taps(grid(five, five), 50, large, dx),
+        ...taps(grid(staggered, staggered), 50, small, dx),
+      ],
+    );
+  }
+
+  // The four outer counterbores on DDSA04 end above the seating plane.
+  const keys = [-37.5, -12.5, 12.5, 37.5];
+  const keyway = [...grid(keys, both(20)), ...grid(both(20), keys)];
+  const ddsCross = [...center, ...cross(p)];
+  for (const [code, origin, height] of [
+    ['DDSA02', metric ? [0, 0, 8] : [-27.83622, 30.22891, -1.84828], 8],
+    ['DDSA03', [0, 0, 18.5], 18.5],
+  ])
+    add(
+      code,
+      'DDS220 grooved adapter plate',
+      origin,
+      { pattern: pattern(ddsCross, '5 counterbores') },
+      [
+        ...taps(
+          [
+            ...square(h),
+            ...square(p),
+            ...grid(both(h), both(3 * h)),
+            ...grid(both(3 * h), both(h)),
+          ],
+          height,
+          large,
+        ),
+        ...taps(!metric && code === 'DDSA02' ? [] : keyway, height, tiny),
+      ],
+      { rotateX: 90 },
+    );
+  add(
+    'DDSA04',
+    'DDS optical height adapter',
+    metric ? [-3.84789, 2.79898, 6.43803] : [-3.33402, 8.80533, 8.27711],
+    { pattern: pattern(ddsCross, '5 counterbores') },
+    [
+      ...taps([...square(p), ...grid(both(2 * p), row), ...grid(row, both(2 * p))], 12.5, large),
+      ...taps(grid(staggered, staggered), 12.5, small),
+      ...taps(keyway, 12.5, tiny),
+    ],
+    { rotateX: 90 },
+  );
+
+  if (metric)
+    add(
+      'NR360SP5',
+      'Rotation stage adapter plate',
+      [40.7201, 7.41636, 37.52138],
+      rectangle(2, 2, 'counterbores'),
+      taps(grid(both(50.5), both(25.25)), 10, large),
+      { rotateX: -90 },
+    );
+
+  const railHoles = [-22.5, -7.5, 7.5, 22.5];
+  add(
+    'MTSX625',
+    'MTS stage height adapter',
+    [-45.35125, -0.48446, 41.01037],
+    { clearance: true },
+    [
+      ...taps([...cross(17), ...square(17)], 33.5, small),
+      ...taps(
+        metric ? [...grid(railHoles, both(20)), ...grid(both(20), railHoles)] : [],
+        33.5,
+        tiny,
+      ),
+    ],
+    { rotateX: 90 },
+  );
+  if (metric) stageMounts['MTSX625/M~2'] = stageMounts['MTSX625/M'];
+
+  // MTS25X and MTS50X include a slotted foot. Their metric exports
+  // retain the same 6.35 mm carriage grid as the imperial versions.
+  const mtsTaps = [
+    ...square(19.05),
+    ...grid(both(19.05), [0]),
+    ...grid(both(12.7), [-12.7, -6.35, 6.35, 12.7]),
+  ];
+  for (const [code, origin, height, dx, dz] of [
+    ['MTS25X', [-0.69205, -2.93248, -1.03946], 29, -38.74807, 0],
+    ['MTS50X', [-0.15645, -10.81112, 4.03055], 28.997, -26.24808, 0],
+    ['MTS25XY', [-15.97891, -28.58073, -26.74483], 48, -38.74807, -4.05193],
+    ...(!metric ? [['MTS50XY', [18.27648, 0, 21.5], 47.994, -40, 10.2]] : []),
+  ]) {
+    const points = code.endsWith('Y') ? mtsTaps.map(([x, z]) => [z, x]) : mtsTaps;
+    if (code === 'MTS50XY') points.push(...grid(both(12.7), both(6.35)));
+    add(
+      code,
+      'Compact motorized translation stage',
+      origin,
+      rectangle(code.startsWith('MTS25') ? 6 : 7, 1, 'bolts'),
+      [...taps(center, height, small, dx, dz), ...taps(points, height, tiny, dx, dz)],
+    );
+    if (code === 'MTS25X' || (metric && code === 'MTS50X'))
+      stageMounts[code + suffix + '~2'] = stageMounts[code + suffix];
+  }
+
+  // The fixed lug is 63 mm from the rotation axis. Only the four M3
+  // adapter holes rotate with the annulus.
+  for (const code of ['ELL21', 'ELL21K'])
+    add(
+      code,
+      'SM2 rotation mount',
+      [63, 0, 0],
+      {
+        pattern: pattern(
+          grid([0], both(1.5 * p)),
+          '2 clearance holes · ' + (3 * p).toFixed(1) + ' mm apart',
+        ),
+      },
+      taps(ring(31.113, 4, 15), 16.9, 'M3', -63),
+    );
+
+  // Both brackets are present on the K bundle. The 37 taps occupy seven
+  // staggered rows on a triangular lattice with a 6.35 mm pitch.
+  const ellGrid = Array.from({ length: 7 }, (_, i) => {
+    const n = 7 - Math.abs(i - 3);
+    return Array.from({ length: n }, (_, j) => [
+      (j - (n - 1) / 2) * 6.35,
+      (i - 3) * Math.sqrt(3) * 3.175,
+    ]);
+  }).flat();
+  add(
+    'ELL18K',
+    'Motorized rotation stage with brackets',
+    [30.05565, 7.8894, -19.13824],
+    rectangle(3, 1, 'bolts'),
+    taps(ellGrid, 21.50032, small),
+  );
+
+  const lxRail = both(18.542);
+  const lxSide = [...both(7.493), ...both(22.479)];
+  add(
+    'LXP1',
+    'Grooved LX adapter plate',
+    metric ? [-25.2499, -15.06156, 20.79561] : [-61.61601, -9.56278, 36.24972],
+    {
+      pattern: pattern(
+        [
+          [-h, -h],
+          [h, h],
+        ],
+        '2 diagonal counterbores',
+      ),
+    },
+    [
+      ...taps(
+        [
+          ...square(18.542),
+          ...grid(lxRail, [0]),
+          ...grid([0], lxRail),
+          ...[19.20935, ...(metric ? [12.39275, 26.591] : [])].flatMap((x) => [
+            [x, -12.39275],
+            [-x, 12.39275],
+          ]),
+        ],
+        8.128,
+        small,
+      ),
+      ...taps(
+        metric
+          ? [...square(26.1493), ...grid(lxSide, both(20.0025)), ...grid(both(20.0025), lxSide)]
+          : [],
+        8.128,
+        tiny,
+      ),
+    ],
+  );
+
+  add(
+    'MVSNB',
+    'Vertical stage height spacer',
+    [-37.5, 0, 13.5],
+    {
+      pattern: pattern(
+        [
+          [-2 * p, 0],
+          [p, p],
+        ],
+        '2 perpendicular slots',
+      ),
+    },
+    taps(grid(row, [0]), 43, large),
+  );
+  add(
+    'MVSN1',
+    '13 mm motorized vertical stage',
+    [31.2, 0, 12.25],
+    { pattern: pattern(grid(both(p), [0]), '2 slots') },
+    taps(metric ? grid(both(20), both(7.5)) : square(9.95), 61.5, tiny),
+  );
+
   // M30XY's imperial mesh has no bore metadata. The drawing and circular
   // openings at the two faces give the same grids as M30X.
-  const five = [...row, ...both(2 * p)];
   const motor = { pattern: { spacing: 4 * p, clearance: metric ? 6.6 : 6.7564, thread: large } };
   add(
     'M30X',
@@ -272,11 +681,10 @@ for (const metric of [true, false]) {
 
   // TTR001 has three feet. Reference the first bolt so it also fits its
   // height adapter, which has no center tap. The metric top is clocked in CAD.
-  const ttrRow = [0, -h, h, -p, p];
   const ttrAngle = metric ? Math.atan2(2.24637, 12.2965) : 0;
   const cos = Math.cos(ttrAngle),
     sin = Math.sin(ttrAngle);
-  const ttrTaps = grid(ttrRow, ttrRow)
+  const ttrTaps = grid(halfPitchRow, halfPitchRow)
     .filter(([x, z]) => Math.abs(x) !== p || Math.abs(z) !== p)
     .map(([x, z]) => [x * cos + z * sin, z * cos - x * sin]);
   add(
@@ -375,7 +783,6 @@ for (const metric of [true, false]) {
   }
 
   // LT1 has four counterbores, three pitches along travel and two across.
-  const staggered = [-3 * h, -h, h, 3 * h];
   const ltHoles = [...grid(row, staggered), ...grid(staggered, row)];
   add(
     'LT1',
@@ -384,6 +791,37 @@ for (const metric of [true, false]) {
     rectangle(2, 3, 'counterbores'),
     taps(ltHoles, 25.4, large, metric ? -0.127 : 0.00955),
   );
+
+  for (const [size, x, z, n] of [
+    [6, metric ? -27.51381 : -26.11381, metric ? -75 : -73.8, 4],
+    [12, metric ? 47.48619 : 50.08619, metric ? 0 : 2.4, 7],
+  ]) {
+    const line = Array.from({ length: size }, (_, i) => (i - (size - 1) / 2) * p);
+    const code = size === 6 ? '0606' : '1212';
+    add(
+      'TBB' + code,
+      'Large-area translation stage',
+      [x, 72.16744, z],
+      rectangle(size + 1, n, 'counterbores'),
+      taps(grid(line, line), 12.7, large),
+    );
+    add(
+      'TBBA' + (metric ? (size === 6 ? '1515' : '3030') : code),
+      'Two-axis adapter plate',
+      metric ? [size === 6 ? 60 : 100, 0, -10] : size === 6 ? [60.5, 0, -32] : [101.6, 0, -32.7],
+      { pattern: pattern(grid(both((size === 6 ? 3 : 7) * h), [0]), '2 counterbores') },
+      taps(grid(both(n * h), [metric ? -p : p]), 7.35, large),
+    );
+  }
+  if (metric) stageMounts['TBB3030/M'] = stageMounts['TBB1212/M'];
+  if (!metric)
+    add(
+      'LT101',
+      'LT stage base plate',
+      [-26.81706, 8.667, 3.94867],
+      rectangle(2, 5),
+      taps(grid(both(3 * h), both(p)), 12.7, large),
+    );
 
   // The slotted base plates retain all four table screws. Their upper
   // tapped pairs accept the corresponding MT1 and PT1 counterbores.
@@ -429,7 +867,94 @@ for (const metric of [true, false]) {
     );
   }
 
-  const jackRow = [0, -p, p, -2 * p, 2 * p];
+  add(
+    'L200',
+    'Miniature lab jack',
+    metric ? [3.33474, -13.19431, -3.98164] : [0.877, -47.7147, 9.3038],
+    {
+      pattern: pattern(
+        grid(both(3 * h), [0]),
+        '2 counterbores · ' + +(3 * p).toFixed(1) + ' mm apart',
+      ),
+    },
+    [
+      ...taps([...grid([0], row), ...grid(both(p), both(h))], 21.336, large),
+      ...taps(square(h), 21.336, small),
+      ...taps(
+        [...grid(both(h), row), ...grid([0, -3 * h, 3 * h], both(h)), ...grid(both(p), row)],
+        21.336,
+        tiny,
+      ),
+    ],
+  );
+  // The supplied PM4 clamping arm occupies the tap at +Z.
+  add(
+    'LJ750',
+    'Compact lab jack',
+    [-7.90272, -14.98145, metric ? 2.95912 : -11.01088],
+    rectangle(2, 2),
+    [
+      ...taps(grid(both(12.7), both(19.05)), 50.546, large),
+      ...taps(
+        [...center, [-25.4, 0], [25.4, 0], [0, -25.4], ...(metric ? square(19.05) : [])],
+        50.546,
+        small,
+      ),
+    ],
+  );
+  // Each L1200 edge has a different pair of slot rows. Choose one common
+  // half-pitch offset to seat a screw in every slot.
+  const far = both(5 * p),
+    outside = [...both(9 * h), ...both(11 * h)];
+  const rim = [...both(p), ...both(2 * p), ...both(3 * p)];
+  add(
+    'L1200',
+    'Large-area lab jack',
+    [0, -63.5, 0],
+    {
+      pattern: pattern(
+        [...grid(outside, [h]), ...grid(both(3 * h), outside)],
+        '12 perimeter slots',
+      ),
+    },
+    taps(
+      [
+        ...center,
+        ...square(p),
+        ...square(2 * p),
+        ...square(3 * p),
+        ...square(5 * p),
+        ...cross(3 * p),
+        ...grid(rim, far),
+        ...grid(far, rim),
+      ],
+      127,
+      large,
+    ),
+  );
+
+  const jackTaps = [...grid(five, row), ...grid(both(3 * p), both(p))];
+  // The two end slots span one pitch. Use the same end of both to put
+  // all four bolts on the table grid. The motorized jack is turned 90°.
+  const jackPattern = {
+    pattern: pattern([...grid(both(3 * p), [h]), ...grid([0], both(3 * h))], '4 perimeter slots'),
+  };
+  add(
+    'L490',
+    'Manual lab jack',
+    [-47.1343, 13.25903, metric ? 0 : 9.73812],
+    jackPattern,
+    taps(jackTaps, 83.312, large),
+  );
+  add(
+    'L490MZ',
+    'Motorized lab jack',
+    [-371.11037, 160.52647, -82.58714],
+    jackPattern,
+    taps(jackTaps, 110.5, large),
+    { rotationXYZ: [0, 90, 0] },
+  );
+
   for (const [code, rear, bottom] of [
     ['MLJ050', -47.4, 0],
     ['MLJ150', -61.9, 0],
@@ -440,7 +965,7 @@ for (const metric of [true, false]) {
       'Motorized lab jack',
       [rear + 2 * p, bottom, 0],
       rectangle(4, 4),
-      taps(grid(jackRow, jackRow), 65, large, p),
+      taps(grid(five, five), 65, large, p),
     );
   }
 
@@ -499,6 +1024,45 @@ for (const metric of [true, false]) {
     ...taps(square(15), 25.273, '4-40'),
     ...taps(metric ? ring(31.496, 10, 90) : [], 25.273, small),
   ]);
+
+  if (!metric) {
+    for (const [code, origin, height] of [
+      ['CR1-Z6', [-3.45033, -7.47608, 3.44855], 25.908],
+      ['CR1-Z7', [0, -5.08, 0], 25.4],
+    ])
+      add(code, 'Motorized continuous rotation stage', origin, rectangle(1, 2, 'bolts'), [
+        ...taps(cross(12.7), height, small),
+        ...taps(cross(5.6769), height, tiny),
+      ]);
+    stageMounts['CR1-Z6E'] = stageMounts['CR1-Z6'];
+    stageMounts['CR1-Z7K'] = stageMounts['CR1-Z7'];
+  }
+
+  const outerXY = both(1.75 * p);
+  add(
+    'XYT1',
+    'XY translation stage with 1″ bore',
+    [-43.83032, -8.06573, metric ? 7.69939 : 7.69934],
+    rectangle(5, 3, 'bolts'),
+    [
+      ...taps(
+        [
+          ...grid(outerXY, [0, ...outerXY, ...both(1.5 * h)]),
+          ...grid(row, outerXY),
+          ...grid(both(h), both(p)),
+          ...grid(both(p), both(h)),
+        ],
+        25.4,
+        large,
+      ),
+      ...taps(
+        [...cross(1.25 * p), ...grid([...both(h), ...both(3 * h)], both(3 * h))],
+        25.4,
+        small,
+      ),
+      ...taps([...square(15), ...square(30)], 25.4, '4-40'),
+    ],
+  );
 
   const xyHeight = metric ? 24.892 : 25.4;
   const xyTaps = (points, type) =>
@@ -601,6 +1165,33 @@ for (const metric of [true, false]) {
           drive === 'P' ? -0.0106 : 0,
         ),
       );
+  }
+
+  // The 25 mm XY assemblies clock the two plates differently. Keep the
+  // slots in the frame of the lower plate and turn only the upper tap grid.
+  for (const code of ['XR25P', 'XR50P', 'XRN25P'])
+    stageMounts[code + suffix + '~2'] = stageMounts[code + suffix];
+  for (const variant of ['', '~2']) {
+    const normal = stageMounts['XR25P' + suffix];
+    stageMounts['XR25P-K1' + suffix + variant] = {
+      ...normal,
+      name: '25 mm crossed-roller XY stage',
+      ...rectangle(2, 4),
+      sockets: normal.sockets.map((s) => ({ ...s, y: 44 })),
+    };
+    const compact = stageMounts['XRN25P' + suffix];
+    const dz = !metric && variant ? -0.05939 : -0.01906;
+    stageMounts['XRN25P-K1' + suffix + variant] = {
+      ...compact,
+      name: 'Compact 25 mm crossed-roller XY stage',
+      sockets: taps(
+        compact.sockets.map(({ x, z }) => [z, x + 0.019]),
+        44,
+        large,
+        -0.01886,
+        dz,
+      ),
+    };
   }
 
   for (const compact of [true, false]) {
@@ -706,11 +1297,26 @@ for (const [size, bottom, height, motorBottom] of [
     pattern: { offsets: grid(both(25), [0]), thread: 'M6', label: '2 slots · 50 mm apart' },
     sockets: taps(gnlMetric(6.2484, 16.002, 11.5062), motorHeight, 'M4'),
   };
+  // The inch Z6 stages share the transverse slots. GNL18-Z6 has only
+  // eight of the twelve 4-40 holes in its platform.
+  if (size !== 10)
+    stageMounts['GNL' + size + '-Z6'] = {
+      kind: 'stage',
+      name,
+      origin: [0, 0, 0],
+      pattern: {
+        offsets: grid(both(25.4), [0]),
+        thread: '1/4-20',
+        label: '2 slots · 50.8 mm apart',
+      },
+      sockets: taps(dual ? gnlInch : gnlInch.slice(0, 8), motorHeight, '4-40'),
+    };
   for (const drive of ['', '-Z8', '-Z9']) {
     for (const metric of [true, false]) {
-      // GNL10-Z9 lacks the platform in CAD. GNL20-Z8 lists only ten #4 taps.
+      // GNL10-Z9 lacks the platform in CAD. For GNL20-Z8 use the four
+      // corner taps identified in detail A. The other tap counts differ.
       const code = 'GNL' + size + (metric ? '/M' : '') + drive;
-      if (code === 'GNL10-Z9' || code === 'GNL20-Z8') continue;
+      if (code === 'GNL10-Z9') continue;
       const p = metric ? 25 : 25.4;
       stageMounts[code] = {
         kind: 'stage',
@@ -722,7 +1328,7 @@ for (const [size, bottom, height, motorBottom] of [
           label: '2 slots · ' + 2 * p + ' mm apart',
         },
         sockets: taps(
-          metric ? gnlHoles : gnlInch,
+          metric ? gnlHoles : code === 'GNL20-Z8' ? square(16.383) : gnlInch,
           drive ? motorHeight : height,
           metric ? 'M4' : '4-40',
         ),
