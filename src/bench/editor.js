@@ -514,7 +514,7 @@ export function createEditor(scene, invalidate, resize) {
       ${codes.length > 1 ? '<select id="benchComponent" aria-label="Component in assembly"></select>' : '<span id="partName"></span>'}</h2>
       <div class="row"><button id="duplicate">Duplicate</button><button id="remove">Remove</button></div>
       ${optical ? '<div class="detail">Duplicate includes the optic’s support.</div>' : codes.length > 1 ? '<div class="detail">Includes parts attached to this component.</div>' : ''}
-      ${rotation.key === 'joint' ? '<div class="detail">Rotate selected stage</div>' + rotationButtons(rotation) : ''}
+      ${rotation.key === 'joint' ? '<div class="detail">Rotate at its mounting joint</div>' + rotationButtons(rotation) : ''}
       <div id="mountPanel"></div>
       ${optical ? opticalProperties(p) : ''}
       <button id="inspectPart">Inspect in 3D</button>
