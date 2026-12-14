@@ -12,6 +12,20 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
+test('both doors sit behind the plaster with only shallow trim around the opening', () => {
+  const depth = (x, height) => {
+    const ray = new Raycaster(new Vector3(x, height, 5), new Vector3(0, 0, 1));
+    return ray.intersectObject(shell)[0].point.z;
+  };
+  const wall = depth(0, 3.7);
+  for (const side of [-1, 1]) {
+    const trim = wall - depth(side * 1.31, 1.7);
+    assert.ok(trim > 0 && trim < 0.05);
+    // The lower panel must also clear the baseboard and wall paneling.
+    for (const height of [0.1, 0.58, 1.98]) assert.ok(depth(side * 0.61, height) > wall);
+  }
+});
+
 test('the wall trim has a single exposed surface along the paneling and at corners', () => {
   // Probe just the trim, stopping before the plaster behind it.
   const probe = (origin, direction) => {
