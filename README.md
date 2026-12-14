@@ -4,27 +4,37 @@ Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere
 
 ## Build an experiment
 
-A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. **Thorlabs parts** connects to the local CAD library. If the board model is missing, dots mark the mounting grid. The tray lists shortcuts for available Thorlabs models.
+A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The board and common hardware have built-in illustrations. **Thorlabs parts → Choose folder** adds your local CAD library. Local STEP meshes replace the corresponding illustrations.
 
-Choose a part and tap a hole. Drag an assembly to move it, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
+Choose a part and tap a hole. Drag an assembly to move it, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
 
 Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. **Top view** looks straight down for alignment. **Fit** restores the original view.
 
 ### Place Thorlabs hardware
 
-Open **Thorlabs parts** in the breadboard inspector. Search the local catalog by SKU or description. Select a result to see its 3D model and overall dimensions in millimeters. Drag to rotate, scroll or pinch to zoom, and choose **Fit** to reset the view. Larger models may skip the thumbnail or offer **Load large preview**.
+Open **Thorlabs parts** in the breadboard inspector. Pick a category such as **Posts & rails**, **Mounts** or **Stages**. Search by SKU or description. Tab counts update with the query. The local server uses the Thorlabs category trail when available. Folder imports use part-number patterns, so check **All** if a model is missing from a tab. Select a result to see its 3D model and overall dimensions in millimeters. Drag to rotate, scroll or pinch to zoom, and choose **Fit** to reset the view. Larger models may skip the thumbnail or offer **Load large preview**.
 
-Choose **Place on board** or **+** beside a result. From the search field, use the up and down arrows to preview results and Enter to start placement. **Inspect in 3D** centers the camera on the selection.
+Choose **Place on board**, **Snap to part** or **+** beside a result. Parts without a matching board interface can be staged with **Set down loose**. From the search field, use the up and down arrows to preview results and Enter to start placement. **Inspect in 3D** centers the camera on the selection.
 
 1. Place **PH40/M** over an M6 hole, then choose **TR30/M** and tap the holder. Green rings show compatible mounting points. You can also drag a loose part onto another part or select an assembly and use **Attach to** in search.
 2. Add **LMR1/M** directly to the post or put an **MS1/M** stage between them. Choose a different M4 hole on the stage in the inspector. The base stays fixed when the upper mount moves. **Detach** removes the top part. **Undo** restores it.
 3. Choose a **Simulated optical function** at the aperture. For a simple alignment exercise, use one mount as a laser and another as a detector. Turn the detector toward the source. Adjust **Insertion** and **Mount rotation** while watching the measured power.
 
+### Stack stages
+
+Choose **DTS25/M** from the tray and tap a free area of the board. Choose **RP01/M** and hover over the slide. The green preview aligns the four clearance holes with the M6 taps. Click to attach. Use the rotation selector to turn the upper stage without turning the slide. Add **TR30/M** at the center or **LMR1/M** on a side tap. The mounting-hole selector moves the upper part and everything attached to it.
+
+The [DTS25/M](https://www.thorlabs.com/item/dts25_m) and [DTS50/M](https://www.thorlabs.com/item/dts50_m) slides accept the [RP01/M](https://www.thorlabs.com/item/rp01_m) and [RP005/M](https://www.thorlabs.com/item/rp005_m) platforms. The smaller MS1/M lacks the required M6 pattern. The DTS bases have Ø7.5 mm clearances on a 50.6 mm square. The bench checks the radial offset at each corner against the screw clearance. Four-bolt bases reserve all taps inside their bolt rectangle. The RP005/M sits between four neighboring board holes, with its coordinates referring to one corner.
+
+### Other CAD parts
+
+When a catalog title calls out a tap and the CAD has a unique matching face bore, the picker can suggest that joint. Check it against the drawing. For other imported parts, choose **Set mounting points** in the preview. Orange marks the bottom hole and green marks an optional separate tap on the opposite face. Enter a face, thread and CAD coordinates in millimeters if the model omits a bore. Confirm the thread, depth and access in the drawing. Now use **Attach to** or place the part and snap another component onto its top tap. The bench remembers these points with the assembly.
+
 New posts seat at their mechanical insertion limit. New optical mounts start with a small random rotation of 0.5° to 3° in either direction for manual adjustment. This is an exercise setting and makes no claim about manufacturing tolerances. Saved settings persist. The reference layouts explicitly use centered LMR1/M assemblies for comparison.
 
-The breadboard renders local Thorlabs meshes. Light sources, detectors and optics are ideal simulation settings at a supported aperture. Light travels in a horizontal plane at each source’s height. The tracer uses the aperture chord at that height and approximates the housing as a circular rim. Empty mounts have no optical effect.
+The breadboard uses local Thorlabs meshes when available. Light sources, detectors and optics are ideal simulation settings at a supported aperture. Light travels in a horizontal plane at each source’s height. The tracer uses the aperture chord at that height and approximates the housing as a circular rim. Empty mounts have no optical effect.
 
-Automatic joints cover known bases, holders, posts, stages and mounts. For other parts, look for **Choose a mounting hole**, verify the thread and depth against the drawing and select the bore. A confirmed M6 hole can register directly to the board. Other confirmed holes can fit a compatible post or stage. Loose items rest on the table. The editor checks occupied base holes and joint types but does not check complete mesh collisions, screw clearance or support under overhangs.
+The bench builds one stack of up to 12 parts per base. It checks board holes, thread types, clamps and supported bolt patterns. Custom joints model a single connection on each of two opposite faces. Stage travel, side branches, complete mesh collisions, fastener length, tool access and support under overhangs are outside this model.
 
 ### Try an interferometer
 
@@ -59,7 +69,7 @@ This is a separate mechanical layout. It checks occupied sockets, thread type, i
 
 **Choose folder** in **Thorlabs parts** and **Local STEP library** in Hardware share the same converted `.optomech` files on this device. Browser folder selection supports SKU search. Breadboard layouts save part numbers and adjustments locally. Reconnect the folder after reloading to see the meshes.
 
-For automatic local access, set `THORLABS_MODELS` in the ignored `.env.local` file to the absolute path of the converted models folder and restart Vite. The development server accepts same-origin loopback requests for the index and individual models. It reads descriptions from an optional `catalog.jsonl` beside the models folder. The production bundle contains no catalog or vendor geometry. The breadboard reads up to 288 MiB uncompressed per model. Very large tables can be slow to render.
+For automatic local access, set `THORLABS_MODELS` in the ignored `.env.local` file to the absolute path of the converted models folder and restart Vite. The development server accepts same-origin loopback requests for the index and individual models. It reads descriptions from an optional `catalog.jsonl` beside the models folder. The production bundle contains no vendor meshes or local catalog files. The breadboard reads up to 288 MiB uncompressed per model. Very large tables can be slow to render.
 
 In **Hardware**, the library works with the joint editor. Matching part numbers replace the illustrations with local meshes. Inspect another model to see its bodies and possible mounting points. Choose a bottom tap and optionally a separate tap on the opposite face. Verify both against the drawing before enabling them. STEP can represent a tap using a pilot or nominal diameter and can omit threads, holes and individual parts. The detector considers straight cylindrical faces only. Automatic suggestions cover common M3, M4, M6, 4-40, 8-32 and ¼-20 sizes near the six outer faces. A candidate can also be a clearance hole or a shaft bore.
 

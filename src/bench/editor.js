@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { trace } from '../physics.js';
 import {
+  boardHoles,
   controls,
   mountedExample,
   examples,
@@ -11,10 +12,22 @@ import {
   parts,
   pitch,
   restoreBoard,
+  validLayout,
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
 import { createCatalog } from './catalog.js';
-import { attach, stack, worldPoint, opticalLayout } from './mounts.js';
+import {
+  attach,
+  stack,
+  seatPosition,
+  worldPoint,
+  opticalLayout,
+  boardPattern,
+  onBoard,
+  connection,
+  tapAt,
+  mounts,
+} from './mounts.js';
 import './editor.css';
 
 const partName = (p) => p.cad?.codes.at(-1) ?? parts[p.type].name;
@@ -66,6 +79,7 @@ export function createEditor(scene, invalidate, resize) {
   let result;
   let selected = null;
   let placing = null;
+  let allowLoose = false;
   let drag = null;
   let join = null;
   let targets = [];
@@ -92,7 +106,20 @@ export function createEditor(scene, invalidate, resize) {
     models,
     () => {
       catalog.sync(placing ? [...layout, placing] : layout);
+      if (
+        placing &&
+        placing.cad.codes.length === 1 &&
+        !tapAt(placing.cad, 0) &&
+        placing.cad.face === undefined
+      ) {
+        const tap = catalog.mountingPoints(placing.cad.codes[0]);
+        if (tap) select(null, { ...placing, cad: { ...placing.cad, taps: [tap] } });
+      }
       board.update(experiment(), result.segments);
+      if (join?.next) {
+        board.highlight(placing || current(), true, join.seat);
+        board.previewJoint(join, (placing || current()).id);
+      }
       invalidate();
       if ($('mountPanel')) catalog.inspect(current());
     },
@@ -120,6 +147,10 @@ export function createEditor(scene, invalidate, resize) {
     }
   }
   function replace(next, id = null) {
+    if (!validLayout(next)) {
+      $('hint').textContent = 'Check the mounting points, orientation and available board holes.';
+      return;
+    }
     preview = null;
     const before = JSON.stringify(layout);
     layout = next;
@@ -237,7 +268,8 @@ export function createEditor(scene, invalidate, resize) {
   }
 
   function property(key, p) {
-    const [title, unit, min, max, tick] = controls[key];
+    const [title, unit, min, max, step] = controls[key];
+    const tick = key === 'angle' && boardPattern(p.cad) ? 90 : step;
     let label = title;
     if (key === 'angle') label = 'Base rotation';
     if (key === 'axis')
@@ -261,18 +293,31 @@ export function createEditor(scene, invalidate, resize) {
         : 'Choose Thorlabs hardware · Drag the board to orbit';
   }
   function rotationButtons() {
-    return '<div class="row"><button id="rotateBack">↻ 45°</button><button id="rotate">↺ 45°</button><button id="flip">Flip</button></div>';
+    const step = boardPattern((placing || current()).cad) ? 90 : 45;
+    return `<div class="row"><button id="rotateBack">↻ ${step}°</button><button id="rotate">↺ ${step}°</button><button id="flip">Flip</button></div>`;
   }
   function rotate(degrees) {
     const p = placing || current();
     if (!p) return;
+    if (boardPattern(p.cad) && Math.abs(degrees) === 45) degrees *= 2;
     const angle = ((p.angle + degrees + 540) % 360) - 180;
     if (placing) {
       placing.angle = angle;
-      if (preview) previewAt({ ...preview, angle });
+      showTargets(placing);
+      if (join?.next) {
+        join.next = attach(join.base, placing, join.port);
+        board.highlight(placing, !!join.next, join.seat);
+        if (join.next) board.previewJoint(join, placing.id);
+        invalidate();
+      }
+      if (preview) {
+        const next = { ...preview, angle };
+        if (fits(layout, next)) previewAt(next);
+        else clearPreview();
+      }
       hint();
     } else {
-      change(p, 'angle', angle);
+      if (!change(p, 'angle', angle)) return;
       properties();
       measurements();
     }
@@ -289,9 +334,17 @@ export function createEditor(scene, invalidate, resize) {
     surface.style.cursor = placing ? 'crosshair' : '';
     surface.title = '';
     if (!p) {
+      const needsJoint = placing && !onBoard(placing.cad) && !allowLoose;
+      const guidance = needsJoint
+        ? 'Choose a green mounting point. This part cannot bolt directly to the M6 board.'
+        : placing && boardPattern(placing.cad)
+          ? 'Align all four bolts with free M6 holes or a matching stage.'
+          : allowLoose
+            ? 'Set down without a fastener, or snap to a green mounting point.'
+            : 'Tap a hole or a compatible assembly. Green marks a connection.';
       panel.innerHTML = placing
-        ? `<h2>${icon(placing.type)}<span id="placingName"></span></h2><p>Tap a hole or a compatible assembly. Green marks a connection.</p>${rotationButtons()}<button id="cancel">Cancel placement</button>`
-        : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Start with PH40/M on a hole. Drop TR30/M onto it, then add LMR1/M. Adjust the post and mount to align the beam.</p>
+        ? `<h2>${icon(placing.type)}<span id="placingName"></span></h2><p>${guidance}</p>${needsJoint ? '<button id="loose">Set down loose</button>' : ''}${rotationButtons()}<button id="cancel">Cancel placement</button>`
+        : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Place TR30/M on an M6 hole, then snap LMR1/M onto the post. To stack stages, place DTS25/M and add RP01/M.</p>
         <p class="detail">${layout.length} / 48 assemblies · M6 holes</p>
         <button id="interferometer">Load reference interferometer</button>`;
       if (placing) $('placingName').textContent = partName(placing);
@@ -324,6 +377,7 @@ export function createEditor(scene, invalidate, resize) {
     showTargets(part);
     selected = id;
     placing = part;
+    allowLoose = !!part && !onBoard(part.cad) && !mounts[part.cad.codes[0]] && !tapAt(part.cad, 0);
     drag = null;
     catalog.sync(placing ? [...layout, placing] : layout);
     properties();
@@ -333,7 +387,7 @@ export function createEditor(scene, invalidate, resize) {
   }
   function change(p, key, value) {
     const before = JSON.stringify(layout);
-    if (key === 'x' || key === 'y') {
+    if (key === 'x' || key === 'y' || key === 'angle') {
       const candidate = { ...p, [key]: value };
       if (!fits(layout, candidate)) {
         $('hint').textContent = 'Choose an unoccupied hole on the 25 mm grid.';
@@ -354,6 +408,11 @@ export function createEditor(scene, invalidate, resize) {
     sliderStart ??= JSON.stringify(layout);
     const p = current(),
       k = el.dataset.field;
+    if (k === 'angle' && !fits(layout, { ...p, angle: el.valueAsNumber })) {
+      el.value = p.angle;
+      $('hint').textContent = 'All mounting holes must be free.';
+      return;
+    }
     p[k] = el.valueAsNumber * (k === 'focal' ? Math.sign(p.focal) : 1);
     $('number-' + k).value = el.value;
     update();
@@ -418,6 +477,10 @@ export function createEditor(scene, invalidate, resize) {
       case 'remove':
         replace(layout.filter((q) => q !== p));
         break;
+      case 'loose':
+        allowLoose = true;
+        properties();
+        break;
       case 'cancel':
         select(null);
         break;
@@ -459,16 +522,26 @@ export function createEditor(scene, invalidate, resize) {
         const { top } = stack(base.cad);
         for (const [port, socket] of (top.part?.sockets ?? []).entries()) {
           if (!attach(base, child, port)) continue;
-          const seat = {
-            ...worldPoint(base, top.x + socket.x, top.z + socket.z),
-            height: top.y + socket.y,
+          const pair = connection(top.part, child.cad.codes[0], tapAt(child.cad, 0), port);
+          const position = (hole) => {
+            const { x, y, z } = seatPosition(top, hole);
+            return { ...worldPoint(base, x, z), height: y };
           };
+          const seat = position(socket);
+          const holes = pair.holes?.map(position);
           const point = new THREE.Vector3(
             seat.x * scale,
             tableHeight + seat.height * scale,
             -seat.y * scale,
           );
-          targets.push({ base, port, seat, point, label: socket.label });
+          targets.push({
+            base,
+            port,
+            seat,
+            point,
+            holes,
+            label: (holes ? pair.screw + ' · ' : '') + socket.label,
+          });
         }
       }
     board.showTargets(targets);
@@ -492,7 +565,9 @@ export function createEditor(scene, invalidate, resize) {
         partName(p) +
         ' does not fit ' +
         partName(base) +
-        ' · check the thread or choose a free hole',
+        (mounts[p.cad.codes[0]]?.pattern
+          ? ' · bolt patterns do not match'
+          : ' · check the thread or choose a free hole'),
     };
   }
   function connect(target, moving) {
@@ -531,6 +606,10 @@ export function createEditor(scene, invalidate, resize) {
         const p = candidate(point);
         const target = targetFor(p);
         if (target) return connect(target, false);
+        if (!allowLoose && !onBoard(p.cad)) {
+          $('hint').textContent = 'Choose a compatible part or select Set down loose.';
+          return;
+        }
         if (layout.length >= 48 || !fits(layout, p)) {
           $('hint').textContent =
             layout.length >= 48 ? 'Limit reached. Remove a part first.' : 'Choose a free M6 hole.';
@@ -574,17 +653,19 @@ export function createEditor(scene, invalidate, resize) {
       return;
     }
     const p = candidate(gridPoint(e)),
-      valid = fits(layout, p);
+      valid = fits(layout, p) && (!placing || allowLoose || onBoard(p.cad));
     if (drag && !drag.moved) {
       if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 4) return;
       drag.moved = true;
       showTargets(p);
     }
     join = targetFor(p);
+    if (drag) drag.invalid = !join && !valid;
     if (join) {
       clearPreview();
       $('hint').textContent = join.error ?? 'Attach ' + partName(p) + ' · ' + join.label;
       board.highlight(p, !join.error, join.seat);
+      if (join.next) board.previewJoint(join, p.id);
       invalidate();
       return;
     }
@@ -597,8 +678,13 @@ export function createEditor(scene, invalidate, resize) {
       else clearPreview();
       $('hint').textContent = valid
         ? partName(p) + ' · ' + p.x + ', ' + p.y + ' mm'
-        : 'Choose an unoccupied M6 hole.';
+        : placing && !allowLoose && !onBoard(p.cad)
+          ? 'Choose a green connection or set down loose.'
+          : boardPattern(p.cad)
+            ? 'All four mounting holes must be free.'
+            : 'Choose an unoccupied M6 hole.';
       board.highlight(p, valid);
+      if (boardPattern(p.cad)) board.showBolts(boardHoles(p), valid);
       invalidate();
       return;
     }
@@ -615,6 +701,7 @@ export function createEditor(scene, invalidate, resize) {
   };
   surface.onpointerleave = () => {
     if (placing) {
+      join = null;
       clearPreview();
       hint();
       board.highlight(null);
@@ -627,8 +714,8 @@ export function createEditor(scene, invalidate, resize) {
       (e) => {
         if (drag?.id !== e.pointerId) return;
         if (e.type === 'pointerup' && join && !join.error) return connect(join, true);
-        if (e.type === 'pointercancel' || join?.error) {
-          const message = join?.error;
+        if (e.type !== 'pointerup' || drag.invalid || join?.error) {
+          const message = join?.error ?? (drag.invalid ? 'Choose unoccupied board holes.' : '');
           layout = JSON.parse(drag.before);
           simulate();
           select(selected);
@@ -659,12 +746,6 @@ export function createEditor(scene, invalidate, resize) {
   };
   for (const name of Object.keys(examples)) $('examples').add(new Option(name, name));
   function loadExample(name) {
-    if (!catalog.canLoadExample()) {
-      $('openParts').click();
-      $('partMessage').textContent =
-        'This reference needs PH40/M, TR30/M and LMR1/M. Choose a folder with these models.';
-      return;
-    }
     const next = mountedExample(name);
     const control = next.find(
       (p) => p.type === 'phase' || (name === 'Michelson' && p.type === 'mirror'),

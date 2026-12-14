@@ -8,6 +8,7 @@ import { gzipSync } from 'node:zlib';
 
 import { middleware } from '../tools/optomech.js';
 
+const mirrorPath = ['Optomechanics', 'Optomechanical Components', 'Optomechanical Mounts'];
 const root = await mkdtemp(path.join(tmpdir(), 'optomech-'));
 const models = path.join(root, 'models');
 const bytes = gzipSync(Buffer.from('fake model'));
@@ -21,7 +22,7 @@ await writeFile(path.join(root, 'secret.optomech'), 'secret');
 await symlink(path.join(root, 'secret.optomech'), path.join(models, 'LINK.optomech'));
 await writeFile(
   path.join(root, 'catalog.jsonl'),
-  JSON.stringify({ code: 'LMR1/M', title: 'Mirror Mount', path: [] }) + '\nnot json\n',
+  JSON.stringify({ code: 'LMR1/M', title: 'Mirror Mount', path: mirrorPath }) + '\nnot json\n',
 );
 
 async function serve(dir) {
@@ -39,14 +40,14 @@ test.after(async () => {
   await rm(root, { recursive: true });
 });
 
-test('catalog lists regular .optomech files with titles', async () => {
+test('catalog lists regular .optomech files with titles and categories', async () => {
   const res = await fetch(base + '/__optomech/catalog');
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('access-control-allow-origin'), null);
   assert.deepEqual(await res.json(), [
-    { code: 'LMR1/M', title: 'Mirror Mount' },
-    { code: 'LMR1/M~2', title: 'Mirror Mount' },
-    { code: 'NOTITLE', title: '' },
+    { code: 'LMR1/M', title: 'Mirror Mount', category: 'mounts' },
+    { code: 'LMR1/M~2', title: 'Mirror Mount', category: 'mounts' },
+    { code: 'NOTITLE', title: '', category: 'other' },
   ]);
 });
 

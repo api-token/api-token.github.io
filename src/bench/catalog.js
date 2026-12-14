@@ -1,5 +1,7 @@
-import { catalog, library, readModel } from '../mechanics/library.js';
-import { datum, faceBores } from '../mechanics/cad.js';
+import { library } from '../mechanics/library.js';
+import { benchCatalog, readBenchModel } from './models.js';
+import { catalogTap, matchesModel, mountingPoints } from './mountingPoints.js';
+import { datum } from '../mechanics/cad.js';
 import {
   mounts,
   kit,
@@ -7,6 +9,8 @@ import {
   faces,
   connection,
   stack,
+  tapAt,
+  boardPattern,
   deckCode,
   looseMount,
   attach,
@@ -15,6 +19,7 @@ import {
 } from './mounts.js';
 import { makePart, parts } from './layout.js';
 import { createPreview } from './preview.js';
+import { categories } from './categories.js';
 
 const $ = (id) => document.getElementById(id);
 const featured = [
@@ -22,31 +27,101 @@ const featured = [
   'LMR1/M',
   'PH40/M',
   'TR30/M',
+  'DTS25/M',
+  'RP01/M',
+  'RP005/M',
   'MS1/M',
   'LMR2/M',
   'KS1',
   'KCB1/M',
   'POLARIS-K1',
 ];
+let catalog = benchCatalog();
 const name = (code) =>
-  catalog.get(code)?.title?.replace(/<[^>]*>/g, '') || mounts[code]?.name || '';
+  catalog
+    .get(code)
+    ?.title?.replace(/<[^>]*>/g, '')
+    .replaceAll('&Oslash;', 'Ø') ||
+  mounts[code]?.name ||
+  '';
 const available = (cad) => cad.codes.every((c) => catalog.has(c));
+const group = (code) => catalog.get(code)?.category;
 
 export function createCatalog(models, refresh, current, place, replace) {
-  const tray = ['BA1/M', 'PH40/M', 'TR30/M', 'MS1/M', 'LMR1/M', 'KM100'];
+  const tray = ['PH40/M', 'TR30/M', 'LMR1/M', 'DTS25/M', 'RP01/M', 'MS1/M'];
   const dialog = $('partsDialog');
   const field = $('partQuery');
   const attachButton = $('attachPreview');
-  const hardware = (code) => makePart(0, 'hardware', 0, 0, { cad: { codes: [code] } });
+  const rows = $('partResults');
+  const definitions = new Map();
+  const hardware = (code) => {
+    const cad = { codes: [code] };
+    if (definitions.get(code)) cad.taps = [definitions.get(code)];
+    return makePart(0, 'hardware', 0, 0, { cad });
+  };
   function attachCode(base, code) {
     const child = hardware(code);
     child.cad = looseMount(child.cad);
     const next = attach(base, child);
     if (next) replace(next);
   }
-  const preview = createPreview(models, (code) => {
+  function register(code, model) {
+    if (!model || mounts[code] || code === deckCode || definitions.has(code)) return;
+    const tap = catalogTap(model);
+    if (tap) definitions.set(code, tap);
+  }
+  function closePoints() {
+    $('jointEditor')?.remove();
+    $('partActions').hidden = rows.hidden = false;
+    preview.mark([]);
+  }
+  function configure(model, existing) {
+    const { code } = model.info;
+    const selected = existing && tapAt(existing.cad, existing.cad.codes.length - 1);
+    const initial = selected ?? definitions.get(code);
+    const form = mountingPoints(
+      model,
+      matchesModel(model, initial) ? initial : null,
+      preview.mark,
+      (tap) => {
+        definitions.set(code, tap);
+        closePoints();
+        if (existing) {
+          const { codes, ...cad } = existing.cad;
+          delete cad.face;
+          delete cad.tap;
+          const taps = cad.taps?.slice() ?? Array(codes.length).fill(null);
+          taps[taps.length - 1] = tap;
+          dialog.close();
+          replace({ ...existing, cad: { ...cad, codes, taps } });
+        } else {
+          showActions(code, model);
+        }
+      },
+      closePoints,
+    );
+    rows.hidden = $('partActions').hidden = true;
+    rows.after(form);
+    form.querySelector('select').focus({ preventScroll: true });
+  }
+  function showActions(code, model) {
+    register(code, model);
     const base = current();
-    const canAttach = base && attach(base, hardware(code));
+    const child = hardware(code);
+    const tap = definitions.get(code);
+    const profile = mounts[code];
+    const pattern = profile?.pattern;
+    $('previewJoint').textContent = tap
+      ? tap.type + ' bottom' + (tap.exit ? ' · ' + tap.exit.type + ' top' : '') + ' · Check drawing'
+      : pattern
+        ? '4 clearance holes · ' + pattern.spacing + ' mm square'
+        : profile?.base
+          ? profile.base + ' bottom'
+          : profile?.clearance
+            ? 'M4 / #8 clearance'
+            : '';
+    if (model && tap) preview.mark([tap, tap.exit]);
+    const canAttach = base && attach(base, child);
     attachButton.hidden = !canAttach;
     if (canAttach) {
       attachButton.textContent = 'Attach to ' + base.cad.codes.at(-1);
@@ -55,37 +130,46 @@ export function createCatalog(models, refresh, current, place, replace) {
         attachCode(base, code);
       };
     }
+    const edit = $('setTaps');
+    edit.hidden = !model || !!mounts[code] || code === deckCode;
+    edit.textContent = definitions.get(code) ? 'Edit mounting points' : 'Set mounting points';
+    edit.onclick = () => configure(model);
+    $('placePreview').textContent = onBoard(child.cad)
+      ? 'Place on board'
+      : mounts[code] || child.cad.taps
+        ? 'Snap to part'
+        : 'Set down loose';
+  }
+  const preview = createPreview(models, showActions);
+  dialog.addEventListener('close', () => {
+    preview.clear();
+    closePoints();
   });
-  const rows = $('partResults');
-  dialog.addEventListener('close', preview.clear);
 
   function addPart(code) {
     dialog.close();
-    place(looseMount({ codes: [code] }));
+    place(looseMount(hardware(code).cad));
   }
   function updateTray() {
+    $('libraryCount').textContent = catalog.size.toLocaleString('en-US');
     const shelf = $('palette');
     shelf.replaceChildren();
     for (const code of tray) {
-      if (!catalog.has(code)) continue;
       const b = document.createElement('button');
       b.dataset.code = code;
       const detail = document.createElement('small');
       detail.textContent = {
-        base: 'Base',
         holder: 'Holder',
         post: 'Post',
-        stage: 'Stage',
-        mount: code === 'KM100' ? 'Mirror mount' : 'Lens mount',
+        stage: code.startsWith('DTS')
+          ? 'Translation'
+          : code.startsWith('RP')
+            ? 'Rotation'
+            : 'Stage',
+        mount: 'Lens mount',
       }[mounts[code].kind];
       b.append(code, detail);
       b.onclick = () => addPart(code);
-      shelf.append(b);
-    }
-    if (!shelf.children.length) {
-      const b = document.createElement('button');
-      b.textContent = 'Browse Thorlabs parts';
-      b.onclick = () => $('openParts').click();
       shelf.append(b);
     }
   }
@@ -93,7 +177,7 @@ export function createCatalog(models, refresh, current, place, replace) {
   $('placePreview').onclick = () => addPart($('previewCode').textContent);
   field.onkeydown = (event) => {
     const current = rows.querySelector('[aria-pressed="true"]');
-    if (!current || event.isComposing) return;
+    if (rows.hidden || !current || event.isComposing) return;
     if (event.key === 'Enter') return addPart(current.dataset.code);
     if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
@@ -117,14 +201,17 @@ export function createCatalog(models, refresh, current, place, replace) {
     }
     for (const code of needed) {
       if (!catalog.has(code) || models.has(code) || errors.has(code) || pending.has(code)) continue;
-      const job = Promise.resolve(preview.take(code) ?? readModel(code, { flat: true }));
+      const job = Promise.resolve(preview.take(code) ?? readBenchModel(code, { flat: true }));
       pending.set(code, job);
       job
         .then((model) => {
-          if (pending.get(code) !== job) return;
+          if (pending.get(code) !== job) {
+            model.geometry.dispose();
+            return;
+          }
           const part = mounts[code];
-          if (part && part.kind !== 'board') model.origin = datum(part, model.info);
-          if (!part && code !== deckCode) model.taps = faceBores(model.info);
+          if (part && part.kind !== 'board' && !model.illustrated)
+            model.origin = datum(part, model.info);
           models.set(code, model);
         })
         .catch((e) => {
@@ -137,29 +224,91 @@ export function createCatalog(models, refresh, current, place, replace) {
         });
     }
     const unavailable = [...needed].find((c) => !catalog.has(c) || errors.has(c));
+    for (const { cad } of layout) {
+      for (const [i, code] of cad.codes.entries()) {
+        const tap = tapAt(cad, i);
+        const model = models.get(code);
+        if (!tap || !model) continue;
+        if (!matchesModel(model, tap)) {
+          $('cadStatus').textContent = code + ' · saved mounting points do not match this model.';
+          return;
+        }
+        if (tap.point && !definitions.has(code)) definitions.set(code, tap);
+      }
+    }
+    for (const code of needed) register(code, models.get(code));
     $('cadStatus').textContent = unavailable
       ? errors.get(unavailable) || 'Reconnect folder for ' + unavailable
       : pending.size
         ? 'Loading STEP geometry…'
-        : !catalog.size
-          ? 'Choose a Thorlabs models folder to get started.'
-          : !catalog.has(deckCode)
-            ? 'B60120L unavailable · showing hole locations only'
-            : '';
+        : !catalog.has(deckCode)
+          ? 'Illustrated board · Choose a folder for local STEP models.'
+          : '';
   }
 
+  let availableCategories = new Set([...catalog.values()].map((entry) => entry.category));
+  let category = 'all';
+  const tabs = $('partTabs');
+  for (const { id, label } of categories) {
+    const tab = document.createElement('button');
+    tab.setAttribute('role', 'tab');
+    tab.dataset.category = id;
+    tab.setAttribute('aria-controls', 'partResults');
+    const count = document.createElement('small');
+    tab.append(label, count);
+    tabs.append(tab);
+  }
+  tabs.onclick = (event) => {
+    const tab = event.target.closest('[role="tab"]');
+    if (!tab || tab.dataset.category === category) return;
+    category = tab.dataset.category;
+    search();
+  };
+  tabs.onkeydown = (event) => {
+    const list = [...tabs.children].filter((tab) => !tab.hidden);
+    const i = list.indexOf(document.activeElement);
+    const next = {
+      ArrowLeft: i - 1,
+      ArrowRight: i + 1,
+      Home: 0,
+      End: list.length - 1,
+    }[event.key];
+    if (i < 0 || next === undefined) return;
+    event.preventDefault();
+    const tab = list[(next + list.length) % list.length];
+    tab.focus();
+    tab.click();
+  };
+
   function search() {
+    closePoints();
     const query = field.value.trim().toUpperCase();
     preview.clear();
     const codes = [...catalog.keys()];
-    const matches = query
+    const found = query
       ? codes.filter(
           (c) => c.toUpperCase().includes(query) || name(c).toUpperCase().includes(query),
         )
       : codes;
+    const counts = { all: found.length };
+    for (const c of found) counts[group(c)] = (counts[group(c)] ?? 0) + 1;
+    const inTab = (c) => category === 'all' || group(c) === category;
+    const matches = found.filter(inTab);
+    for (const tab of tabs.children) {
+      const active = tab.dataset.category === category;
+      const count = counts[tab.dataset.category] ?? 0;
+      tab.setAttribute('aria-selected', active);
+      tab.tabIndex = active ? 0 : -1;
+      tab.hidden = tab.dataset.category !== 'all' && !availableCategories.has(tab.dataset.category);
+      tab.dataset.empty = !count;
+      tab.lastChild.textContent = count.toLocaleString('en-US');
+    }
     const first = query
-      ? matches.filter((c) => c.toUpperCase().startsWith(query))
-      : featured.filter((c) => catalog.has(c));
+      ? [
+          ...matches.filter((c) => c.toUpperCase() === query),
+          ...matches.filter((c) => c.toUpperCase().startsWith(query)),
+        ]
+      : featured.filter((c) => catalog.has(c) && inTab(c));
     const ordered = new Set([...first, ...matches]);
     $('partCount').textContent =
       matches.length.toLocaleString('en-US') + (matches.length === 1 ? ' model' : ' models');
@@ -182,12 +331,13 @@ export function createCatalog(models, refresh, current, place, replace) {
         const sku = document.createElement('b');
         sku.textContent = code;
         text.append(sku, name(code));
+        if (catalog.get(code).illustrated) text.append(' · Illustration');
         b.append(image, text);
         b.onclick = () => preview.select(b);
         const add = document.createElement('button');
         add.className = 'addPart';
         add.textContent = '+';
-        add.title = 'Place ' + code + ' on board';
+        add.title = 'Start placing ' + code;
         add.setAttribute('aria-label', add.title);
         add.onclick = () => addPart(code);
         row.append(b, add);
@@ -209,19 +359,27 @@ export function createCatalog(models, refresh, current, place, replace) {
     more();
     rows.scrollTop = 0;
     if (list.length) preview.select(rows.querySelector('.partOption'));
-    $('partMessage').textContent = !catalog.size
-      ? 'Choose a folder of converted .optomech models. Files stay on this device.'
-      : !matches.length
-        ? 'No models found. Try another part number.'
-        : '';
+    $('partMessage').textContent = !matches.length
+      ? found.length
+        ? 'No ' +
+          categories.find((c) => c.id === category).label.toLowerCase() +
+          ' match. ' +
+          found.length.toLocaleString('en-US') +
+          ' in All.'
+        : 'No models found. Try another part number.'
+      : '';
     for (const button of $('quickParts').children)
       button.hidden =
-        !button.dataset.code.startsWith(query) || !available(kit(button.dataset.code));
+        !button.dataset.code.startsWith(query) ||
+        !inTab(button.dataset.code) ||
+        !available(kit(button.dataset.code));
   }
   $('openParts').onclick = () => {
     field.value = '';
+    category = 'all';
     search();
     dialog.showModal();
+    tabs.scrollLeft = 0;
     field.focus();
   };
   $('chooseParts').onclick = () => $('localCad').click();
@@ -237,12 +395,17 @@ export function createCatalog(models, refresh, current, place, replace) {
   });
   library.addEventListener('change', () => {
     pending.clear();
+    catalog = benchCatalog();
+    availableCategories = new Set([...catalog.values()].map((entry) => entry.category));
+    definitions.clear();
     errors.clear();
     for (const model of models.values()) model.geometry.dispose();
     models.clear();
     updateTray();
-    $('libraryCount').textContent = catalog.size.toLocaleString('en-US');
-    if (dialog.open) search();
+    if (dialog.open) {
+      category = 'all';
+      search();
+    }
     refresh();
   });
 
@@ -282,25 +445,59 @@ export function createCatalog(models, refresh, current, place, replace) {
     const header = document.createElement('strong');
     header.textContent = codes.join('  /  ');
     box.append(header);
-    note(onBoard(p.cad) ? 'M6 · anchored at board hole' : 'Loose on board · no matching M6 base');
+    note(
+      boardPattern(p.cad)
+        ? 'Anchored · 4 × M6 on the 25 mm grid'
+        : onBoard(p.cad)
+          ? 'M6 · anchored at board hole'
+          : 'Loose on board · no matching M6 base',
+    );
     const model = models.get(top.code);
-    const options = Object.keys(mounts).filter((c) => catalog.has(c) && connection(top.part, c));
+    const options = !top.part?.sockets.length
+      ? []
+      : [...Object.keys(mounts), ...definitions.keys()].filter(
+          (c) => catalog.has(c) && attach(p, hardware(c)),
+        );
     if (options.length && codes.length < 12) {
-      const nextCodes = ['PH40/M', 'TR30/M', 'LMR1/M', 'KM100', 'MS1/M'].filter((c) =>
-        options.includes(c),
-      );
+      const nextCodes = [
+        'PH40/M',
+        'TR30/M',
+        'LMR1/M',
+        'KM100',
+        'MS1/M',
+        'RP01/M',
+        'RP005/M',
+      ].filter((c) => options.includes(c));
       for (const c of nextCodes) action('+ Attach ' + c, () => attachCode(p, c));
       choice(
         'Attach component',
-        [['', 'All compatible parts…'], ...options.map((c) => [c, c + ' · ' + mounts[c].name])],
+        [['', 'All compatible parts…'], ...options.map((c) => [c, c + ' · ' + name(c)])],
         '',
         (code) => attachCode(p, code),
       );
     }
     for (const [i, item] of items.slice(0, -1).entries()) {
+      const child = codes[i + 1];
+      const tap = tapAt(p.cad, i + 1);
+      const pair = connection(item.part, child, tap, p.cad.ports?.[i]);
+      if (pair.holes) note(item.code + ' → ' + child + ' · ' + pair.screw);
+      if (items[i + 1].part?.kind === 'stage' || tap?.point) {
+        const step = pair.holes ? 90 : 45;
+        const angles = Array.from({ length: 360 / step + 1 }, (_, i) => i * step - 180);
+        choice(
+          'Joint rotation ' + (i + 1),
+          angles.map((angle) => [angle, child + ' · ' + angle + '°']),
+          p.cad.turns?.[i] ?? 0,
+          (v) => {
+            const turns = p.cad.turns?.slice() ?? Array(codes.length - 1).fill(0);
+            turns[i] = +v;
+            apply({ ...p.cad, turns });
+          },
+        );
+      }
       const seats = item.part.sockets
         .map((s, j) => [j, s.label + ' · ' + s.type])
-        .filter(([j]) => connection(item.part, codes[i + 1], p.cad.tap, j));
+        .filter(([j]) => connection(item.part, child, tap, j));
       if (seats.length <= 1) continue;
       note(item.code + ' → ' + codes[i + 1] + ' · mounting hole');
       choice('Mounting hole ' + (i + 1), seats, p.cad.ports?.[i] ?? 0, (v) => {
@@ -314,26 +511,27 @@ export function createCatalog(models, refresh, current, place, replace) {
     if (title) note(title);
     if (model) {
       const { min, max } = model.info;
-      note('STEP · ' + max.map((n, i) => (n - min[i]).toFixed(1)).join(' × ') + ' mm');
-    }
-    if (p.cad.tap) {
-      const { index, type, side } = p.cad.tap;
-      const found = model?.taps.some(
-        (b) => b.index === index && b.type === type && b.side === side,
-      );
       note(
-        found
-          ? type + ' tap · Bore ' + (index + 1)
-          : 'Mount unavailable. Check the selected model and tap.',
+        (model.illustrated ? 'Illustration · ' : 'STEP · ') +
+          max.map((n, i) => (n - min[i]).toFixed(1)).join(' × ') +
+          ' mm',
       );
+    }
+    const tap = tapAt(p.cad, codes.length - 1);
+    if (tap) {
+      note('Bottom · ' + tap.type + (tap.exit ? '  /  Top · ' + tap.exit.type : ''));
       if (codes.length === 1) {
-        if (found && ['M4', '8-32'].includes(type)) {
-          const post = type === 'M4' ? 'TR30/M' : 'TR2';
-          const mounted = { codes: ['PH40/M', post, top.code], tap: p.cad.tap };
-          if (available(mounted)) action('Add holder & post', () => apply(mounted));
-          note('Drag onto a matching post or stage to connect this hole.');
+        if (['M4', '8-32'].includes(tap.type)) {
+          const post = tap.type === 'M4' ? 'TR30/M' : 'TR2';
+          const base = hardware('PH40/M');
+          const mounted = attach(attach(base, hardware(post)), p);
+          if (mounted && available(mounted.cad))
+            action('Add holder & post', () => apply(mounted.cad));
         }
-        action('Clear mounting hole', () => apply({ codes }));
+        action('Clear mounting points', () => {
+          definitions.set(top.code, null);
+          apply({ codes });
+        });
       }
     } else if (!top.part || top.part.kind === 'board') {
       choice(
@@ -343,63 +541,17 @@ export function createCatalog(models, refresh, current, place, replace) {
         (v) => apply({ codes, face: +v }),
       );
     }
-    if (model?.taps?.length && !p.cad.tap) {
-      const options = model.taps;
-      const details = document.createElement('details');
-      const summary = document.createElement('summary');
-      summary.textContent = 'Choose a mounting hole';
-      const select = document.createElement('select');
-      select.setAttribute('aria-label', 'Candidate bottom tap');
-      for (const [i, b] of options.entries()) {
-        select.add(
-          new Option(
-            '#' +
-              (b.index + 1) +
-              ' · ' +
-              b.type +
-              '? · ' +
-              (b.side < 0 ? '−' : '+') +
-              'XYZ'[b.axis] +
-              ' · ' +
-              b.point.map((v) => v.toFixed(1)).join(', '),
-            i,
-          ),
-        );
-      }
-      const label = document.createElement('label');
-      const checked = document.createElement('input');
-      checked.type = 'checkbox';
-      label.append(checked, 'I verified the thread and depth against the drawing.');
-      const button = document.createElement('button');
-      function reset() {
-        checked.checked = false;
-        button.disabled = true;
-        button.textContent = 'Use this ' + options[select.value].type + ' hole';
-      }
-      select.onchange = reset;
-      reset();
-      checked.onchange = () => (button.disabled = !checked.checked);
-      button.onclick = () => {
-        const { index, side, type } = options[select.value];
-        apply({
-          codes,
-          tap: { index, side, type },
-        });
-      };
-      details.append(summary, select);
-      if (
-        typeof model.info.drawing === 'string' &&
-        model.info.drawing.startsWith('https://media.thorlabs.com/')
-      ) {
-        const link = document.createElement('a');
-        link.href = model.info.drawing;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = 'Dimensioned drawing ↗';
-        details.append(link);
-      }
-      details.append(label, button);
-      box.append(details);
+    if (p.cad.face !== undefined && mounts[top.code] && mounts[top.code].kind !== 'board') {
+      action('Use standard mounting points', () => apply({ codes }));
+    }
+    if (model && !mounts[top.code] && top.code !== deckCode) {
+      action(tap ? 'Edit mounting points' : 'Set mounting points', () => {
+        field.value = top.code;
+        category = 'all';
+        search();
+        dialog.showModal();
+        configure(model, p);
+      });
     }
     if (maxDepth) {
       const label = document.createElement('label');
@@ -451,5 +603,9 @@ export function createCatalog(models, refresh, current, place, replace) {
       }
     }
   }
-  return { sync, inspect, canLoadExample: () => available(kit('LMR1/M')) };
+  return {
+    sync,
+    inspect,
+    mountingPoints: (code) => definitions.get(code),
+  };
 }

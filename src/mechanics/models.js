@@ -124,6 +124,34 @@ export function makePart(part, cad) {
     ]);
     round(root, steelBlue, 2, 5, 0, l + 2.5, 0);
     for (const z of [-6.3, 6.3]) round(root, dark, 1.6, 0.2, 0, l - 10, z, true);
+  } else if (part.pattern) {
+    const rotating = part.pattern.clearance < 7;
+    const height = part.sockets[0].y;
+    const half = part.pattern.spacing / 2;
+    const w = rotating ? (half > 20 ? 62.23 : 38.1) : 68;
+    const length = rotating ? w : part.sockets.length === 17 ? 95 : 75;
+    const bolts = [-half, half].flatMap((x) =>
+      [-half, half].map((z) => [x, z, part.pattern.clearance / 2]));
+    const holes = part.sockets.map((s) => [s.x, s.z, threads[s.type].diameter / 2]);
+    if (rotating) {
+      const r = half > 20 ? 26.4 : 12.7;
+      plate(root, black, w, height - 2, w, 0, bolts);
+      round(root, steel, r, 1, 0, height - 1.5, 0);
+      round(root, steelBlue, r, 1, 0, height - 0.5, 0);
+      for (const [x, z, radius] of holes) round(root, dark, radius, 0.1, x, height, z);
+      for (let i = 0; i < 72; i++) {
+        const angle = (i * Math.PI) / 36;
+        const tick = mesh(root, new THREE.BoxGeometry(0.18, 0.05, i % 6 ? 1 : 2), silver,
+          (r - 1.2) * Math.sin(angle), height, (r - 1.2) * Math.cos(angle));
+        tick.rotation.y = angle;
+      }
+    } else {
+      plate(root, black, w, 7, length, 0, bolts);
+      plate(root, silver, w - 12, 3, length, 7, []);
+      plate(root, steelBlue, w - 0.3, 10, length, 10, holes);
+      round(root, steel, 3, 12, 0, 8, length / 2 + 6, true);
+      knurl(root, 8, length / 2 + 16, 7, 12);
+    }
   } else if (kind === 'stage') {
     plate(root, black, 29.7, 7.6, 29.7, 0, [[0, 0, 1.65]]);
     plate(root, steelBlue, 19, 1, 28, 7.6, []);

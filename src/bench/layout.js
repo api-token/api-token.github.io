@@ -1,4 +1,13 @@
-import { kit, stack, validMount, pitch, deckBounds } from './mounts.js';
+import {
+  kit,
+  stack,
+  validMount,
+  pitch,
+  deckBounds,
+  boardPattern,
+  worldPoint,
+  mounts,
+} from './mounts.js';
 
 export { pitch };
 export const limits = deckBounds;
@@ -114,24 +123,82 @@ export function restoreBoard(saved) {
       x: Math.round(p.x / pitch) * pitch,
       y: Math.round(p.y / pitch) * pitch,
     };
+    if (cad.tap && Array.isArray(cad.codes) && mounts[cad.codes.at(-1)]?.base === cad.tap.type) {
+      // Replace an old hand-selected tap with its now-known mechanical datum.
+      next.cad = { ...cad };
+      delete next.cad.tap;
+    }
     if (!p.cad) {
       const diameter = Math.floor(stack(cad).opening);
       if (p.type === 'laser' && Number.isFinite(p.width)) next.width = Math.min(p.width, diameter);
-      if (p.type === 'iris' && Number.isFinite(p.opening)) next.opening = Math.min(p.opening, diameter);
+      if (p.type === 'iris' && Number.isFinite(p.opening))
+        next.opening = Math.min(p.opening, diameter);
     }
     return next;
   });
-  return validLayout(migrated) ? migrated : [];
+  if (validLayout(migrated)) return migrated;
+  // A stage placed as loose CAD before bolt patterns were supported can be
+  // at an arbitrary angle or close to the edge. Keep the layout editable.
+  const loose = migrated.map((p) => {
+    const codes = p?.cad?.codes;
+    if (
+      p?.type !== 'hardware' ||
+      !Array.isArray(codes) ||
+      codes.length !== 1 ||
+      Object.keys(p.cad).length !== 1 ||
+      !mounts[codes[0]]?.pattern
+    )
+      return p;
+    return { ...p, cad: { codes, face: 0 } };
+  });
+  if (!validLayout(loose)) return [];
+  // Restore each valid pattern without disturbing any other stage on the bench.
+  for (const [i, p] of migrated.entries()) {
+    if (p !== loose[i] && fits(loose, p)) loose[i] = p;
+  }
+  return loose;
 }
 
-export function fits(layout, { x, y, id, cad }) {
-  return (
-    (!cad || (x % pitch === 0 && y % pitch === 0)) &&
-    (cad
-      ? x >= pitch - limits.x && x <= limits.x && y >= pitch - limits.y && y <= limits.y
-      : Math.abs(x) <= 500 && Math.abs(y) <= 200) &&
-    layout.every((p) => p.id === id || Math.hypot(p.x - x, p.y - y) >= (cad && p.cad ? pitch : 75))
-  );
+export function boardHoles(p) {
+  const offsets = p.cad && boardPattern(p.cad);
+  if (!offsets) return [p];
+  const { x, z } = stack(p.cad).items[0];
+  return offsets.map(([dx, dz]) => {
+    const point = worldPoint(p, x + dx, z + dz);
+    return { x: Math.round(point.x), y: Math.round(point.y) };
+  });
+}
+
+export function fits(layout, p) {
+  if (!p.cad)
+    return (
+      Math.abs(p.x) <= 500 &&
+      Math.abs(p.y) <= 200 &&
+      layout.every((q) => q.id === p.id || Math.hypot(q.x - p.x, q.y - p.y) >= 75)
+    );
+  if (p.x % pitch !== 0 || p.y % pitch !== 0 || (boardPattern(p.cad) && p.angle % 90 !== 0))
+    return false;
+  const holes = boardHoles(p);
+  if (
+    holes.some(
+      ({ x, y }) => x < pitch - limits.x || x > limits.x || y < pitch - limits.y || y > limits.y,
+    )
+  )
+    return false;
+  // Reserve every bolt and the area between them. A post under a solid
+  // platform would intersect it even if the center tap were still free.
+  const occupied = (a) => {
+    const xs = a.map((h) => h.x),
+      ys = a.map((h) => h.y);
+    return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  };
+  const [left, right, bottom, top] = occupied(holes);
+  return layout.every((q) => {
+    if (q.id === p.id) return true;
+    if (!q.cad) return Math.hypot(q.x - p.x, q.y - p.y) >= 75;
+    const [l, r, b, t] = occupied(boardHoles(q));
+    return l - right >= pitch || left - r >= pitch || b - top >= pitch || bottom - t >= pitch;
+  });
 }
 
 export function validLayout(layout) {

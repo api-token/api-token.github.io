@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { softboxes } from '../design/hardware.js';
-import { readModel } from '../mechanics/library.js';
+import { stages } from './stages.js';
+import { readBenchModel } from './models.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -27,7 +28,16 @@ function createRenderer(canvas) {
   controls.enablePan = false;
   controls.minZoom = 0.6;
   controls.maxZoom = 6;
+  const markers = [0xffb169, 0x67ffda].map((color) => {
+    const marker = new THREE.Mesh(
+      new THREE.RingGeometry(0.027, 0.04, 48),
+      new THREE.MeshBasicMaterial({ color, depthTest: false, side: THREE.DoubleSide }),
+    );
+    marker.renderOrder = 10;
+    return marker;
+  });
   let current;
+  let points = [];
   function draw(target, model, view) {
     const { geometry, info } = model;
     const { width, height } = target;
@@ -36,11 +46,25 @@ function createRenderer(canvas) {
     const mesh = new THREE.Mesh(geometry, model.material ?? material);
     mesh.scale.setScalar(1 / (Math.max(size.x, size.y, size.z) || 1));
     mesh.position.fromArray(info.min).addScaledVector(size, 0.5).multiplyScalar(-mesh.scale.x);
-    if (info.code === 'KM100') {
-      mesh.rotation.x = -Math.PI / 2;
+    const rotation = info.code === 'KM100' ? -90 : stages[info.code]?.rotateX;
+    if (rotation && !model.illustrated) {
+      mesh.rotation.x = THREE.MathUtils.degToRad(rotation);
       mesh.position.applyQuaternion(mesh.quaternion);
     }
     scene.add(mesh);
+    if (target === canvas) {
+      for (const [i, hole] of points.entries()) {
+        if (!hole) continue;
+        const marker = markers[i];
+        marker.position
+          .fromArray(hole.point)
+          .multiplyScalar(mesh.scale.x)
+          .applyQuaternion(mesh.quaternion)
+          .add(mesh.position);
+        marker.quaternion.copy(view.quaternion);
+        scene.add(marker);
+      }
+    }
     const span = Math.min(width, height);
     view.right = (0.74 * width) / span;
     view.left = -view.right;
@@ -54,7 +78,7 @@ function createRenderer(canvas) {
     try {
       renderer.render(scene, view);
     } finally {
-      scene.remove(mesh);
+      scene.remove(mesh, ...markers);
     }
     const ctx = target.getContext('2d');
     ctx.clearRect(0, 0, width, height);
@@ -83,7 +107,12 @@ function createRenderer(canvas) {
   new ResizeObserver(resize).observe(canvas);
   $('resetPreview').onclick = fit;
   return {
+    mark(holes) {
+      points = holes;
+      redraw();
+    },
     show(model) {
+      points = [];
       current = model;
       if (model) fit();
       else canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
@@ -156,7 +185,7 @@ export function createPreview(models, onSelect) {
     try {
       model =
         models.get(code) ??
-        (await readModel(code, {
+        (await readBenchModel(code, {
           flat: true,
           signal: controller.signal,
           maxBytes: explicit ? Infinity : (button ? 8 : 2) * 1024 * 1024,
@@ -177,6 +206,7 @@ export function createPreview(models, onSelect) {
       if (button) {
         renderer.show(model);
         active = model;
+        onSelect(code, model);
         const { min, max } = model.info;
         $('previewSize').textContent =
           max.map((v, i) => (v - min[i]).toFixed(1)).join(' × ') + ' mm';
@@ -216,6 +246,7 @@ export function createPreview(models, onSelect) {
   return {
     select,
     clear,
+    mark: (holes) => renderer?.mark(holes),
     watch: (target) => visible.observe(target),
     take(code) {
       if (active?.info.code !== code) return;

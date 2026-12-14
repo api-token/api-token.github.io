@@ -89,13 +89,14 @@
             <button id="chooseParts">Choose folder</button>
           </div>
           <input id="partQuery" type="search" placeholder="Search by part number or description" aria-label="Find Thorlabs parts">
+          <div id="partTabs" role="tablist" aria-label="Part categories"></div>
           <div id="quickParts">
             <button data-code="KM100">KM100 + post &amp; holder</button>
             <button data-code="LMR1/M">LMR1/M + post &amp; holder</button>
           </div>
           <p id="partMessage"></p>
           <div id="partBrowser" hidden>
-            <div id="partResults" aria-label="Matching parts"></div>
+            <div id="partResults" role="tabpanel" aria-label="Matching parts"></div>
             <section id="partPreview" aria-label="Part preview">
               <div id="previewStage">
                 <canvas id="partCanvas" aria-label="3D model. Drag to rotate and scroll to zoom."></canvas>
@@ -105,9 +106,11 @@
               </div>
               <div id="previewInfo">
                 <strong id="previewCode"></strong>
+                <span id="previewJoint"></span>
                 <span id="previewSize"></span>
               </div>
               <div id="partActions">
+                <button id="setTaps" hidden>Set mounting points</button>
                 <button id="attachPreview" hidden></button>
                 <button id="placePreview">Place on board</button>
               </div>
@@ -120,7 +123,7 @@
           <p>
             Choose a part, then tap the board. Drag a mount to move it. Drag empty space to orbit,
             scroll to zoom and right-drag to pan. Select a part to adjust its settings. Press R to
-            rotate 45°. Use the arrow keys to move one hole, Delete to remove, and Esc to
+            rotate 45° or 90° for four-bolt bases. Use the arrow keys to move one hole, Delete to remove, and Esc to
             cancel placement or return to the room. Your layout saves in this browser.
           </p>
           <p>
@@ -135,7 +138,13 @@
             Choose a PH40/M holder and click an M6 hole. Drop a TR30/M post on the holder,
             then an LMR1/M mount on the post. Green marks a compatible connection. You can
             also select a stack and use Attach. Only the base snaps to the board. Adjust insertion
-            and mount rotation yourself. A loose item is resting on the table without a joint.
+            and mount rotation yourself. Use Set down loose to stage an unfastened part.
+          </p>
+          <p>
+            In Stages, place DTS25/M and snap RP01/M onto it. All four bolt holes must align.
+            Select a different mounting hole or turn the upper stage in the inspector.
+            For other imported models, use Set mounting points in the preview. Check the
+            bottom hole and optional top tap against the drawing before attaching.
           </p>
           <p>
             Optical functions are ideal simulations at a mount aperture. Assign a laser to one
