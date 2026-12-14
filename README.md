@@ -4,7 +4,7 @@ Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere
 
 ## Build an experiment
 
-A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The board and common hardware have built-in illustrations. **Thorlabs parts → Choose folder** adds your local CAD library. Catalog previews use local STEP meshes. The bench uses movable illustrations for supported stages and kinematic mounts because the imported mesh is rigid.
+A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The public site loads the [parts catalog](https://models.apitoken.dev/v1/catalog.json) automatically and fetches individual viewer models as needed. If the catalog is unavailable, you can still use the illustrated board and common hardware. The bench uses movable illustrations for supported stages and kinematic mounts because the imported mesh is rigid.
 
 Choose **Laser** in the tray and tap a free hole to place a 1 mW source with its mount, post and holder. The red band is near the output end. Select the barrel to change power, wavelength, beam width or polarization. Setting power to zero leaves the source in place and switches off its beam. The same laser is available through **Simulated optical function** on a compatible mount.
 
@@ -16,7 +16,7 @@ Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fi
 
 ### Place Thorlabs hardware
 
-Open **Thorlabs parts** in the breadboard inspector. Pick a category such as **Posts & rails**, **Mounts** or **Stages**. Search by SKU or description. Tab counts update with the query. The local server uses the Thorlabs category trail when available. Folder imports use part-number patterns, so check **All** if a model is missing from a tab. Select a result to see its 3D model and overall dimensions in millimeters. Drag to rotate, scroll or pinch to zoom, and choose **Fit** to reset the view. Larger models may skip the thumbnail or offer **Load large preview**.
+Open **Thorlabs parts** in the breadboard inspector. Pick a category such as **Posts & rails**, **Mounts** or **Stages**. Search by SKU or description. Tab counts update with the query. The hosted and local catalogs use the Thorlabs category trail when available. Folder imports use part-number patterns, so check **All** if a model is missing from a tab. Select a result to see its 3D model and overall dimensions in millimeters. Drag to rotate, scroll or pinch to zoom, and choose **Fit** to reset the view. Larger models may skip the thumbnail or offer **Load large preview**.
 
 Choose **Place on board**, **Snap to part** or **+** beside a result. Parts without a matching board interface can be staged with **Set down loose**. From the search field, use the up and down arrows to preview results and Enter to start placement. **Inspect in 3D** centers the camera on the selection.
 
@@ -26,7 +26,7 @@ Choose **Place on board**, **Snap to part** or **+** beside a result. Parts with
 
 For a purely mechanical build, try **RSHT2/M → RS75/M → PH40/M → TR30/M → CP02/M**. The two **Insertion** controls adjust the pillar and the smaller post independently. A threaded **KM05/M** takes the M4 post stud. **POLARIS-K1** takes an M4 or #8 cap screw in place of the stud.
 
-With the local CAD library, **UPH40/M** anchors through its slot with the post 25 mm from the board screw. For a pedestal holder, anchor a matching fork first. For example, **CF125 → BE1/M → PH40/M** clamps the adapter against the table and seats the holder on its M6 stud. A single **KCB1C/M** cube flips to put its M6 tap on the board or its M4 tap on a metric TR post. The opposite tap stays available. Choosing mounting points manually fixes the orientation.
+With the CAD library, **UPH40/M** anchors through its slot with the post 25 mm from the board screw. For a pedestal holder, anchor a matching fork first. For example, **CF125 → BE1/M → PH40/M** clamps the adapter against the table and seats the holder on its M6 stud. A single **KCB1C/M** cube flips to put its M6 tap on the board or its M4 tap on a metric TR post. The opposite tap stays available. Choosing mounting points manually fixes the orientation.
 
 ### Use the remaining holes
 
@@ -112,13 +112,13 @@ This is a separate mechanical layout. It checks occupied sockets, thread type, i
 
 ### Local CAD
 
-**Choose folder** in **Thorlabs parts** and **Local STEP library** in Hardware share the same converted `.optomech` files on this device. Browser folder selection supports SKU search. Breadboard layouts save part numbers and adjustments locally. Reconnect the folder after reloading to see the meshes.
+**Choose folder** in **Thorlabs parts** or **Hardware → STEP library** replaces the catalog in both views for this session. The browser reads converted `.optomech` files on this device. Breadboard layouts save part numbers and adjustments locally. Reload to restore the default catalog.
 
-For automatic local access, set `THORLABS_MODELS` in the ignored `.env.local` file to the absolute path of the converted models folder and restart Vite. The development server accepts same-origin loopback requests for the index and individual models. It reads descriptions from an optional `catalog.jsonl` beside the models folder. The production bundle contains no vendor meshes or local catalog files. The breadboard reads up to 288 MiB uncompressed per model. Very large tables can be slow to render.
+The Vite development server uses a local catalog. For automatic local access, set `THORLABS_MODELS` in the ignored `.env.local` file to the absolute path of the converted models folder and restart Vite. The development server accepts same-origin loopback requests for the index and individual models. It reads descriptions from an optional `catalog.jsonl` beside the models folder. The production bundle contains no vendor meshes or local catalog files. The breadboard reads up to 288 MiB uncompressed per model. Very large tables can be slow to render.
 
 In **Hardware**, the library works with the joint editor. Matching part numbers replace the illustrations with local meshes. Inspect another model to see its bodies and possible mounting points. Choose a bottom tap and optionally a separate tap on the opposite face. Verify both against the drawing before enabling them. STEP can represent a tap using a pilot or nominal diameter and can omit threads, holes and individual parts. The detector considers straight cylindrical faces only. Automatic suggestions cover common M3, M4, M6, 4-40, 8-32 and ¼-20 sizes near the six outer faces. A candidate can also be a clearance hole or a shaft bore.
 
-The optional offline converter uses CMake, a C++17 compiler, Open CASCADE 7.9, nlohmann/json and Python 3. Run from the repository root with your own STEP files. Use the SKU as the filename, encoding a slash as `%2F`. Keep vendor CAD and generated meshes outside the site.
+The optional offline converter uses CMake, a C++17 compiler, Open CASCADE 7.9, nlohmann/json and Python 3. Run from the repository root with your own STEP files. Use the SKU as the filename, encoding a slash as `%2F`. Keep vendor CAD and generated meshes outside the site repository.
 
 ```sh
 cmake -S tools/step -B /tmp/optics-step -DCMAKE_BUILD_TYPE=Release

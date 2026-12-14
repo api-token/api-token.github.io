@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
-import { catalog, readModel } from '../src/mechanics/library.js';
-import { previewRotation } from '../src/bench/models.js';
+import { catalog, connectLibrary, library, readModel } from '../src/mechanics/library.js';
+import { benchCatalog, previewRotation } from '../src/bench/models.js';
 
 test('CAD previews apply stage tilts and keep illustrations in their mounting frame', () => {
   const rotation = (code, illustrated = false) => previewRotation({ info: { code }, illustrated });
@@ -43,4 +43,65 @@ test('oversized catalog previews cancel the stream before reading the body', asy
   assert.equal(await readModel(code, { maxBytes: file.size - 1 }), null);
   assert.equal(cancel.mock.callCount(), 1);
   assert.equal(blob.mock.callCount(), 0);
+});
+
+function setupLibrary(t) {
+  const picker = {};
+  globalThis.document = { getElementById: (id) => (id === 'localCad' ? picker : null) };
+  catalog.clear();
+  t.after(() => {
+    catalog.clear();
+    delete globalThis.document;
+  });
+  return picker;
+}
+
+const hosted = {
+  code,
+  category: 'mounts',
+  title: 'Example fixture',
+  bytes: file.size,
+  url: 'Fixture%252FM.optomech',
+};
+
+test('the public catalog adds parts and loads an escaped model URL only when needed', async (t) => {
+  setupLibrary(t);
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    requests.push(url);
+    return requests.length === 1 ? Response.json([hosted]) : new Response(file);
+  });
+  await connectLibrary();
+  assert.equal(benchCatalog().get(code).title, hosted.title);
+  assert.equal(await readModel(code, { maxBytes: file.size - 1 }), null);
+  assert.deepEqual(requests, ['https://models.apitoken.dev/v1/catalog.json']);
+  const model = await readModel(code);
+  assert.equal(requests[1], 'https://models.apitoken.dev/v1/Fixture%252FM.optomech');
+  assert.equal(model.info.code, code);
+  model.geometry.dispose();
+});
+
+test('a folder selected during catalog loading wins without a second refresh', async (t) => {
+  const picker = setupLibrary(t);
+  t.mock.method(globalThis, 'fetch', async () => Response.json([hosted]));
+  const changed = t.mock.fn();
+  library.addEventListener('change', changed);
+  t.after(() => library.removeEventListener('change', changed));
+  const loading = connectLibrary();
+  picker.files = [{ name: 'Local%2FM.optomech' }];
+  picker.onchange();
+  await loading;
+  assert.deepEqual([...catalog.keys()], ['Local/M']);
+  assert.equal(changed.mock.callCount(), 1);
+});
+
+test('an invalid hosted catalog leaves all built-in illustrations available', async (t) => {
+  setupLibrary(t);
+  const builtIn = benchCatalog();
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json([hosted, { code: 'Other', url: 'https://example.org/Other.optomech' }]),
+  );
+  await connectLibrary();
+  assert.deepEqual(benchCatalog(), builtIn);
 });
