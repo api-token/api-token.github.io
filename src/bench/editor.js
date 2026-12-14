@@ -24,6 +24,7 @@ import {
   opticalLayout,
   boardPattern,
   onBoard,
+  looseOnly,
   connection,
   tapAt,
   mounts,
@@ -377,7 +378,7 @@ export function createEditor(scene, invalidate, resize) {
     showTargets(part);
     selected = id;
     placing = part;
-    allowLoose = !!part && !onBoard(part.cad) && !mounts[part.cad.codes[0]] && !tapAt(part.cad, 0);
+    allowLoose = !!part && looseOnly(part.cad);
     drag = null;
     catalog.sync(placing ? [...layout, placing] : layout);
     properties();
@@ -521,8 +522,14 @@ export function createEditor(scene, invalidate, resize) {
         if (base.id === child.id) continue;
         const { top } = stack(base.cad);
         for (const [port, socket] of (top.part?.sockets ?? []).entries()) {
-          if (!attach(base, child, port)) continue;
-          const pair = connection(top.part, child.cad.codes[0], tapAt(child.cad, 0), port);
+          const next = attach(base, child, port);
+          if (!next) continue;
+          const pair = connection(
+            top.part,
+            child.cad.codes[0],
+            tapAt(next.cad, base.cad.codes.length),
+            port,
+          );
           const position = (hole) => {
             const { x, y, z } = seatPosition(top, hole);
             return { ...worldPoint(base, x, z), height: y };

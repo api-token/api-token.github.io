@@ -67,9 +67,10 @@ function imported(part, models, skip = 0) {
       mesh.position.y = -bounds.min.y;
     } else {
       mesh.position.fromArray(model.origin).negate();
-      if (item.part.rotateX && !model.illustrated) mesh.rotation.x = rad(item.part.rotateX);
-      if (item.code === 'KM100') mesh.rotation.z = Math.PI / 2;
-      else if (kind === 'mount') mesh.rotation.y = item.code === 'KS1' ? -Math.PI / 2 : Math.PI / 2;
+      if (item.part.rotationXYZ && !model.illustrated)
+        mesh.rotation.set(...item.part.rotationXYZ.map(rad));
+      else if (item.part.rotateX && !model.illustrated) mesh.rotation.x = rad(item.part.rotateX);
+      else if (kind === 'mount') mesh.rotation.y = Math.PI / 2;
       if (item === top && part.cad.yaw)
         mesh.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), rad(part.cad.yaw));
       mesh.position.applyQuaternion(mesh.quaternion);

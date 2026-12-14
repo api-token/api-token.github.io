@@ -5,6 +5,7 @@ import {
   pitch,
   deckBounds,
   boardPattern,
+  tapAt,
   worldPoint,
   mounts,
 } from './mounts.js';
@@ -137,8 +138,8 @@ export function restoreBoard(saved) {
     return next;
   });
   if (validLayout(migrated)) return migrated;
-  // A stage placed as loose CAD before bolt patterns were supported can be
-  // at an arbitrary angle or close to the edge. Keep the layout editable.
+  // A loose stage or offset holder can predate its multi-hole footprint.
+  // Preserve its position if anchoring would conflict with another part.
   const loose = migrated.map((p) => {
     const codes = p?.cad?.codes;
     if (
@@ -146,13 +147,13 @@ export function restoreBoard(saved) {
       !Array.isArray(codes) ||
       codes.length !== 1 ||
       Object.keys(p.cad).length !== 1 ||
-      !mounts[codes[0]]?.pattern
+      !(mounts[codes[0]]?.pattern || mounts[codes[0]]?.slot)
     )
       return p;
     return { ...p, cad: { codes, face: 0 } };
   });
   if (!validLayout(loose)) return [];
-  // Restore each valid pattern without disturbing any other stage on the bench.
+  // Restore each valid footprint without disturbing the rest of the bench.
   for (const [i, p] of migrated.entries()) {
     if (p !== loose[i] && fits(loose, p)) loose[i] = p;
   }
@@ -169,6 +170,15 @@ export function boardHoles(p) {
   });
 }
 
+function footprint(p) {
+  const holder = mounts[p.cad.codes[0]];
+  if (holder?.slot && p.cad.face === undefined && !tapAt(p.cad, 0)) {
+    const post = holder.sockets[0];
+    return [p, worldPoint(p, post.x, post.z)];
+  }
+  return boardHoles(p);
+}
+
 export function fits(layout, p) {
   if (!p.cad)
     return (
@@ -178,7 +188,7 @@ export function fits(layout, p) {
     );
   if (p.x % pitch !== 0 || p.y % pitch !== 0 || (boardPattern(p.cad) && p.angle % 90 !== 0))
     return false;
-  const holes = boardHoles(p);
+  const holes = footprint(p);
   if (
     holes.some(
       ({ x, y }) => x < pitch - limits.x || x > limits.x || y < pitch - limits.y || y > limits.y,
@@ -196,7 +206,7 @@ export function fits(layout, p) {
   return layout.every((q) => {
     if (q.id === p.id) return true;
     if (!q.cad) return Math.hypot(q.x - p.x, q.y - p.y) >= 75;
-    const [l, r, b, t] = occupied(boardHoles(q));
+    const [l, r, b, t] = occupied(footprint(q));
     return l - right >= pitch || left - r >= pitch || b - top >= pitch || bottom - t >= pitch;
   });
 }

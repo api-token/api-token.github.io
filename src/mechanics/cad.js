@@ -59,7 +59,9 @@ export function datum(part, info) {
   if (part.origin) return part.origin;
   const bore = info.bores.find(
     (b) =>
-      b.a[1] <= info.min[1] + 1.2 && Math.abs(b.a[1] - b.b[1]) > 3 && threads[part.base].bores.includes(b.d),
+      b.a[1] <= info.min[1] + 1.2 &&
+      Math.abs(b.a[1] - b.b[1]) > 3 &&
+      threads[part.base].bores.some((d) => Math.abs(d - b.d) < 0.001),
   );
   if (!bore) throw Error('Could not locate the mounting face.');
   return [bore.a[0], info.min[1], bore.a[2]];

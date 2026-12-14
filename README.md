@@ -20,6 +20,10 @@ Choose **Place on board**, **Snap to part** or **+** beside a result. Parts with
 2. Add **LMR1/M** directly to the post or put an **MS1/M** stage between them. Choose a different M4 hole on the stage in the inspector. The base stays fixed when the upper mount moves. **Detach** removes the top part. **Undo** restores it.
 3. Choose a **Simulated optical function** at the aperture. For a simple alignment exercise, use one mount as a laser and another as a detector. Turn the detector toward the source. Adjust **Insertion** and **Mount rotation** while watching the measured power.
 
+For a purely mechanical build, try **RSHT2/M → RS75/M → PH40/M → TR30/M → CP02/M**. The two **Insertion** controls adjust the pillar and the smaller post independently. A threaded **KM05/M** takes the M4 post stud. **POLARIS-K1** takes an M4 or #8 cap screw in place of the stud.
+
+With the local CAD library, **UPH40/M** anchors through its slot with the post 25 mm from the board screw. Holders that need a separate fork or table clamp stay loose while accepting a post. A single **KCB1C/M** cube flips to put its M6 tap on the board or its M4 tap on a metric TR post. The opposite tap stays available. Choosing mounting points manually fixes the orientation.
+
 ### Stack stages
 
 Choose **DTS25/M** from the tray and tap a free area of the board. Choose **RP01/M** and hover over the slide. The green preview aligns the four clearance holes with the M6 taps. Click to attach. Use the rotation selector to turn the upper stage without turning the slide. Add **TR30/M** at the center or **LMR1/M** on a side tap. The mounting-hole selector moves the upper part and everything attached to it.

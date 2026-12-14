@@ -57,7 +57,9 @@ function plate(root, mat, w, h, d, y, holes) {
     bevelSize: 0.14,
     curveSegments: 16,
   });
-  mesh(root, geo, mat, 0, y + 0.16, 0).rotation.x = -Math.PI / 2;
+  const m = mesh(root, geo, mat, 0, y + 0.16, 0);
+  m.rotation.x = -Math.PI / 2;
+  return m;
 }
 function knurl(root, y, z, r, d) {
   round(root, black, r, d, 0, y, z, true);
@@ -94,6 +96,57 @@ export function makePart(part, cad) {
     ];
     plate(root, silver, 6 * s, 6.5, 4 * s, -12.7, [...taps, ...bolts.map(([x, z]) => [x, z, 3.3])]);
     plate(root, silver, 6 * s, 6.2, 4 * s, -6.2, [...taps, ...bolts.map(([x, z]) => [x, z, 5.5])]);
+  } else if (kind === 'pillar' || kind === 'flexure') {
+    const sleeve = kind === 'flexure';
+    const r = sleeve ? 18.87 : part.diameter / 2;
+    const bottom = threads[part.base].diameter * 0.42;
+    const top = sleeve ? 12.75 : threads[part.sockets[0].type].diameter * 0.42;
+    const shoulder = sleeve ? l - d : l / 2;
+    turned(root, sleeve ? black : steel, [
+      [bottom, 0],
+      [r - 0.5, 0],
+      [r, 0.5],
+      [r, l - 0.5],
+      [r - 0.5, l],
+      [top, l],
+      [top, shoulder],
+      [bottom, shoulder],
+      [bottom, 0],
+    ]);
+    if (sleeve) {
+      const y = l - part.sockets[0].minimum;
+      round(root, steel, 3.5, 4, 0, y, r, true);
+      round(root, dark, 1.6, 0.2, 0, y, r + 2, true);
+    }
+  } else if (kind === 'upright') {
+    const { width, height, bore, style } = part;
+    const holes = bore ? [[0, height / 2 - h, bore / 2]] : [];
+    if (style === 'cage')
+      for (const x of [-15, 15]) for (const y of [-15, 15]) holes.push([x, y, 3.01]);
+    const upright = (material, z) => {
+      // The 0.14 mm bevel grows each edge of the extruded profile.
+      const m = plate(root, material, width - 0.28, d, height - 0.28, 0, holes);
+      m.rotation.x = 0;
+      m.position.set(0, height / 2, z - d / 2 + 0.16);
+    };
+    upright(black, 0);
+    if (style === 'kinematic') {
+      upright(steelBlue, d + 2);
+      const step = width * 0.35;
+      for (const sign of [-1, 1]) {
+        round(root, steel, width * 0.045, d, sign * step, height / 2 + sign * step, -d, true);
+        round(
+          root,
+          steelBlue,
+          width * 0.105,
+          d * 0.55,
+          sign * step,
+          height / 2 + sign * step,
+          -d * 1.4,
+          true,
+        );
+      }
+    }
   } else if (kind === 'holder') {
     turned(root, black, [
       [2.6, 0],

@@ -1,6 +1,7 @@
 import { library } from '../mechanics/library.js';
 import { benchCatalog, readBenchModel } from './models.js';
 import { catalogTap, matchesModel, mountingPoints } from './mountingPoints.js';
+import { cubeTaps } from './postMounts.js';
 import { datum } from '../mechanics/cad.js';
 import {
   mounts,
@@ -11,11 +12,13 @@ import {
   stack,
   tapAt,
   boardPattern,
+  forBoard,
   deckCode,
   looseMount,
   attach,
   detachTop,
   onBoard,
+  looseOnly,
 } from './mounts.js';
 import { makePart, parts } from './layout.js';
 import { createPreview } from './preview.js';
@@ -47,13 +50,31 @@ const name = (code) =>
 const available = (cad) => cad.codes.every((c) => catalog.has(c));
 const group = (code) => catalog.get(code)?.category;
 
+function describeJoint(profile, tap) {
+  if (tap?.reversible && tap.exit)
+    return tap.type === tap.exit.type
+      ? tap.type + ' on both faces'
+      : tap.type + ' / ' + tap.exit.type + ' · snaps on either face';
+  if (tap)
+    return (
+      tap.type + ' bottom' + (tap.exit ? ' · ' + tap.exit.type + ' top' : '') + ' · Check drawing'
+    );
+  if (profile?.pattern) return '4 clearance holes · ' + profile.pattern.spacing + ' mm square';
+  if (profile?.slot) return 'M6 / ¼-20 slot · post offset 25 mm';
+  if (profile?.base) return profile.base + ' bottom';
+  if (profile?.postOnly) return 'M4 / #8 clearance · fits a ½″ post';
+  if (profile?.clearance) return 'M4 / #8 clearance';
+  if (profile?.kind === 'holder') return profile.sockets[0].label + ' · separate table clamp';
+  return '';
+}
+
 export function createCatalog(models, refresh, current, place, replace) {
   const tray = ['PH40/M', 'TR30/M', 'LMR1/M', 'DTS25/M', 'RP01/M', 'MS1/M'];
   const dialog = $('partsDialog');
   const field = $('partQuery');
   const attachButton = $('attachPreview');
   const rows = $('partResults');
-  const definitions = new Map();
+  let definitions = new Map(cubeTaps);
   const hardware = (code) => {
     const cad = { codes: [code] };
     if (definitions.get(code)) cad.taps = [definitions.get(code)];
@@ -109,17 +130,7 @@ export function createCatalog(models, refresh, current, place, replace) {
     const base = current();
     const child = hardware(code);
     const tap = definitions.get(code);
-    const profile = mounts[code];
-    const pattern = profile?.pattern;
-    $('previewJoint').textContent = tap
-      ? tap.type + ' bottom' + (tap.exit ? ' · ' + tap.exit.type + ' top' : '') + ' · Check drawing'
-      : pattern
-        ? '4 clearance holes · ' + pattern.spacing + ' mm square'
-        : profile?.base
-          ? profile.base + ' bottom'
-          : profile?.clearance
-            ? 'M4 / #8 clearance'
-            : '';
+    $('previewJoint').textContent = describeJoint(mounts[code], tap);
     if (model && tap) preview.mark([tap, tap.exit]);
     const canAttach = base && attach(base, child);
     attachButton.hidden = !canAttach;
@@ -134,11 +145,11 @@ export function createCatalog(models, refresh, current, place, replace) {
     edit.hidden = !model || !!mounts[code] || code === deckCode;
     edit.textContent = definitions.get(code) ? 'Edit mounting points' : 'Set mounting points';
     edit.onclick = () => configure(model);
-    $('placePreview').textContent = onBoard(child.cad)
+    $('placePreview').textContent = onBoard(forBoard(child.cad))
       ? 'Place on board'
-      : mounts[code] || child.cad.taps
-        ? 'Snap to part'
-        : 'Set down loose';
+      : looseOnly(child.cad)
+        ? 'Set down loose'
+        : 'Snap to part';
   }
   const preview = createPreview(models, showActions);
   dialog.addEventListener('close', () => {
@@ -148,7 +159,7 @@ export function createCatalog(models, refresh, current, place, replace) {
 
   function addPart(code) {
     dialog.close();
-    place(looseMount(hardware(code).cad));
+    place(looseMount(forBoard(hardware(code).cad)));
   }
   function updateTray() {
     $('libraryCount').textContent = catalog.size.toLocaleString('en-US');
@@ -233,7 +244,7 @@ export function createCatalog(models, refresh, current, place, replace) {
           $('cadStatus').textContent = code + ' · saved mounting points do not match this model.';
           return;
         }
-        if (tap.point && !definitions.has(code)) definitions.set(code, tap);
+        if (tap.point && !mounts[code] && !definitions.has(code)) definitions.set(code, tap);
       }
     }
     for (const code of needed) register(code, models.get(code));
@@ -397,7 +408,7 @@ export function createCatalog(models, refresh, current, place, replace) {
     pending.clear();
     catalog = benchCatalog();
     availableCategories = new Set([...catalog.values()].map((entry) => entry.category));
-    definitions.clear();
+    definitions = new Map(cubeTaps);
     errors.clear();
     for (const model of models.values()) model.geometry.dispose();
     models.clear();
@@ -433,7 +444,7 @@ export function createCatalog(models, refresh, current, place, replace) {
       box.append(select);
     }
     const { codes } = p.cad;
-    const { items, top, opening, center, maxDepth } = stack(p.cad);
+    const { items, top, opening, center } = stack(p.cad);
     const apply = (cad, type = p.type) => {
       const { id, x, y, angle } = p;
       const next = p.type === type ? { ...p } : makePart(id, type, x, y, { angle });
@@ -448,9 +459,11 @@ export function createCatalog(models, refresh, current, place, replace) {
     note(
       boardPattern(p.cad)
         ? 'Anchored · 4 × M6 on the 25 mm grid'
-        : onBoard(p.cad)
-          ? 'M6 · anchored at board hole'
-          : 'Loose on board · no matching M6 base',
+        : items[0].part?.slot
+          ? 'Anchored · M6 through slot · post offset 25 mm'
+          : onBoard(p.cad)
+            ? 'M6 · anchored at board hole'
+            : 'Loose on board · no matching M6 base',
     );
     const model = models.get(top.code);
     const options = !top.part?.sockets.length
@@ -480,8 +493,15 @@ export function createCatalog(models, refresh, current, place, replace) {
       const child = codes[i + 1];
       const tap = tapAt(p.cad, i + 1);
       const pair = connection(item.part, child, tap, p.cad.ports?.[i]);
-      if (pair.holes) note(item.code + ' → ' + child + ' · ' + pair.screw);
-      if (items[i + 1].part?.kind === 'stage' || tap?.point) {
+      const upper = items[i + 1];
+      if (pair.holes || upper.part?.clearance || upper.part?.slot)
+        note(item.code + ' → ' + child + ' · ' + pair.screw);
+      if (
+        upper.part?.kind === 'stage' ||
+        upper.part?.slot ||
+        (upper.part?.kind === 'mount' && upper.part.center == null) ||
+        tap?.point
+      ) {
         const step = pair.holes ? 90 : 45;
         const angles = Array.from({ length: 360 / step + 1 }, (_, i) => i * step - 180);
         choice(
@@ -518,16 +538,16 @@ export function createCatalog(models, refresh, current, place, replace) {
       );
     }
     const tap = tapAt(p.cad, codes.length - 1);
+    if (codes.length === 1 && !opening) {
+      const holder = hardware('PH40/M');
+      // apply() keeps the original base angle, so the new joint starts at zero.
+      const withPost = (post) => attach(attach(holder, hardware(post)), { ...p, angle: 0 });
+      const mounted = withPost('TR30/M') ?? withPost('TR2');
+      if (mounted && available(mounted.cad)) action('Add holder & post', () => apply(mounted.cad));
+    }
     if (tap) {
       note('Bottom · ' + tap.type + (tap.exit ? '  /  Top · ' + tap.exit.type : ''));
-      if (codes.length === 1) {
-        if (['M4', '8-32'].includes(tap.type)) {
-          const post = tap.type === 'M4' ? 'TR30/M' : 'TR2';
-          const base = hardware('PH40/M');
-          const mounted = attach(attach(base, hardware(post)), p);
-          if (mounted && available(mounted.cad))
-            action('Add holder & post', () => apply(mounted.cad));
-        }
+      if (codes.length === 1 && !mounts[top.code]) {
         action('Clear mounting points', () => {
           definitions.set(top.code, null);
           apply({ codes });
@@ -541,7 +561,18 @@ export function createCatalog(models, refresh, current, place, replace) {
         (v) => apply({ codes, face: +v }),
       );
     }
-    if (p.cad.face !== undefined && mounts[top.code] && mounts[top.code].kind !== 'board') {
+    if (codes.length === 1 && cubeTaps.has(top.code) && !tap?.reversible) {
+      action('Use standard mounting points', () => {
+        const standard = cubeTaps.get(top.code);
+        definitions.set(top.code, standard);
+        apply(forBoard({ codes, taps: [standard] }));
+      });
+    } else if (
+      codes.length === 1 &&
+      (tap || p.cad.face !== undefined) &&
+      mounts[top.code] &&
+      mounts[top.code].kind !== 'board'
+    ) {
       action('Use standard mounting points', () => apply({ codes }));
     }
     if (model && !mounts[top.code] && top.code !== deckCode) {
@@ -553,19 +584,28 @@ export function createCatalog(models, refresh, current, place, replace) {
         configure(model, p);
       });
     }
-    if (maxDepth) {
+    const clamps = items.filter((item) => item.insertion);
+    for (const item of clamps) {
+      const { minimum, maximum, depth } = item.insertion;
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = 'number';
-      input.min = 10;
-      input.max = maxDepth;
+      input.min = minimum;
+      input.max = maximum;
       input.step = 'any';
-      input.value = p.cad.depth ?? maxDepth;
+      input.value = depth;
       input.onchange = () => {
-        if (input.value && input.validity.valid) apply({ ...p.cad, depth: input.valueAsNumber });
-        else input.value = p.cad.depth ?? maxDepth;
+        if (!input.value || !input.validity.valid) {
+          input.value = depth;
+          return;
+        }
+        const { depth: legacy, ...cad } = p.cad;
+        const depths = items
+          .slice(1)
+          .map((part) => (part === item ? input.valueAsNumber : (part.insertion?.depth ?? null)));
+        apply({ ...cad, depths });
       };
-      label.append('Insertion (mm)', input);
+      label.append((clamps.length > 1 ? item.code + ' · ' : '') + 'Insertion (mm)', input);
       box.append(label);
     }
     if (opening) {

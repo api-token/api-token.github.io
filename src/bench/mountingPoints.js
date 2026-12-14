@@ -25,7 +25,7 @@ export function catalogTap(model) {
 }
 
 export function matchesModel(model, tap) {
-  if (!tap) return false;
+  if (!tap || model.illustrated) return false;
   const { info } = model;
   const matches = (hole) => {
     if (hole.index === undefined)
@@ -147,14 +147,17 @@ export function mountingPoints(model, initial, mark, save, cancel) {
       };
     }
     refresh();
-    if (previous)
-      select.value =
-        previous.index === undefined
-          ? 'manual'
-          : taps.findIndex(
-              (t) =>
-                t.index === previous.index && t.type === previous.type && t.side === previous.side,
-            );
+    if (previous) {
+      const index = taps.findIndex(
+        (t) =>
+          t.type === previous.type &&
+          t.side === previous.side &&
+          (previous.index !== undefined
+            ? t.index === previous.index
+            : t.axis === previous.axis && t.point.every((n, i) => n === previous.point[i])),
+      );
+      select.value = index === -1 ? 'manual' : index;
+    }
     return { group, select, refresh, read };
   }
   const bottom = picker('Bottom hole', initial);
