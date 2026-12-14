@@ -4,7 +4,8 @@ import { customPart } from '../mechanics/cad.js';
 import { gridMaterial } from '../mechanics/gridMaterial.js';
 import { matchesModel } from './mountingPoints.js';
 import { addOpticalHead } from './opticalHeads.js';
-import { stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
+import { motions } from './travel.js';
+import { applyItemPose, stack, deckCode, deckOrigin, pitch, tapAt } from './mounts.js';
 
 export const scale = 0.004;
 export const tableHeight = 1.006;
@@ -56,8 +57,9 @@ function imported(part, models, skip = 0) {
   const skipped = new Set();
   for (const [i, item] of items.entries()) {
     if (i < skip || (item === top && integrated)) continue;
-    const model = models.get(item.code);
+    const source = models.get(item.code);
     const tap = tapAt(part.cad, i);
+    const model = !tap && item.part && source?.articulated ? source.articulated : source;
     if (skipped.has(item.parentIndex) || (model && tap && !matchesModel(model, tap))) {
       skipped.add(i);
       continue;
@@ -65,7 +67,9 @@ function imported(part, models, skip = 0) {
     if (!model) continue;
     const { geometry, info, stage } = model;
     const kind = item.part?.kind;
-    const pieces = stage ? [stage.fixed, stage.carriage] : [geometry];
+    const pieces = stage
+      ? [stage.fixed, stage.carriage, ...stage.adjusters.map((a) => a.geometry)]
+      : [geometry];
     for (const piece of pieces) {
       const mesh = new THREE.Mesh(
         piece,
@@ -73,7 +77,7 @@ function imported(part, models, skip = 0) {
       );
       // Both halves of a stage and every copy in a rod pack belong to one item.
       mesh.userData.index = i;
-      mesh.userData.optic = item === top && !!part.type && part.type !== 'hardware';
+      mesh.userData.detailed = !!stage || (item === top && !!part.type && part.type !== 'hardware');
       mesh.castShadow = mesh.receiveShadow = true;
       if (tap) {
         const mount =
@@ -106,25 +110,22 @@ function imported(part, models, skip = 0) {
           mesh.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), rad(part.cad.yaw));
         mesh.position.applyQuaternion(mesh.quaternion);
       }
-      const up = new THREE.Vector3(0, 1, 0);
-      if (piece === stage?.carriage && item.travel) {
-        const { x = 0, y = 0, z = 0, yaw = 0 } = item.travel;
-        mesh.rotateOnWorldAxis(up, rad(yaw));
-        mesh.position.applyAxisAngle(up, rad(yaw)).add(new THREE.Vector3(x, y, z));
-      }
-      if (item.angle) {
-        mesh.rotateOnWorldAxis(up, rad(item.angle));
-        mesh.position.applyAxisAngle(up, rad(item.angle));
-      }
-      mesh.position.x += item.x;
-      mesh.position.y += item.y;
-      mesh.position.z += item.z;
+      const screw = stage?.adjusters.find((a) => a.geometry === piece);
+      const carriage = piece === stage?.carriage;
+      if (screw) {
+        mesh.userData.adjuster = screw.axis;
+        screw.pose(mesh, item.travel);
+      } else if (carriage) {
+        mesh.userData.adjuster = motions(item.code)[0]?.axis;
+      } else if (item.insertion) mesh.userData.adjuster = 'depth';
+      if (carriage) stage.swing?.(mesh, item.travel);
+      applyItemPose(mesh, item, carriage);
       if (item.part?.pack && item.part.cage) {
         const { holes, y } = item.part.cage;
         for (const hole of holes) {
           const copy = mesh.clone();
           copy.position.add(
-            new THREE.Vector3(0, hole.y - y, hole.z).applyAxisAngle(up, rad(item.angle)),
+            new THREE.Vector3(0, hole.y - y, hole.z).applyQuaternion(item.rotation),
           );
           group.add(copy);
         }
@@ -247,7 +248,10 @@ export function createBoard(room, models) {
     for (const mesh of mounted.get(id)?.children ?? []) {
       if (mesh.userData.index !== index) continue;
       highlighted.set(mesh, mesh.material);
-      mesh.material = mesh.userData.optic ? focusedFinish(mesh.material) : focusMaterial;
+      mesh.material =
+        mesh.userData.optic || mesh.userData.detailed
+          ? focusedFinish(mesh.material)
+          : focusMaterial;
     }
   }
 

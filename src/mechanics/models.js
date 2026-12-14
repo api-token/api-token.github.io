@@ -86,9 +86,28 @@ function knurl(root, y, z, r, d) {
   }
 }
 
+function stageKnob(root, drive, shaft, z, r, d) {
+  const first = root.children.length;
+  const { y } = shaft.position;
+  knurl(root, y, z, r, d);
+  if (!drive) return;
+  // A single index across the knurl and end face makes the spin visible
+  // from above as well as along the screw.
+  mesh(root, new THREE.BoxGeometry(1.2, 0.4, d), brass, 0, y + r, z);
+  mesh(root, new THREE.BoxGeometry(1.2, r * 0.7, 0.2), brass, 0, y + r * 0.65, z + d / 2);
+  shaft.userData.adjuster = { ...drive, y };
+  for (const m of root.children.slice(first)) m.userData.adjuster = shaft.userData.adjuster;
+}
+
+function rotationIndex(root, height, rim, baseEdge, baseHeight, x = 0) {
+  // A unique witness mark distinguishes quarter turns on symmetric plates.
+  carriage(mesh(root, new THREE.BoxGeometry(1.3, 0.15, 3), brass, x, height, rim - 1.6));
+  mesh(root, new THREE.BoxGeometry(1.3, 4, 0.4), brass, x, baseHeight - 2, baseEdge);
+}
+
 export function makePart(part, cad) {
   const root = new THREE.Group();
-  const { kind, length: l, depth: d, center: h } = part;
+  const { kind, length: l, depth: d, center: h, axes = [] } = part;
   if (cad) {
     const material = kind === 'board' ? silver : kind === 'post' ? steel : black;
     const m = mesh(root, cad.geometry, cad.material ?? material);
@@ -132,16 +151,29 @@ export function makePart(part, cad) {
       height * 0.42,
       bolts.map(([u, v]) => [u - x, v - z, 3.3]),
     );
-    layer(silver, 5, height * 0.42, height * 0.1, []);
+    // Leave room under the tilting edges of a goniometer.
+    const tilting = axes.some(({ axis }) => axis === 'pitch' || axis === 'roll');
+    const bottom = height * (tilting ? 0.6 : 0.52);
+    if (tilting)
+      round(root, silver, Math.min(w, depth) * 0.22, height * 0.2, x, height * 0.52, z);
+    else layer(silver, 5, height * 0.42, height * 0.1, []);
     carriage(
       layer(
         steelBlue,
         0,
-        height * 0.52,
-        height * 0.48,
+        bottom,
+        height - bottom,
         sockets.map((s) => [s.x - x, s.z - z, threads[s.type].diameter * 0.42]),
       ),
     );
+    if (axes.some(({ axis }) => axis === 'yaw'))
+      rotationIndex(root, height, z + depth / 2, z + depth / 2, height * 0.42, x);
+    const lift = axes.find(({ axis }) => axis === 'y');
+    if (lift) {
+      // Keep the raised platform connected to its foot throughout travel.
+      const stroke = lift.max + 1;
+      carriage(round(root, steel, depth * 0.3, stroke, x, bottom - stroke / 2, z));
+    }
   } else if (kind === 'fork') {
     // CF125 heel, screw slot and the two prongs that bear on the flange.
     for (const x of [-9, 9]) {
@@ -313,23 +345,22 @@ export function makePart(part, cad) {
       const m = plate(root, material, width - 2 * bevelSize, d, height - 2 * bevelSize, 0, holes);
       m.rotation.x = 0;
       m.position.set(0, height / 2, z - d / 2 + 0.16);
+      return m;
     };
     upright(black, 0);
     if (style === 'kinematic') {
-      upright(steelBlue, d + 2);
-      const step = width * 0.35;
+      carriage(upright(steelBlue, d + 2));
+      const arm = width * 0.35;
       for (const sign of [-1, 1]) {
-        round(root, steel, width * 0.045, d, sign * step, height / 2 + sign * step, -d, true);
-        round(
-          root,
-          steelBlue,
-          width * 0.105,
-          d * 0.55,
-          sign * step,
-          height / 2 + sign * step,
-          -d * 1.4,
-          true,
-        );
+        const x = sign * arm;
+        const y = height / 2 + x;
+        const adjuster = { axis: sign > 0 ? 'tip' : 'tilt', x, y, arm };
+        const r = width * 0.105;
+        for (const piece of [
+          round(root, brass, width * 0.045, d + 2, x, y, 1 - d / 2, true),
+          round(root, steelBlue, r, d * 0.55, x, y, -d * 1.4, true),
+          mesh(root, new THREE.BoxGeometry(r * 0.25, r, 0.2), silver, x, y + r / 2, -d * 1.675),
+        ]) piece.userData.adjuster = adjuster;
       }
     }
   } else if (kind === 'holder') {
@@ -377,7 +408,8 @@ export function makePart(part, cad) {
       carriage(round(root, steel, r, 1, 0, height - 1.5, 0));
       carriage(round(root, steelBlue, r, 1, 0, height - 0.5, 0));
       for (const [x, z, radius] of holes) carriage(round(root, dark, radius, 0.1, x, height, z));
-      for (let i = 0; i < 72; i++) {
+      rotationIndex(root, height, r, w / 2, height - 2);
+      for (let i = 1; i < 72; i++) {
         const angle = (i * Math.PI) / 36;
         const tick = mesh(root, new THREE.BoxGeometry(0.18, 0.05, i % 6 ? 1 : 2), silver,
           (r - 1.2) * Math.sin(angle), height, (r - 1.2) * Math.cos(angle));
@@ -388,8 +420,12 @@ export function makePart(part, cad) {
       plate(root, black, w, 7, length, 0, bolts);
       plate(root, silver, w - 12, 3, length, 7, []);
       carriage(plate(root, steelBlue, w - 0.3, 10, length, 10, holes));
-      round(root, steel, 3, 12, 0, 8, length / 2 + 6, true);
-      knurl(root, 8, length / 2 + 16, 7, 12);
+      const [drive] = axes;
+      // Clear the base at full retraction and keep the shaft engaged at
+      // full extension, including on the longer DTS50.
+      const edge = length / 2, extension = drive?.max ?? 8;
+      const shaft = round(root, steel, 2, extension * 2 + 4, 0, 8, edge + 1, true);
+      stageKnob(root, drive, shaft, edge + extension + 8, 7, 12);
     }
   } else if (kind === 'stage') {
     plate(root, black, 29.7, 7.6, 29.7, 0, [[0, 0, 1.65]]);
@@ -407,8 +443,8 @@ export function makePart(part, cad) {
     );
     mesh(root, new RoundedBoxGeometry(14, 11, 8, 2, 0.5), black, 0, 6, 19);
     round(root, brass, 3.6, 6, 0, 6, 25, true);
-    round(root, steel, 2.3, 12, 0, 6, 32, true);
-    knurl(root, 6, 39, 5, 9);
+    const shaft = round(root, steel, 2.3, 12, 0, 6, axes.length ? 30 : 32, true);
+    stageKnob(root, axes[0], shaft, 39, 5, 9);
   } else if (kind === 'mount') {
     const r = part.diameter / 2,
       a = part.aperture / 2 - 0.75;

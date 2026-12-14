@@ -3,10 +3,11 @@ import { catalog as files, readModel } from '../mechanics/library.js';
 import { makePart } from '../mechanics/models.js';
 import { mounts } from './mounts.js';
 import { stageMounts } from './stageMounts.js';
+import { motions } from './travel.js';
 import { categorize } from './categories.js';
 
 // The public site can assemble the common hardware without distributing
-// STEP files. Local meshes always take precedence over these illustrations.
+// STEP files. Catalog previews prefer local meshes.
 const illustrated = new Map();
 for (const [code, part] of Object.entries(mounts)) {
   if (
@@ -156,12 +157,25 @@ export function previewRotation({ info: { code }, illustrated }) {
 
 export async function readBenchModel(code, options) {
   if (files.has(code) || !illustrated.has(code)) return readModel(code, options);
+  return illustratedModel(code);
+}
+
+// STEP imports have a single rigid mesh. Keep it for the catalog preview,
+// and use the articulated model on the bench when the SKU has one.
+export function prepareArticulation(code, model) {
+  if (model.illustrated || !illustrated.has(code) || !motions(code).length) return;
+  model.articulated = illustratedModel(code);
+  model.geometry.addEventListener('dispose', () => model.articulated.geometry.dispose());
+}
+
+function illustratedModel(code) {
   const part = mounts[code];
-  const root = makePart(illustrated.get(code));
+  const axes = motions(code);
+  const root = makePart({ ...illustrated.get(code), axes });
   root.updateMatrixWorld();
   // Flatten the illustration once so it shares the single-mesh preview,
   // picking and disposal path used for imported models. A stage also keeps
-  // its carriage separate so the bench can move it.
+  // its carriage and any illustrated drive screws separate for the bench.
   const v = new THREE.Vector3();
   function flatten(meshes) {
     const position = [],
@@ -184,15 +198,56 @@ export async function readBenchModel(code, options) {
     return geometry;
   }
   const geometry = flatten(root.children);
-  const moving = root.children.filter((mesh) => mesh.userData.carriage);
-  const stage = moving.length
-    ? {
-        fixed: flatten(root.children.filter((mesh) => !mesh.userData.carriage)),
-        carriage: flatten(moving),
-      }
-    : undefined;
-  if (stage)
-    geometry.addEventListener('dispose', () => Object.values(stage).forEach((g) => g.dispose()));
+  let stage;
+  if (axes.length) {
+    const fixed = [],
+      moving = [],
+      screws = new Map();
+    for (const mesh of root.children) {
+      const { carriage, adjuster } = mesh.userData;
+      if (adjuster) {
+        if (!screws.has(adjuster)) screws.set(adjuster, []);
+        screws.get(adjuster).push(mesh);
+      } else (carriage ? moving : fixed).push(mesh);
+    }
+    const adjusters = Array.from(screws, ([{ axis, x = 0, y, min, max, arm }, meshes]) => ({
+      axis,
+      geometry: flatten(meshes),
+      pose(mesh, travel) {
+        const value = travel?.[axis] ?? 0;
+        const advance = arm ? -2 * x * Math.tan(THREE.MathUtils.degToRad(value)) : value;
+        const spin = arm
+          ? (2 * Math.PI * advance) / (25.4 / 80)
+          : (3 * Math.PI * advance) / (max - min);
+        mesh
+          .translateX(x)
+          .translateY(y)
+          .rotateZ(spin)
+          .translateY(-y)
+          .translateX(-x)
+          .translateZ(advance);
+      },
+    }));
+    stage = { fixed: flatten(fixed), carriage: flatten(moving), adjusters };
+    const profile = illustrated.get(code);
+    if (profile.style === 'kinematic') {
+      const arm = profile.width * 0.35;
+      const pivot = new THREE.Vector3(arm, profile.height / 2 - arm, 1);
+      stage.swing = (mesh, { tip = 0, tilt = 0 } = {}) => {
+        const rotation = new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(-THREE.MathUtils.degToRad(tip), THREE.MathUtils.degToRad(tilt), 0, 'YXZ'),
+        );
+        const shift = pivot.clone().negate().applyQuaternion(rotation).add(pivot);
+        mesh.position.add(shift.applyQuaternion(mesh.quaternion));
+        mesh.quaternion.multiply(rotation);
+      };
+    }
+    geometry.addEventListener('dispose', () => {
+      stage.fixed.dispose();
+      stage.carriage.dispose();
+      for (const screw of adjusters) screw.geometry.dispose();
+    });
+  }
   for (const mesh of root.children) mesh.geometry.dispose();
   const { min, max } = geometry.boundingBox;
   return {

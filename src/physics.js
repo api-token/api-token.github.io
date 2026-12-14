@@ -20,8 +20,6 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 const intensity = ([pr, pi, sr, si]) => pr * pr + pi * pi + sr * sr + si * si;
 const scale = (jones, factor) => jones.map((value) => value * factor);
 const flipS = ([pr, pi, sr, si]) => [pr, pi, -sr, -si];
-const onlyP = ([pr, pi]) => [pr, pi, 0, 0];
-const onlyS = ([, , sr, si]) => [0, 0, sr, si];
 
 function shiftPhase([pr, pi, sr, si], radians) {
   const c = Math.cos(radians),
@@ -74,7 +72,8 @@ function retard([pr, pi, sr, si], angle, phase) {
 }
 
 // The axis is fixed to the part, so a ray travelling against the normal sees it mirrored.
-const seenAxis = (part, dn) => Math.sign(dn) * part.axis * RADIANS;
+const seenAxis = (part, dn = 1) =>
+  Math.sign(dn) * ((part.axis ?? 0) * RADIANS + (part.frame?.roll ?? 0));
 
 const pass = (ray, jones = ray.jones) => ({ dx: ray.dx, dy: ray.dy, dz: ray.dz, jones });
 
@@ -116,10 +115,11 @@ const optics = {
       ),
     ];
   },
-  pbs: (ray, element, dn) => [
-    pass(ray, onlyP(ray.jones)),
-    reflect(ray, element, dn, flipS(onlyS(ray.jones))),
-  ],
+  pbs: (ray, element, dn) => {
+    const p = polarize(ray.jones, seenAxis(element.part, dn));
+    const s = ray.jones.map((value, i) => value - p[i]);
+    return [pass(ray, p), reflect(ray, element, dn, flipS(s))];
+  },
   polarizer: (ray, element, dn) => [pass(ray, polarize(ray.jones, seenAxis(element.part, dn)))],
   quarter: (ray, element, dn) => [
     pass(ray, retard(ray.jones, seenAxis(element.part, dn), Math.PI / 2)),
@@ -127,24 +127,31 @@ const optics = {
   half: (ray, element, dn) => [pass(ray, retard(ray.jones, seenAxis(element.part, dn), Math.PI))],
 };
 
-function place(part) {
-  if (!Object.hasOwn(optics, part.type)) throw new TypeError(`Unknown part type: ${part.type}`);
+function freeFrame(part) {
   const mirror = part.type === 'mirror';
   const angle = (part.angle + (mirror ? part.tilt ?? 0 : 0)) * RADIANS;
   const tip = (mirror ? part.tip ?? 0 : 0) * RADIANS;
   const c = Math.cos(angle);
   const s = Math.sin(angle);
+  return {
+    nx: c * Math.cos(tip),
+    ny: s * Math.cos(tip),
+    nz: Math.sin(tip),
+    ux: -s,
+    uy: c,
+    uz: 0,
+  };
+}
+
+function place(part) {
+  if (!Object.hasOwn(optics, part.type)) throw new TypeError(`Unknown part type: ${part.type}`);
   const aperture = part.clearDiameter ?? APERTURE;
   return {
     part,
     x: part.x,
     y: part.y,
     z: part.height ?? 76,
-    nx: c * Math.cos(tip),
-    ny: s * Math.cos(tip),
-    nz: Math.sin(tip),
-    ux: -s,
-    uy: c,
+    ...(part.frame ?? freeFrame(part)),
     radius: (part.outerDiameter ?? MOUNT) / 2,
     clear: (part.type === 'iris' ? clamp(part.opening, 0, aperture) : aperture) / 2,
     incident: 0,
@@ -199,7 +206,7 @@ function propagate(elements, source, displayPower, result, wavelength, board) {
     const x = ray.x + reach * ray.dx;
     const y = ray.y + reach * ray.dy;
     const z = ray.z + reach * ray.dz;
-    const hitU = hit ? (x - hit.x) * hit.ux + (y - hit.y) * hit.uy : 0;
+    const hitU = hit ? (x - hit.x) * hit.ux + (y - hit.y) * hit.uy + (z - hit.z) * hit.uz : 0;
     const detector = hit?.part.type === 'detector';
     const back = (detector || hit?.part.type === 'mirror') && hitDn > 0;
     const blocked = hit && (back || hit.clear === 0 || radiusSquared > (hit.clear + EPSILON) ** 2);
@@ -266,10 +273,10 @@ export function trace(parts, board = BOARD) {
   const stride = (SAMPLES - 1) / (SHOWN - 1);
 
   for (const laser of elements) {
-    const { power, axis, width } = laser.part;
+    const { power, width } = laser.part;
     if (laser.part.type !== 'laser' || !(power > 0)) continue;
     const span = clamp(width, 0, Math.min(APERTURE, laser.clear * 2));
-    const polarization = axis * RADIANS;
+    const polarization = seenAxis(laser.part);
     for (let i = 0; i < SAMPLES; i++) {
       const offset = (i / (SAMPLES - 1) - 0.5) * span;
       const weight = i === 0 || i === SAMPLES - 1 ? 0.5 : 1;
@@ -278,12 +285,12 @@ export function trace(parts, board = BOARD) {
         path: 0,
         splitters: [],
         round: 0,
-        x: laser.x - offset * laser.ny,
-        y: laser.y + offset * laser.nx,
-        z: laser.z,
+        x: laser.x + offset * laser.ux,
+        y: laser.y + offset * laser.uy,
+        z: laser.z + offset * laser.uz,
         dx: laser.nx,
         dy: laser.ny,
-        dz: 0,
+        dz: laser.nz,
         jones: [amplitude * Math.cos(polarization), 0, amplitude * Math.sin(polarization), 0],
       };
       propagate(elements, source, i % stride === 0 ? power : 0, result, laser.part.wavelength, board);

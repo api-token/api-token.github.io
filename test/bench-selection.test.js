@@ -25,8 +25,9 @@ test('picking a stack returns the visible component and excludes a whole assembl
   board.update([part, { ...part, id: 2, y: 100 }], []);
   for (const [index, height] of [15, 48, 79].entries()) {
     const ray = fromFront(0, height);
-    assert.deepEqual(board.pick(ray), { id: 1, index });
-    assert.deepEqual(board.pick(ray, 1), { id: 2, index });
+    const handle = index === 1 ? { adjuster: 'depth' } : {};
+    assert.deepEqual(board.pick(ray), { id: 1, index, ...handle });
+    assert.deepEqual(board.pick(ray, 1), { id: 2, index, ...handle });
   }
   assert.equal(board.pick(fromFront(100, 48)), undefined);
 });
@@ -50,12 +51,12 @@ test('a stage highlights and frames both pieces without changing another compone
   const finishes = meshes.map((mesh) => mesh.material);
   const changed = () => meshes.flatMap((mesh, i) => (mesh.material === finishes[i] ? [] : [i]));
   board.focus(1, 0);
-  assert.deepEqual(changed(), [0, 1]);
+  assert.deepEqual(changed(), [0, 1, 2]);
   const box = board.bounds(1, 0);
   assert.ok(box.max.y <= board.bounds(1, 1).min.y + 1e-6);
   assert.ok(Math.abs(box.min.y - tableHeight) < 1e-6);
   board.focus(1, 1);
-  assert.deepEqual(changed(), [2, 3]);
+  assert.deepEqual(changed(), [3, 4]);
   board.focus();
   assert.deepEqual(changed(), []);
 });
