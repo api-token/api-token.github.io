@@ -1,11 +1,12 @@
 import os
+from itertools import pairwise
 from math import cos, pi, sin
 from pathlib import Path
 from random import Random
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 root = Path(__file__).resolve().parents[1]
 dest = root / "public" / "models"
@@ -13,15 +14,15 @@ rng = Random(21)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.world = bpy.data.worlds.new("Blue hour")
-scene.world.color = (0.05, 0.11, 0.23)
+scene.world.color = (0.085, 0.16, 0.36)
 geometry = {}
 surfaces = []
+glows = []
 obstacles = []
 
 
 def material(name, color, metal=0, rough=0.55, emit=0):
     mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
     shader = mat.node_tree.nodes.get("Principled BSDF")
     rgba = [c / 255 for c in bytes.fromhex(color)]
     rgba = [((v + 0.055) / 1.055) ** 2.4 for v in rgba] + [1]
@@ -35,26 +36,35 @@ def material(name, color, metal=0, rough=0.55, emit=0):
     return mat
 
 
-concrete = material("Concrete", "484951")
-floor = material("Basalt", "343842")
-stone = material("Stone", "67696d")
+plaster = material("Peacock plaster", "406368")
+walnut = material("Walnut", "794629")
+oak = material("Honey oak", "bf8150")
+teak = material("Teak", "a06542")
+wood = (walnut, oak, teak, material("Elm", "ae724e"), material("Chestnut", "955734"))
+green = material("Enamel", "20484a")
+velvet = material("Velvet", "266664", rough=0.93)
+linen = material("Flax", "ebc891", rough=0.9)
+clay = material("Terracotta", "b45739")
+rust = material("Russet", "a93f26", rough=0.88)
+gold = material("Saffron", "eda341")
+canvas = material("Cotton", "fff9ef")
 graphite = material("Graphite", "343940")
 black = material("Anodized", "20252b", 0.48, 0.36)
 rubber = material("Rubber", "121419")
-steel = material("Steel", "858b95", 0.8, 0.31)
+steel = material("Steel", "999ba5", 0.7, 0.48)
 silver = material("Alloy", "d2d5dc", 0.76, 0.26)
-brass = material("Brass", "db974f", 0.75, 0.3)
-copper = material("Copper", "aa6641", 0.55, 0.4)
-wood = material("Oak", "9d6846")
-paper = material("Vellum", "d1c4ab")
-red = material("Vermilion", "c6321b", 0.25)
+brass = material("Brass", "f1b965", 0.72, 0.32)
+bronze = material("Bronze", "ad6b36", 0.63, 0.38)
+paper = material("Vellum", "ecdaba")
 glass = material("Lens", "244768", 0.82, 0.12)
-warm = material("Tungsten", "ffce92", emit=4)
-white = material("Ceramic", "fff5e2", emit=2)
-signal = material("Ruby", "ff2008", emit=5)
+warm = material("Filament", "ffaf55", emit=2.2)
+opal = material("Opaline", "ffc28e", emit=1.49)
 display = material("Fringes", "42100b", emit=1)
 screen = material("Readout", "102127", emit=1)
-leaf = material("Fern", "416355")
+leaves = [material("Jade", "346039"), material("Sage", "708c39"), material("Myrtle", "214836")]
+amber = (1, 0.48, 0.22)
+honey = (1, 0.65, 0.38)
+night = (0.21, 0.43, 1)
 
 
 def mesh(mat):
@@ -68,7 +78,9 @@ def block(mat, center, size, bevel=0, bake=False, angle=0):
     verts = bmesh.ops.create_cube(bm, size=1)["verts"]
     for v in verts:
         x, y, z = (a * b for a, b in zip(v.co, size))
-        v.co = Vector(center) + Vector((x * cos(angle) - y * sin(angle), y * cos(angle) + x * sin(angle), z))
+        v.co = Vector(center) + Vector(
+            (x * cos(angle) - y * sin(angle), y * cos(angle) + x * sin(angle), z)
+        )
     if bevel:
         bmesh.ops.bevel(
             bm,
@@ -79,14 +91,14 @@ def block(mat, center, size, bevel=0, bake=False, angle=0):
         )
     elif bake:
         for face in dict.fromkeys(f for v in verts for f in v.link_faces):
-            surfaces.append((mat, face))
+            surfaces.append((mat, face, None))
 
 
 def slab(mat, x, y, z, w, d, h):
     block(mat, (x, y, z), (w, d, h), bake=True)
 
 
-def shaft(mat, a, b, r, sides=24, top=None):
+def shaft(mat, a, b, r, sides=16, top=None):
     bm = mesh(mat)
     a, b = Vector(a), Vector(b)
     axis = b - a
@@ -98,24 +110,24 @@ def shaft(mat, a, b, r, sides=24, top=None):
         v.co = (a + b) / 2 + rot @ v.co
 
 
-def post(mat, x, y, bottom, height, r, sides=24):
+def post(mat, x, y, bottom, height, r, sides=16):
     shaft(mat, (x, y, bottom), (x, y, bottom + height), r, sides)
 
 
-def torus(mat, center, radius, tube, vertical=False, count=64):
+def torus(mat, center, radius, tube, vertical=False, count=36):
     bm = mesh(mat)
     loops = []
     for i in range(count):
         ring = []
-        for j in range(8):
-            a, b = 2 * pi * i / count, 2 * pi * j / 8
+        for j in range(6):
+            a, b = 2 * pi * i / count, 2 * pi * j / 6
             r = radius + tube * cos(b)
             x, y, z = r * cos(a), r * sin(a), tube * sin(b)
             ring.append(bm.verts.new(Vector(center) + Vector((x, -z, y) if vertical else (x, y, z))))
         loops.append(ring)
     for i, row in enumerate(loops):
         prev = loops[i - 1]
-        for j in range(8):
+        for j in range(6):
             bm.faces.new((prev[j - 1], row[j - 1], row[j], prev[j]))
 
 
@@ -131,121 +143,191 @@ def light(pos, target, power, color, width, length=None):
 
 
 def obstacle(x, y, w, d):
-    obstacles.append([x - w / 2, -y - d / 2, x + w / 2, -y + d / 2])
+    bounds = [x - w / 2, -y - d / 2, x + w / 2, -y + d / 2]
+    obstacles.append(bounds)
+    return bounds
+
+
+def panel(mat, origin, across, up, print_rect=None):
+    """One-sided surface, with optional print coordinates in finishes.webp."""
+    bm = mesh(mat)
+    o, u, v = map(Vector, (origin, across, up))
+    face = bm.faces.new([bm.verts.new(p) for p in (o, o + u, o + u + v, o + v)])
+    surfaces.append((mat, face, print_rect))
+
+
+def globe(mat, center, r, rings=10, sides=20):
+    bm = mesh(mat)
+    verts = bmesh.ops.create_uvsphere(bm, u_segments=sides, v_segments=rings, radius=r)["verts"]
+    for v in verts:
+        v.co += Vector(center)
+        for face in v.link_faces:
+            face.smooth = True
+
+
+def lamp(x, y, z, r, power):
+    globe(opal, (x, y, z), r)
+    glows.append([x, z, -y, r])
+    for side in (-1, 1):
+        light((x, y, z + side * (r + 0.015)), (x, y, z + side), power, amber, 1.9 * r)
 
 
 def architecture():
-    for i in range(8):
-        for j in range(8):
-            slab(floor, i * 1.5 - 5.25, j * 1.5 - 5.25, -0.05, 1.495, 1.495, 0.10)
-    block(rubber, (0, 0, -0.13), (12, 12, 0.08))
-    for i in range(8):
-        x = i * 1.5 - 5.25
-        slab(graphite, x, 0, 4.88, 1.48, 12, 0.16)
-        slab(concrete, x, -6, 2.4, 1.493, 0.18, 4.8)
-        block(black, (x - 0.75, 0, 4.68), (0.11, 12, 0.25))
-    for side in [-1, 1]:
+    # Lay individual boards so the seams follow the staggered joints.
+    block(rubber, (0, 0, -0.054), (12, 12, 0.1))
+    for i in range(48):
+        x = -6
+        while x < 5.99:
+            w = min(6 - x, rng.uniform(1.1 if x == -6 else 2.4, 4.3))
+            panel(rng.choice(wood[1:]), (x, i * 0.25 - 6, 0), (w - 0.005, 0, 0), (0, 0.245, 0))
+            x += w
+    panel(teak, (-6, 6, 4.66), (12, 0, 0), (0, -12, 0))
+    for i in range(25):
+        block(walnut, (-6 + i * 0.5, 0, 4.65), (0.018, 12, 0.03))
+    for y in (-5.67, -3, 0, 3, 5.67):
+        slab(walnut, 0, y, 4.49, 12, 0.23, 0.32)
+        slab(teak, 0, y, 4.325, 12, 0.29, 0.055)
+    for side in (-1, 1):
         obstacle(6.1 * side, 0, 0.4, 13)
         obstacle(0, 6.1 * side, 13, 0.4)
-        for y in [-5.6, -3, 0, 3, 5.6]:
-            block(black, (side * 3, y, 4.46), (6, 0.16, 0.34))
-            block(steel, (side * 3, y, 4.29), (6, 0.23, 0.026))
-        for i in range(3):
-            x = side * (4.4 + i * 0.17)
-            shaft(steel, (x, -6, 4.15), (x, 6, 4.15), 0.059)
-        for y in (-4.2, 0, 4.2):
-            block(black, (side * 3.7, y, 4.08), (0.18, 2.9, 0.13))
-            block(warm, (side * 3.7, y, 4), (0.085, 2.78, 0.025))
-            light((side * 3.7, y, 3.97), (side * 4.8, y, 0), 95, (1, 0.54, 0.27), 0.14, 2.7)
+        slab(walnut, side * 4.7, 0, 4.46, 0.21, 12, 0.39)
+        for y in (-4.4, -1.5, 1.5, 4.4):
+            light((side * 4.3, y, 4.04), (side * 4.8, y, 4.69), 33, amber, 0.45, 2.1)
 
-    for i in range(8):
-        slab(concrete, -6, i * 1.5 - 5.25, 2.4, 0.2, 1.494, 4.8)
-    for i in range(2):
-        slab(concrete, -5.25 + i * 1.5, 6, 2.4, 1.49, 0.25, 4.8)
+    panel(plaster, (5.91, -5.91, 0), (-11.82, 0, 0), (0, 0, 4.66))
+    panel(plaster, (-5.91, -6, 0), (0, 12, 0), (0, 0, 4.66))
+    panel(plaster, (-6, 5.91, 0), (3, 0, 0), (0, 0, 4.66))
+    panel(plaster, (5.91, -1.5, 0), (0, -4.5, 0), (0, 0, 4.66))
+    for z, h, m in ((0.44, 0.88, walnut), (0.88, 0.07, oak), (0.1, 0.19, teak), (4.2, 0.32, walnut)):
+        slab(m, 0, -5.86, z, 11.8, 0.14, h)
+        slab(m, -5.86, 0, z, 0.14, 11.8, h)
+        slab(m, 5.86, -3.7, z, 0.14, 4.45, h)
+    for i in range(25):
+        block(teak, (-5.76 + i * 0.48, -5.779, 0.5), (0.04, 0.04, 0.68))
+        block(teak, (-5.779, -5.76 + i * 0.48, 0.5), (0.04, 0.04, 0.68))
+    for x in (-3, -0.8, 1.4, 3.6, 5.8):
+        slab(walnut, x, 5.85, 2.3, 0.15, 0.26, 4.6)
+        block(bronze, (x, 5.71, 2.3), (0.029, 0.023, 4.6))
+    for y in (-1.5, 0.325, 2.15, 3.975, 5.8):
+        slab(walnut, 5.85, y, 2.3, 0.26, 0.15, 4.6)
+        block(bronze, (5.71, y, 2.3), (0.023, 0.029, 4.6))
+    for z, h, m in ((0.3, 0.6, walnut), (4.315, 0.69, walnut), (0.61, 0.09, oak)):
+        d = 0.49 if z == 0.61 else 0.23
+        slab(m, 1.46, 5.83, z, 8.97, d, h)
+        slab(m, 5.83, 2.1, z, d, 7.34, h)
+    light((1.4, 6.18, 2.3), (0, 0, 0.5), 1060, night, 8, 3)
+    light((6.18, 2.4, 2.4), (0, 2, 0.3), 750, night, 6, 2.7)
+    for x in (-2.92, 5.35):
+        curtain(x, 5.45, False)
+    for y in (-1.51, 5.36):
+        curtain(5.46, y, True)
+
+
+def curtain(x, y, side):
+    obstacle(x, y, 0.3 if side else 0.76, 0.76 if side else 0.3)
+    # Gather the long folds at the tie, then let the hem flare over the sill.
+    rows = [(0.09, 0.46), (0.62, 0.39), (1.38, 0.23), (1.52, 0.21), (2.9, 0.4), (4.09, 0.5)]
+
+    def point(i, z, spread):
+        u = i / 16 - 1
+        v = sin(i * pi * 0.375) * 0.079 + u * u * 0.052
+        return Vector((x + v, y + u * spread, z) if side else (x + u * spread, y + v, z))
+
+    for (z, w), (top, wt) in pairwise(rows):
+        for i in range(32):
+            a, b = (point(j, z, w) for j in (i, i + 1))
+            c, d = (point(j, top, wt) for j in (i + 1, i))
+            bm = mesh(rust)
+            f = bm.faces.new([bm.verts.new(p) for p in (a, b, c, d)])
+            if side:
+                f.normal_flip()
+            surfaces.append((rust, f, None))
+    torus(brass, (x, y, 1.46), 0.205, 0.028)
+
+
+def chandelier():
+    # Brass orbits and opal planets, suspended clear of the view out the windows.
+    post(bronze, 0, 0, 4.2, 0.11, 0.36, 48)
+    post(brass, 0, 0, 3.48, 0.72, 0.038)
+    post(bronze, 0, 0, 3.39, 0.14, 0.12)
     for i in range(3):
-        slab(concrete, 6, -5.25 + i * 1.5, 2.4, 0.2, 1.494, 4.8)
-
-    for i in range(5):
-        x = -3 + i * 2.2
-        block(black, (x, 5.86, 2.4), (0.12, 0.2, 4.8))
-        block(steel, (x, 5.75, 2.4), (0.028, 0.02, 4.8))
-    for i in range(4):
-        block(black, (5.86, -1.5 + i * 1.85, 2.4), (0.2, 0.1, 4.8))
-    for z, height in ((0.27, 0.54), (4.38, 0.84), (3.48, 0.045), (0.96, 0.06)):
-        slab(graphite, 1.5, 5.95, z, 9, 0.22, height)
-        slab(graphite, 5.95, 2.25, z, 0.22, 7.5, height)
-    slab(wood, 1.5, 5.74, 0.56, 9, 0.39, 0.07)
-    slab(wood, 5.74, 2.25, 0.56, 0.39, 7.5, 0.07)
-    light((1.4, 6.2, 2.3), (0, 0, 0.55), 1040, (0.12, 0.35, 1), 8, 3)
-    light((6.2, 2.4, 2.4), (0, 2, 0.3), 780, (0.13, 0.38, 1), 6, 2.7)
-
-    for i in range(26):
-        slab(wood, -5.77, -5.8 + i * 0.13, 2.25, 0.17, 0.066, 4.5)
-    for i in range(24):
-        slab(wood, 5.8, -5.78 + i * 0.165, 2.2, 0.16, 0.095, 4.4)
-    for side in [-1, 1]:
-        slab(black, side * 5.78, -3.6, 0.13, 0.24, 4.6, 0.25)
-        block(warm, (side * 5.64, -3.6, 0.2), (0.02, 4.55, 0.022))
-        light((side * 5.5, -3.6, 0.28), (side * 5.9, -3.6, 0.02), 36, (1, 0.37, 0.13), 0.08, 4)
-    slab(black, 0, -5.78, 1.65, 2.98, 0.22, 3.3)
-    for side in [-1, 1]:
-        slab(graphite, side * 0.655, -5.63, 1.53, 1.28, 0.12, 3.05)
-        slab(black, side * 0.65, -5.55, 1.83, 1.05, 0.05, 0.56)
-        block(steel, (side * 0.29, -5.48, 1.12), (0.055, 0.09, 0.48), 0.012)
-        block(warm, (side * 1.43, -5.655, 1.64), (0.02, 0.03, 3.22))
-    block(signal, (0, -5.643, 3.18), (0.56, 0.06, 0.03))
-    obstacle(0, -5.8, 3, 0.65)
-    for i in range(42):
-        shaft(black, (-5.8, -5.46 + i * 0.27, 4.08), (-5.4, -5.46 + i * 0.27, 4.08), 0.032, 10)
-    for x in (-5.4, -5.55):
-        shaft(copper, (x, -5.9, 4.08), (x, 5.9, 4.08), 0.074)
-
-    for r, z, t, mat in [
-        (1.95, 3.32, 0.073, black),
-        (1.95, 3.253, 0.03, white),
-        (1.84, 3.32, 0.027, brass),
-        (1.95, 3.39, 0.018, steel),
+        a = i * 2 * pi / 3
+        x, y = 1.85 * cos(a), 1.85 * sin(a)
+        shaft(brass, (0, 0, 3.46), (x, y, 3.46), 0.019)
+        post(black, x, y, 3.46, 1.2, 0.009, 8)
+        post(brass, x, y, 3.41, 0.14, 0.043)
+    for r, z, t, m in [
+        (1.85, 3.46, 0.041, bronze),
+        (1.85, 3.421, 0.012, brass),
+        (1.85, 3.53, 0.012, brass),
+        (0.99, 3.46, 0.022, brass),
     ]:
-        torus(mat, (0, 0, z), r, t, count=128)
-    for i in range(8):
-        a = i * pi / 4
-        x, y = 1.95 * cos(a), 1.95 * sin(a)
-        post(black, x, y, 3.34, 1.46, 0.013, 8)
-        post(brass, x, y, 3.36, 0.12, 0.032)
-        light((x, y, 3.21), (x * 0.6, y * 0.6, 0), 43, (1, 0.78, 0.6), 0.9)
+        torus(m, (0, 0, z), r, t, count=96)
+    for i in range(6):
+        a = i * pi / 3 - 0.16
+        x, y = 1.85 * cos(a), 1.85 * sin(a)
+        r = 0.126 if i % 2 else 0.153
+        z = 3.225 if i % 2 else 3.094
+        post(brass, x, y, z, 3.46 - z, 0.016, 10)
+        post(bronze, x, y, z + r * 0.85, 0.064, r * 0.46)
+        post(brass, x, y, z - r - 0.024, 0.04, 0.024, 10)
+        lamp(x, y, z, r, 23)
+    lamp(0, 0, 3.16, 0.265, 55)
+    torus(bronze, (0, 0, 3.16), 0.265, 0.008, count=48)
+    post(brass, 0, 0, 2.864, 0.051, 0.045)
+    post(brass, 0, 0, 3.375, 0.071, 0.15)
+    light((0, 0, 2.79), (0, 0, 1), 172, (1, 0.84, 0.67), 3.4, 1.7)
 
 
 def bench():
-    obstacle(0, 0, 4.32, 2.04)
-    for x in (-1.64, 1.64):
-        for y in (-0.7, 0.7):
+    panel(canvas, (-3.38, -2.34, 0.012), (6.76, 0, 0), (0, 4.68, 0), (9, 553, 1246, 862))
+    for side in (-1, 1):
+        for i in range(98):
+            block(
+                linen, (side * 3.413, -2.3 + i * 0.0474, 0.008), (rng.uniform(0.06, 0.106), 0.024, 0.008)
+            )
+    # Same 48 x 24 grid and origin as the editor, at four times actual size.
+    bounds = obstacle(0.05, 0.05, 4.8, 2.4)
+    for x in (-1.79, 1.89):
+        for y in (-0.79, 0.89):
             for z, h, r, mat in [
                 (0, 0.08, 0.24, rubber),
-                (0.08, 0.58, 0.21, black),
+                (0.08, 0.58, 0.21, green),
+                (0.09, 0.045, 0.22, bronze),
+                (0.57, 0.065, 0.223, bronze),
                 (0.66, 0.03, 0.22, brass),
                 (0.69, 0.105, 0.176, steel),
             ]:
-                post(mat, x, y, z, h, r, 40)
-            for i in range(6):
-                post(steel, x, y, 0.15 + i * 0.07, 0.009, 0.214)
-        slab(graphite, x, 0, 0.35, 0.25, 1.3, 0.4)
-    slab(black, 0, 0, 0.75, 4.14, 1.94, 0.13)
-    slab(graphite, 0, 0, 0.87, 4.31, 2.02, 0.16)
-    slab(stone, 0, 0, 0.977, 4.32, 2.04, 0.054)
-    for y in (-1.017, 1.017):
-        block(steel, (0, y, 0.807), (4.3, 0.02, 0.021))
-        block(brass, (0, y, 0.942), (4.3, 0.02, 0.009))
-        for i in range(21):
-            x = i * 0.204 - 2.04
-            shaft(silver, (x, y - 0.01, 0.876), (x, y + 0.01, 0.876), 0.013, 10)
-    for i in range(43):
-        for j in range(21):
-            post(rubber, (i - 21) * 0.1, (j - 10) * 0.1, 1.004, 0.001, 0.011, 8)
-    for x in [-2.4, 2.4]:
-        for y in [-1.32, 1.32]:
-            block(paper, (x, y * 0.81, 0.003), (0.026, 0.52, 0.004))
-            block(paper, (x * 0.89, y, 0.003), (0.555, 0.026, 0.004))
+                post(mat, x, y, z, h, r, 28)
+            for z in (0.18, 0.23, 0.51):
+                post(brass, x, y, z, 0.012, 0.214, 28)
+        slab(walnut, x, 0.05, 0.39, 0.22, 1.57, 0.3)
+    slab(green, 0.05, 0.05, 0.71, 4.62, 2.25, 0.09)
+    slab(walnut, 0.05, 0.05, 0.85, 4.79, 2.39, 0.2)
+    block(steel, (0.05, 0.05, 0.966), (4.8, 2.4, 0.078), 0.016)
+    for y in (-1.15, 1.25):
+        block(bronze, (0.05, y, 0.758), (4.79, 0.018, 0.026))
+        block(brass, (0.05, y, 0.916), (4.79, 0.016, 0.009))
+        for i in range(15):
+            x = i * 0.33 - 2.26
+            shaft(brass, (x, y - 0.009, 0.84), (x, y + 0.009, 0.84), 0.012, 8)
+    block(bronze, (0.05, -1.163, 0.84), (0.76, 0.019, 0.146), 0.007)
+    block(green, (0.05, -1.175, 0.84), (0.734, 0.008, 0.127))
+    letters("R. BROWN", (0.05, -1.182, 0.812), 0.088, paper)
+    bm = mesh(rubber)
+    for i in range(48):
+        for j in range(24):
+            x, y = (i - 23) * 0.1, (j - 11) * 0.1
+            bm.faces.new(
+                [
+                    bm.verts.new((x + 0.012 * cos(a * pi / 4), y + 0.012 * sin(a * pi / 4), 1.0055))
+                    for a in range(8)
+                ]
+            )
+    return bounds
 
+
+def workstation():
     for x in [-0.1, 0.65]:
         post(black, x, 5.25, 0.94, 0.61, 0.046)
         block(black, (x, 5.25, 0.95), (0.22, 0.28, 0.05), 0.01)
@@ -266,16 +348,14 @@ def bench():
         shaft(silver, (x, 5.129, z), (x, 5.119, z), 0.015 if i % 4 == 0 else 0.005, 8)
     light((0.28, 4.99, 1.91), (0.28, 4.1, 1), 30, (1, 0.012, 0.003), 0.8)
 
-
-def workshop():
-    slab(wood, -2, 5.08, 0.88, 5.8, 1, 0.09)
+    slab(oak, -2, 5.08, 0.88, 5.8, 1, 0.09)
     obstacle(-2, 5.08, 5.8, 1.03)
     for x in [-4.43, -3.47, -0.61, 0.36]:
-        slab(graphite, x, 5.13, 0.45, 0.91, 0.84, 0.82)
+        slab(walnut, x, 5.13, 0.45, 0.91, 0.84, 0.82)
         for j in range(4):
             z = 0.17 + 0.19 * j
-            slab(black, x, 4.68, z, 0.885, 0.045, 0.174)
-            block(steel, (x, 4.64, z + 0.035), (0.31, 0.052, 0.018))
+            slab(green, x, 4.68, z, 0.885, 0.045, 0.174)
+            block(brass, (x, 4.64, z + 0.035), (0.31, 0.052, 0.018))
     for x in [-2.61, -1.4]:
         block(black, (x, 5.16, 0.95), (0.44, 0.26, 0.04), 0.018)
         post(steel, x, 5.18, 0.96, 0.47, 0.04)
@@ -291,95 +371,313 @@ def workshop():
         x, y = -2 + 0.31 * cos(a), 3.7 + 0.31 * sin(a)
         shaft(steel, (-2, 3.7, 0.15), (x, y, 0.07), 0.026)
         post(rubber, x, y, 0.01, 0.07, 0.047)
-    post(black, -2, 3.7, 0.46, 0.103, 0.342, 48)
-    torus(steel, (-2, 3.7, 0.282), 0.22, 0.015)
+    post(clay, -2, 3.7, 0.46, 0.103, 0.342, 48)
+    torus(brass, (-2, 3.7, 0.282), 0.22, 0.015)
     obstacle(-2, 3.7, 0.64, 0.64)
 
-    slab(graphite, -5.52, 0.7, 0.46, 0.73, 5.68, 0.92)
-    slab(wood, -5.45, 0.7, 0.946, 0.94, 5.82, 0.082)
-    obstacle(-5.5, 0.7, 1.14, 5.95)
-    for j in range(6):
-        y = j * 0.94 - 1.65
-        slab(black, -5.12, y, 0.49, 0.034, 0.913, 0.76)
-        block(steel, (-5.08, y, 0.77), (0.04, 0.34, 0.024))
-        for i in range(3):
-            z = 1.71 + i * 0.59
-            if j == 0:
-                slab(wood, -5.65, 0.7, z, 0.5, 5.8, 0.065)
-                block(warm, (-5.47, 0.7, z - 0.042), (0.038, 5.58, 0.014))
-                light((-5.47, 0.7, z - 0.059), (-5.8, 0.7, z - 0.55), 30, (1, 0.38, 0.12), 0.08, 5.56)
-            if (i + j) % 3:
-                block(graphite, (-5.66, y, z + 0.19), (0.36, 0.72, 0.31), 0.017)
-                block(black, (-5.65, y, z + 0.325), (0.396, 0.75, 0.046), 0.009)
-                block(paper, (-5.475, y + 0.13, z + 0.2), (0.006, 0.21, 0.078))
-                block(steel, (-5.469, y - 0.13, z + 0.2), (0.02, 0.13, 0.04))
-            else:
-                for n in range(7):
-                    h = rng.uniform(0.25, 0.46)
-                    block(
-                        rng.choice([wood, brass, red, paper, black, steel]),
-                        (-5.66, y - 0.32 + n * 0.093, z + 0.033 + h / 2),
-                        (0.3, 0.087, h),
-                    )
-        for i in range(3):
-            x = -5.28
-            post(steel, x, y - 0.23 + i * 0.23, 0.99, 0.04, 0.087)
-            post(black, x, y - 0.23 + i * 0.23, 1.03, 0.15 + i * 0.025, 0.062)
-            post(brass, x, y - 0.23 + i * 0.23, 1.14 + i * 0.025, 0.009, 0.064)
 
-    for x in [2.3, 3.52, 4.74, -3.75]:
-        obstacle(x, -5.46, 1.2, 0.88)
-        slab(black, x, -5.47, 1.19, 1.17, 0.8, 2.38)
-        for dx in [-0.28, 0.28]:
-            slab(graphite, x + dx, -5.045, 1.19, 0.548, 0.05, 2.23)
-            for i in range(6):
-                block(rubber, (x + dx, -5.017, 1.92 + i * 0.035), (0.3, 0.012, 0.017))
-            block(steel, (x + dx, -4.99, 1.08), (0.038, 0.05, 0.27), 0.009)
-            block(paper, (x + dx, -5.012, 1.67), (0.2, 0.012, 0.066))
-    for x, y in [(-5.18, -4), (4.96, -1.27), (5.02, 5.08)]:
-        obstacle(x, y, 0.72, 0.72)
-        shaft(graphite, (x, y, 0), (x, y, 0.62), 0.28, 28, 0.36)
-        torus(brass, (x, y, 0.598), 0.357, 0.008)
-        for i in range(26):
-            a = rng.uniform(0, 2 * pi)
-            tip = Vector(
-                (
-                    x + cos(a) * rng.uniform(0.29, 0.69),
-                    y + sin(a) * rng.uniform(0.29, 0.69),
-                    rng.uniform(1.1, 2),
-                )
-            )
-            base = Vector((x, y, 0.6))
-            mid = base.lerp(tip, 0.62) + Vector((0, 0, 0.27))
-            delta = Vector((-sin(a) * 0.082, cos(a) * 0.082, 0.025))
-            shaft(leaf, base, mid, 0.009, 5)
-            bm = mesh(leaf)
-            points = [base, mid + delta, tip, mid - delta]
-            v = [bm.verts.new(p) for p in points]
-            bm.faces.new(v)
-
+def telescope():
     obstacle(4.1, 3, 1.55, 1.55)
     for i in range(3):
         a = i * 2 * pi / 3
         foot = Vector((4.1 + 0.77 * cos(a), 3 + 0.77 * sin(a), 0.04))
         top = Vector((4.1, 3, 1.26))
-        shaft(wood, foot, top, 0.049, 10, 0.075)
+        shaft(teak, foot, top, 0.049, 10, 0.075)
         shaft(black, foot, foot.lerp(top, 0.19), 0.058, 10)
     post(black, 4.1, 3, 1.19, 0.24, 0.16)
     post(brass, 4.1, 3, 1.33, 0.03, 0.165)
-    axis = Vector((0.2, 0.93, 0.31)).normalized()
+    axis = Vector((0.97, 0.19, 0.35)).normalized()
     pivot = Vector((4.1, 3, 1.5))
     for a, b, r, mat in [
         (-0.9, -0.57, 0.045, black),
         (-0.72, -0.42, 0.077, brass),
         (-0.57, 0.64, 0.154, paper),
         (-0.58, -0.51, 0.17, black),
-        (-0.27, -0.19, 0.17, steel),
-        (0.15, 0.22, 0.17, steel),
+        (-0.27, -0.19, 0.17, bronze),
+        (0.15, 0.22, 0.17, bronze),
         (0.54, 0.635, 0.17, brass),
         (0.636, 0.65, 0.148, glass),
     ]:
         shaft(mat, pivot + axis * a, pivot + axis * b, r, 40)
+
+
+def plant(x, y, z, scale=1, pot=clay):
+    """Folded leaves with different heights on the inner and outer whorls."""
+    s = scale
+    shaft(pot, (x, y, z), (x, y, z + 0.49 * s), 0.21 * s, 28, 0.29 * s)
+    post(pot, x, y, z + 0.43 * s, 0.09 * s, 0.31 * s, 28)
+    post(rubber, x, y, z + 0.52 * s, 0.012 * s, 0.27 * s, 28)
+    post(brass, x, y, z + 0.41 * s, 0.02 * s, 0.286 * s, 28)
+    for i in range(17 if s > 0.55 else 11):
+        a = i * 2.4
+        side = Vector((-sin(a), cos(a), 0))
+        out = Vector((cos(a), sin(a), 0))
+        up = Vector((0, 0, 1))
+        h = rng.uniform(0.49, 0.76) + 0.048 * i
+        reach = rng.uniform(0.39, 0.63) - 0.012 * i
+        start = Vector((x, y, z + 0.51 * s)) + out * 0.069 * s
+        stem = start + (out * reach * 0.52 + up * h * 0.65) * s
+        shaft(leaves[2], start, stem, 0.009 * s, 5)
+        bm = mesh(rng.choice(leaves))
+        prev = None
+        for j in range(7):
+            t = j / 6
+            mid = stem + (out * reach * t + up * (0.51 * h * t - 0.61 * t * t + i * 0.017 * t)) * s
+            width = s * (0.005 + 0.132 * sin(pi * t) ** 0.68)
+            row = [bm.verts.new(mid + (side * k - up * abs(k) * 0.37) * width) for k in (-1, 0, 1)]
+            if prev:
+                for k in range(2):
+                    bm.faces.new((prev[k], row[k], row[k + 1], prev[k + 1])).smooth = True
+            prev = row
+
+
+def books(x, y, z, count):
+    for j in range(count):
+        m = rng.choice([green, rust, gold, velvet, graphite, clay])
+        a = rng.uniform(-0.19, 0.19)
+        block(m, (x, y, z + 0.029), (0.33, 0.235, 0.056), angle=a)
+        block(paper, (x, y, z + 0.029), (0.331, 0.237, 0.038), angle=a)
+        z += 0.057
+
+
+def mug(x, y, z):
+    post(bronze, x, y, z, 0.01, 0.117, 24)
+    shaft(linen, (x, y, z + 0.01), (x, y, z + 0.162), 0.062, 28, 0.078)
+    torus(linen, (x + 0.079, y, z + 0.095), 0.044, 0.012, True, 16)
+    torus(linen, (x, y, z + 0.162), 0.073, 0.006, count=28)
+    post(walnut, x, y, z + 0.162, 0.001, 0.067, 28)
+
+
+def shade(x, y, z, r):
+    # Folded linen around a brass standard.
+    post(bronze, x, y, z, r * 0.16, r * 0.63, 32)
+    post(brass, x, y, z, r * 4.3, r * 0.054)
+    for i in range(3):
+        post(bronze, x, y, z + r * (0.16 + i * 1.91), r * 0.19, r * 0.106)
+    z += r * 4.2
+    bm = mesh(opal)
+    folds = []
+    for i in range(64):
+        a = i * pi / 32
+        v = Vector((cos(a), sin(a), 0)) * r * (1 if i % 2 else 0.942)
+        row = [bm.verts.new(Vector((x, y, z + h * r)) + v * k) for h, k in ((0, 1), (1.25, 0.56))]
+        folds.append(row)
+    for i, row in enumerate(folds):
+        last = folds[i - 1]
+        bm.faces.new((last[0], row[0], row[1], last[1]))
+    for h, k in ((0, 1), (1.25, 0.56)):
+        torus(bronze, (x, y, z + h * r), k * r, 0.016 * r)
+    post(brass, x, y, z, r * 1.37, r * 0.04, 8)
+    post(opal, x, y, z + 0.05 * r, 0.01, r * 0.92, 32)
+    glows.append([x, z + r * 0.55, -y, r])
+    light((x, y, z - 0.01), (x, y, z - 1), 500 * r * r, amber, 1.5 * r)
+    light((x, y, z + r), (x, y, z + 1), 270 * r * r, amber, r * 0.8)
+
+
+def library():
+    # Tall bookshelves on the west wall, with a low cabinet and lights under each shelf.
+    obstacle(-5.46, 0.32, 0.98, 7.68)
+    slab(walnut, -5.49, 0.32, 0.48, 0.81, 7.58, 0.96)
+    slab(oak, -5.44, 0.32, 0.98, 0.93, 7.68, 0.09)
+    slab(teak, -5.79, 0.32, 2.29, 0.16, 7.6, 2.56)
+    for bay in range(6):
+        y = -3.43 + bay * 1.5
+        slab(walnut, -5.56, y, 2.29, 0.51, 0.083, 2.61)
+        block(bronze, (-5.3, y, 2.29), (0.024, 0.038, 2.59))
+        if bay == 5:
+            continue
+        for offset in (0.38, 1.12):
+            slab(green, -5.065, y + offset, 0.49, 0.06, 0.714, 0.79)
+            slab(velvet, -5.03, y + offset, 0.49, 0.022, 0.57, 0.65)
+            shaft(brass, (-5, y + offset - 0.13, 0.717), (-5, y + offset + 0.13, 0.717), 0.016, 10)
+        for level in range(3):
+            z = 1.798 + level * 0.59
+            if (level + bay) % 4 == 2:
+                plant(-5.46, y + 0.5, z, 0.32, linen)
+                books(-5.48, y + 1.02, z, 5)
+            elif (level + bay) % 4 == 0:
+                for offset in (0.42, 1.06):
+                    slab(rust if level else green, -5.51, y + offset, z + 0.16, 0.38, 0.59, 0.32)
+                    slab(walnut, -5.5, y + offset, z + 0.336, 0.403, 0.612, 0.046)
+                    block(brass, (-5.31, y + offset, z + 0.16), (0.02, 0.174, 0.083))
+                    block(paper, (-5.298, y + offset, z + 0.16), (0.005, 0.14, 0.05))
+            else:
+                pos = y + 0.082
+                while pos < y + 1.33:
+                    w, h = rng.uniform(0.056, 0.127), rng.uniform(0.287, 0.49)
+                    m = rng.choice([rust, plaster, green, graphite, gold, paper, clay])
+                    slab(m, -5.51, pos + w / 2, z + h / 2, 0.32, w - 0.006, h)
+                    for height in (0.056, h - 0.067, h - 0.045):
+                        block(brass, (-5.347, pos + w / 2, z + height), (0.005, w - 0.017, 0.009))
+                    pos += w
+        if bay in (1, 3):
+            for j in range(3):
+                pos = y + 0.34 + 0.38 * j
+                post(black, -5.23, pos, 1.025, 0.04, 0.12)
+                post(black, -5.23, pos, 1.062, 0.15 + j * 0.065, 0.092)
+                post(brass, -5.23, pos, 1.182 + j * 0.065, 0.013, 0.096)
+        elif bay == 2:
+            plant(-5.27, y + 0.75, 1.025, 0.53, green)
+        else:
+            books(-5.28, y + 0.75, 1.025, 4)
+    for i in range(4):
+        z = 1.76 + 0.59 * i
+        slab(oak, -5.55, 0.32, z, 0.546, 7.64, 0.074)
+        block(warm, (-5.32, 0.32, z - 0.04), (0.033, 7.4, 0.012))
+        light((-5.23, 0.32, z - 0.068), (-5.55, 0.32, z - 0.43), 49, amber, 0.07, 7.47)
+    slab(walnut, -5.55, 0.32, 3.62, 0.61, 7.72, 0.14)
+
+
+def desk_details():
+    slab(walnut, -4.41, 5.8, 2.53, 1.81, 0.127, 2.21)
+    slab(oak, -4.41, 5.723, 2.53, 1.74, 0.045, 2.14)
+    panel(canvas, (-5.225, 5.69, 1.52), (1.63, 0, 0), (0, 0, 2.016), (1282, 546, 748, 924))
+    shaft(brass, (-5.04, 5.42, 3.73), (-3.78, 5.42, 3.73), 0.047)
+    for x in (-4.79, -4.03):
+        shaft(brass, (x, 5.42, 3.73), (x, 5.91, 3.73), 0.018)
+    light((-4.41, 5.32, 3.68), (-4.41, 5.84, 2.4), 22, honey, 1.22, 0.12)
+    plant(-4.53, 5.15, 0.925, 0.55)
+    shade(-3.458, 5.03, 0.925, 0.188)
+    books(-4.02, 4.83, 0.925, 3)
+    mug(-0.6, 4.82, 0.925)
+    for x, y, s, pot in ((-5.2, -4.46, 1.3, clay), (4.01, 5.11, 0.94, green), (1.33, 5.04, 1.02, clay)):
+        obstacle(x, y, 0.76 * s, 0.76 * s)
+        plant(x, y, 0, s, pot)
+
+
+def cushion(mat, center, size, angle=(0, 0, 0)):
+    # A soft rectangular profile, with a little crown across each face.
+    bm = mesh(mat)
+    rot = Euler(angle).to_matrix()
+
+    def soft(t):
+        return (1 if t >= 0 else -1) * abs(t) ** 0.35
+
+    rings = []
+    for i in range(1, 16):
+        b = (i / 16 - 0.5) * pi
+        row = []
+        for j in range(24):
+            a = j * pi / 12
+            p = Vector((soft(cos(a)) * soft(cos(b)), soft(sin(a)) * soft(cos(b)), soft(sin(b))))
+            q = Vector([t * d / 2 for t, d in zip(p, size)])
+            row.append(bm.verts.new(Vector(center) + rot @ q))
+        if rings:
+            prev = rings[-1]
+            for k in range(24):
+                bm.faces.new((prev[k - 1], prev[k], row[k], row[k - 1])).smooth = True
+        rings.append(row)
+    for sign, row in [(-1, rings[0]), (1, rings[-1])]:
+        pole = bm.verts.new(Vector(center) + rot @ Vector((0, 0, sign * size[2] / 2)))
+        for k in range(24):
+            bm.faces.new((row[(k - sign) % len(row)], row[k], pole)).smooth = True
+
+
+def seat(y, count):
+    x, w = 5.03, 0.89 * count
+    obstacle(x, y, 1.16, w + 0.33)
+    slab(walnut, x, y, 0.25, 1.07, w + 0.29, 0.14)
+    slab(teak, x + 0.45, y, 0.64, 0.14, w + 0.28, 0.81)
+    for side in (-1, 1):
+        end = y + side * (w / 2 + 0.085)
+        for dx in (-0.4, 0.4):
+            post(bronze, x + dx, end, 0, 0.21, 0.043)
+        cushion(velvet, (x, end, 0.516), (1.09, 0.19, 0.53))
+        slab(teak, x, end, 0.67, 1.16, 0.19, 0.11)
+        slab(walnut, x - 0.47, end, 0.44, 0.1, 0.19, 0.48)
+    for i in range(count):
+        pos = y - w / 2 + 0.445 + i * 0.89
+        cushion(velvet, (x - 0.105, pos, 0.426), (0.986, 0.9, 0.29))
+        cushion(velvet, (x + 0.287, pos, 0.83), (0.32, 0.9, 0.91), (0, 0.18, 0))
+    cushion(gold, (x + 0.01, y + w / 2 - 0.24, 0.79), (0.28, 0.55, 0.54), (0.19, 0.32, -0.23))
+    if count > 1:
+        cushion(rust, (x + 0.017, y - w / 2 + 0.31, 0.77), (0.25, 0.66, 0.63), (-0.22, 0.38, 0.28))
+        cushion(linen, (x - 0.2, y - w / 2 + 0.68, 0.69), (0.26, 0.58, 0.36), (0.15, 0.28, 0.27))
+
+
+def lounge():
+    seat(-3.68, 3)
+    seat(0.26, 1)
+    shade(4.97, -1.11, 0, 0.399)
+    obstacle(4.97, -1.11, 0.62, 0.62)
+    for i in range(3):
+        y = -2.48 - i * 1.21
+        slab(walnut, 5.786, y, 2.39, 0.18, 1.161, 1.03)
+        slab(teak, 5.689, y, 2.39, 0.03, 1.12, 0.989)
+        panel(
+            canvas, (5.668, y + 0.535, 1.924), (0, -1.07, 0), (0, 0, 0.932), (10 + 640 * i, 1498, 620, 540)
+        )
+        post(bronze, 5.42, y, 3.96, 0.32, 0.102)
+        post(opal, 5.42, y, 3.955, 0.012, 0.095)
+        light((5.3, y, 3.93), (5.83, y, 2.3), 32, honey, 0.36)
+    for x, y in ((3.64, -3.79), (4.66, 1.48)):
+        obstacle(x, y, 0.92, 0.92)
+        for j in range(3):
+            a = j * 2 * pi / 3
+            foot = (x + 0.39 * cos(a), y + 0.39 * sin(a), 0.01)
+            top = (x + 0.255 * cos(a), y + 0.255 * sin(a), 0.49)
+            shaft(walnut, foot, top, 0.031, 12, 0.047)
+        post(bronze, x, y, 0.47, 0.052, 0.493, 36)
+        post(teak, x, y, 0.518, 0.061, 0.5, 48)
+        books(x + 0.096, y + 0.155, 0.58, 2)
+        mug(x - 0.13, y - 0.138, 0.58)
+
+
+def entrance():
+    obstacle(0, -5.76, 2.86, 0.51)
+    slab(walnut, 0, -5.738, 1.65, 2.87, 0.24, 3.3)
+    slab(teak, 0, -5.671, 3.29, 3.05, 0.28, 0.12)
+    slab(oak, 0, -5.664, 3.185, 2.91, 0.182, 0.069)
+    for s in (-1, 1):
+        x = 0.61 * s
+        slab(teak, 1.328 * s, -5.642, 1.586, 0.151, 0.187, 3.17)
+        slab(teak, x, -5.61, 1.54, 1.204, 0.073, 3.08)
+        for z, height in ((0.582, 0.78), (1.98, 1.77)):
+            slab(oak, x, -5.56, z, 0.937, 0.064, height)
+            slab(walnut, x, -5.525, z, 0.866, 0.05, height - 0.07)
+            slab(green, x, -5.497, z, 0.776, 0.033, height - 0.16)
+        for z in (1.127, 1.48):
+            shaft(bronze, (s * 0.17, -5.59, z), (s * 0.17, -5.392, z), 0.026)
+        post(brass, s * 0.17, -5.392, 1.068, 0.48, 0.038)
+        x = s * 1.976
+        slab(walnut, x, -5.815, 2.11, 0.32, 0.19, 0.68)
+        shaft(brass, (x, -5.725, 1.91), (x, -5.408, 1.91), 0.031)
+        post(bronze, x, -5.408, 1.85, 0.196, 0.072)
+        lamp(x, -5.408, 2.22, 0.2, 36)
+        light((x, -5.43, 2.25), (x * 0.85, -5.9, 2.45), 20, amber, 0.4)
+        light((x, -5.35, 3.94), (x, -3, 1.2), 84, honey, 1.3)
+    letters("O B S E R V A T O R Y", (0, -5.878, 3.613), 0.247, paper, pi)
+    light((0, -5.4, 4), (0, -5.88, 3.7), 14, honey, 2.2, 0.17)
+
+    # A small brass armillary on the cabinet by the doors.
+    x, y = 3.4, -5.406
+    obstacle(x, y, 2, 0.81)
+    slab(walnut, x, y, 0.453, 1.81, 0.68, 0.916)
+    slab(oak, x, y, 0.937, 1.93, 0.778, 0.083)
+    for i in (-1, 0, 1):
+        slab(green, x + i * 0.586, y + 0.346, 0.47, 0.562, 0.066, 0.787)
+        shaft(brass, (x + i * 0.586, y + 0.37, 0.71), (x + i * 0.586, y + 0.421, 0.71), 0.031)
+    plant(4.09, y, 0.981, 0.446, linen)
+    books(2.76, y, 0.981, 5)
+    post(bronze, x, y, 0.978, 0.064, 0.232, 24)
+    post(brass, x, y, 1.04, 0.204, 0.049)
+    center = Vector((x, y, 1.645))
+    globe(brass, center, 0.12)
+    torus(brass, center, 0.43, 0.027, True, 52)
+    torus(bronze, center, 0.38, 0.022, count=48)
+    for j in (-1, 1):
+
+        def point(a, slope=j):
+            return center + Vector((0.31 * cos(a), 0.21 * sin(a), slope * 0.26 * sin(a)))
+
+        delta = Vector((0.19 * j, 0, 0.42))
+        shaft(brass, center - delta, center + delta, 0.01, 8)
+        for i in range(32):
+            shaft(brass, point(i * pi / 16), point((i + 1) * pi / 16), 0.012, 6)
+    light((3.4, -5.05, 3.83), center, 58, amber, 0.6)
+    letters("RYAN BROWN", (-3.7, -5.886, 2.38), 0.28, paper, pi)
+    letters("PRECISION OPTICS", (-3.7, -5.886, 2.12), 0.117, paper, pi)
+    light((-3.74, -5.13, 3.55), (-3.74, -5.91, 2.27), 34, amber, 2.1, 0.32)
 
 
 def letters(text, pos, size, mat, angle=0):
@@ -398,58 +696,67 @@ def letters(text, pos, size, mat, angle=0):
     obj.select_set(False)
 
 
-def details():
-    for x in [-4.17, -3.55]:
-        post(black, x, 4.88, 0.924, 0.043, 0.154)
-        post(steel, x, 4.88, 0.967, 0.017, 0.146)
-        shaft(black, (x, 4.88, 0.98), (x - 0.21, 4.91, 1.48), 0.021)
-        shaft(black, (x - 0.21, 4.91, 1.48), (x + 0.07, 4.87, 1.73), 0.018)
-        shaft(brass, (x - 0.21, 4.94, 1.48), (x - 0.21, 4.88, 1.48), 0.043)
-        shaft(black, (x + 0.09, 4.87, 1.72), (x + 0.09, 4.87, 1.51), 0.043, 32, 0.169)
-        post(warm, x + 0.09, 4.87, 1.505, 0.01, 0.159)
-        light((x + 0.09, 4.87, 1.49), (x + 0.09, 4.9, 0.91), 19, (1, 0.54, 0.29), 0.19)
-        for j in range(3):
-            block(paper, (x + 0.13, 4.81, 0.939 + 0.026 * j), (0.33, 0.33, 0.025), angle=j * 0.21)
-
-    for x in [-2.1, 2.1]:
-        block(black, (x, -5.87, 3.65), (0.28, 0.07, 0.27))
-        letters("III", (x, -5.82, 3.58), 0.18, signal, pi)
-    for j in range(3):
-        block(black, (-5.64, -3.92, 2.44 + j * 0.37), (0.062, 2.24, 0.34))
-    letters("RYAN BROWN", (-5.6, -3.92, 2.72), 0.264, white, pi / 2)
-    letters("PRECISION OPTICS", (-5.6, -3.92, 2.408), 0.111, warm, pi / 2)
-
-
-def signage():
-    letters("01", (-4.49, 5.861, 2.25), 1.74, white)
-    letters("O P T I C S", (-4.5, 5.86, 1.9), 0.23, warm)
-    block(signal, (-4.48, 5.85, 3.71), (1.85, 0.035, 0.033))
-    light((-4.5, 5.68, 3.7), (-4.5, 5.97, 3.58), 9, (1, 0.018, 0.002), 1.7, 0.04)
-    letters("O B S E R V A T O R Y", (0, -5.868, 3.67), 0.26, white, pi)
-    letters("R. BROWN", (0.02, -1.022, 0.84), 0.082, paper)
+def add_finishes(room, colors):
+    # Keep the editable scene textured without multiplying these maps into the light bake.
+    prints = bpy.data.images.load(str(dest / "finishes.webp"))
+    prints.pack()
+    for i, mat in enumerate(colors):
+        if mat not in (*wood, canvas):
+            continue
+        mat = mat.copy()
+        room.data.materials[i] = mat
+        tree = mat.node_tree
+        uv = tree.nodes.new("ShaderNodeUVMap")
+        uv.uv_map = "Finishes"
+        texture = tree.nodes.new("ShaderNodeTexImage")
+        texture.image = prints
+        mix = tree.nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = "MULTIPLY"
+        mix.inputs[0].default_value = 1
+        mix.inputs[1].default_value = mat.diffuse_color
+        tree.links.new(uv.outputs[0], texture.inputs[0])
+        tree.links.new(texture.outputs[0], mix.inputs[2])
+        tree.links.new(mix.outputs[0], tree.nodes["Principled BSDF"].inputs["Base Color"])
+    sky = bpy.data.images.load(str(dest / "twilight.webp"))
+    sky.pack()
+    tree = scene.world.node_tree
+    tex = tree.nodes.new("ShaderNodeTexEnvironment")
+    tex.image = sky
+    tree.links.new(tex.outputs[0], tree.nodes["Background"].inputs[0])
 
 
 def bake():
-    resolution = int(os.getenv("ATLAS_SIZE", "2048"))
-    size = 64
+    resolution = int(os.getenv("ATLAS_SIZE", "3072"))
+    size = 100
     padding = 4
     atlas = bmesh.new()
     uv = atlas.loops.layers.uv.new("UVMap")
+    details = atlas.loops.layers.uv.new("Finishes")
     colors = list(geometry)
     rects = []
-    for mat, f in surfaces:
+    for mat, f, print_rect in surfaces:
         pts = [v.co.copy() for v in f.verts]
         w, h = (pts[0] - pts[1]).length, (pts[1] - pts[2]).length
+        if print_rect:
+            x, y, dx, dy = print_rect
+            coords = [(x, y + dy), (x + dx, y + dy), (x + dx, y), (x, y)]
+        else:
+            coords = [(1970, 1770)] * 4  # Unprinted white patch
         if h > w:
+            coords = coords[1:] + coords[:1]
             pts = pts[1:] + pts[:1]
             w, h = h, w
-        rects.append((w, h, mat, pts))
+        if mat in wood:
+            dx, dy = min(2010, 240 * w), min(480, 240 * h)
+            x, y = rng.uniform(12, 2036 - dx), rng.uniform(12, 500 - dy)
+            coords = [(x, y + dy), (x + dx, y + dy), (x + dx, y), (x, y)]
+        rects.append((w, h, mat, pts, coords))
         geometry[mat].faces.remove(f)
     rects.sort(key=lambda r: (-r[1], -r[0]))
     while True:
         x = y = row = 0
         packed = []
-        for w, h, mat, pts in rects:
+        for w, h, *_ in rects:
             w, h = max(2, round(w * size)), max(2, round(h * size))
             if x + w + 2 * padding > resolution:
                 y += row
@@ -462,16 +769,25 @@ def bake():
         size -= 1
         if size <= 0:
             raise ValueError("Increase ATLAS_SIZE")
-    for (_, _, mat, pts), (x, y, w, h) in zip(rects, packed):
+    print(f"Packing {len(rects)} surfaces at {size} px/m", flush=True)
+    for (_, _, mat, pts, coords), (x, y, w, h) in zip(rects, packed):
         face = atlas.faces.new([atlas.verts.new(p) for p in pts])
         face.material_index = colors.index(mat)
-        for loop, (u, v) in zip(face.loops, [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]):
+        corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+        for loop, (u, v), (s, t) in zip(face.loops, corners, coords):
+            loop[details].uv = (s / 2048, 1 - t / 2048)
             loop[uv].uv = (u / resolution, v / resolution)
+    props = []
     for mat, bm in geometry.items():
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         if bm.faces:
-            make_object(mat.name, bm, [mat])
+            obj = make_object(mat.name, bm, [mat])
+            if mat in (green, velvet, clay, linen, gold, rust, *leaves):
+                props.append(obj)
     room = make_object("Architecture", atlas, colors)
+    room.data.uv_layers.active_index = 0
+    room["table"] = table_bounds
+    room["glows"] = [n for point in glows for n in point]
     room["obstacles"] = [n for bounds in obstacles for n in bounds]
     bpy.context.view_layer.objects.active = room
     room.select_set(True)
@@ -483,7 +799,7 @@ def bake():
         for device in prefs.devices:
             device.use = device.type == "OPTIX"
         scene.cycles.device = "GPU"
-    scene.cycles.samples = int(os.getenv("SAMPLES", "32"))
+    scene.cycles.samples = int(os.getenv("SAMPLES", "96"))
     scene.cycles.max_bounces = 3
     scene.cycles.use_denoising = True
     img = bpy.data.images.new("Irradiance", resolution, resolution, float_buffer=True)
@@ -497,29 +813,50 @@ def bake():
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.render.image_settings.file_format = "WEBP"
-    scene.render.image_settings.quality = 92
+    scene.render.image_settings.quality = 93
     scene.render.image_settings.color_mode = "RGB"
     img.save_render(str(dest / "architecture.webp"), scene=scene)
     for m in colors:
         m.node_tree.nodes.remove(m.node_tree.nodes.active)
+    # Cycles can bake directly to the vertices of soft furnishings and foliage.
+    # This keeps the round forms smooth without hundreds of small islands in the light map.
+    room.select_set(False)
+    for obj in props:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = props[0]
+    bpy.ops.object.join()
+    soft = bpy.context.object
+    soft.name = "Furnishings"
+    soft.data.color_attributes.new(name="Light", type="BYTE_COLOR", domain="POINT")
+    samples = scene.cycles.samples
+    scene.cycles.samples = 256
+    bpy.ops.object.bake(
+        type="DIFFUSE", pass_filter={"COLOR", "DIRECT", "INDIRECT"}, target="VERTEX_COLORS"
+    )
+    scene.cycles.samples = samples
+    soft.select_set(False)
+    room.select_set(True)
+    bpy.context.view_layer.objects.active = room
     if path := os.getenv("BLEND_FILE"):
+        add_finishes(room, colors)
         camera = bpy.data.objects.new("Entry", bpy.data.cameras.new("Entry"))
         scene.collection.objects.link(camera)
-        camera.location = (1.52, -4.48, 1.73)
+        camera.location = (-1.54, -4.81, 1.73)
         camera.rotation_euler = (
-            (Vector((-0.07, 0, 1.46)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+            (Vector((0, 0, 1.49)) - camera.location).to_track_quat("-Z", "Y").to_euler()
         )
-        camera.data.lens = 19.5
+        camera.data.lens = 16.1
         scene.camera = camera
         for area in bpy.context.screen.areas:
             if area.type == "VIEW_3D":
                 area.spaces.active.region_3d.view_perspective = "CAMERA"
                 area.spaces.active.overlay.show_overlays = False
+                area.spaces.active.shading.color_type = "MATERIAL"
         bpy.ops.wm.save_as_mainfile(filepath=str(Path(path).resolve()))
+    soft.data.materials.clear()
+    soft.data.materials.append(material("Baked props", "ffffff"))
     room.data.materials.clear()
     room.data.materials.append(material("Baked", "ffffff"))
-    for face in room.data.polygons:
-        face.material_index = 0
 
 
 def make_object(name, bm, materials):
@@ -545,14 +882,19 @@ def make_object(name, bm, materials):
 
 
 architecture()
-bench()
-workshop()
-details()
-signage()
+chandelier()
+table_bounds = bench()
+workstation()
+telescope()
+desk_details()
+library()
+lounge()
+entrance()
 bake()
 bpy.ops.export_scene.gltf(
     filepath=str(dest / "observatory.glb"),
     export_extras=True,
+    export_vertex_color="ACTIVE",
     export_yup=True,
     export_cameras=False,
     export_lights=False,

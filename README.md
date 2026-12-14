@@ -111,9 +111,9 @@ For centered lenses the solver samples 1,024 equal-area annuli. Each surviving a
 
 ## Walk through the lab
 
-Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
+Choose **Walk lab** or open `/#lab` directly to enter the observatory at twilight. Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
 
-Tap the optical table or press B to edit the experiment. The rear display is a separate wavefront study. Tap it or press Space to cycle through four patterns and their horizontal profiles.
+Tap the optical table or press B to edit the experiment. The rear display is a separate wavefront study. Tap the round display, use the **Wavefront** button or press Space while the lab has focus to cycle through four patterns and their horizontal profiles.
 
 ## Run locally
 
@@ -128,13 +128,15 @@ Run `npm test` to check the optical laws, example readings and layout constraint
 
 ## Edit the room
 
-The Blender script builds the lab in meters, bakes the architecture lighting, and exports the display UVs and collision boxes with the geometry. Run it at the repository root with Blender 5.2. The optional `BLEND_FILE` saves an editable scene before the exporter replaces the architectural materials with a single atlas material.
+Open [the editable scene](artwork/observatory.blend) in Blender 5.2 to inspect the room, lights and entry camera. The sky and surface textures are packed into the file. The live wavefront screens, movable parts and rays come from Three.js.
+
+To change the web model, edit `tools/observatory.py`. The script builds the room in meters, bakes lighting into a texture for flat surfaces and vertex colors for furnishings, and exports the display UVs, lamp positions and collision boxes. Run it at the repository root. The optional `BLEND_FILE` saves a copy before materials are combined for the web.
 
 ```sh
 BLEND_FILE=/tmp/observatory.blend blender -b --factory-startup -t 3 --python-exit-code 1 -P tools/observatory.py
 sh tools/denoise.sh
 ```
 
-The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. Rebuild the horizon separately with `python tools/horizon.py` using NumPy and Pillow.
+The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. To regenerate the mountain panorama or the wood grain, rug and prints, run `python tools/horizon.py` or `python tools/finishes.py` with NumPy and Pillow 10.4 or newer before saving the Blender scene.
 
-Three.js builds the movable parts and draws the traced rays in both views. The room enlarges the 1,080 × 510 mm breadboard fourfold for visibility. Three.js also supplies the sky, reflections, and live displays. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.
+The room enlarges the 1,200 × 600 mm breadboard fourfold for visibility and uses the same 48 × 24 hole pattern as the editor. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.

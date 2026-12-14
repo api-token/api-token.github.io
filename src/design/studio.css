@@ -547,11 +547,6 @@
 #studio #lens-types button:hover {
   border-color: var(--warm);
 }
-#labDesign {
-  width: auto;
-  padding: 0 16px;
-  font-size: 14px;
-}
 @media (max-width: 1050px) {
   #navigation {
     font-size: 11px;
@@ -721,24 +716,6 @@
   }
   #studio #lens-types svg {
     width: 17px;
-  }
-}
-@media (max-width: 480px) {
-  header {
-    font-size: 16px;
-    gap: 6px;
-  }
-  #labDesign {
-    height: 36px;
-    padding: 0 10px;
-    font-size: 12px;
-  }
-  .tools {
-    gap: 5px;
-  }
-  .tools button:not(#labDesign) {
-    width: 36px;
-    height: 36px;
   }
 }
 #studio #charts {
