@@ -683,6 +683,37 @@ def lounge():
         mug(x - 0.13, y - 0.138, 0.58)
 
 
+def door_pull(x, face):
+    bottom, top, socket = 1.13, 1.49, 0.029
+    # Stepped rosettes sit flush on the flat stile, clear of the panel molding.
+    for z in (bottom, top):
+        for mat, start, end, base, tip in (
+            (bronze, 0, 0.009, 0.046, 0.044),
+            (brass, 0.009, 0.013, 0.041, 0.037),
+            (bronze, 0.013, socket, 0.033, 0.024),
+        ):
+            shaft(mat, (x, face + start, z), (x, face + end, z), base, 32, tip)
+
+    # Sweep a single round grip through two quarter bends into the sockets.
+    bm = mesh(brass)
+    bend, radius = 0.06, 0.019
+    rings = []
+    for center, start in ((bottom + bend, -pi / 2), (top - bend, 0)):
+        for i in range(9):
+            angle = start + i * pi / 16
+            ring = []
+            for j in range(16):
+                a = j * pi / 8
+                r = bend + radius * sin(a)
+                ring.append(bm.verts.new((
+                    x + radius * cos(a), face + socket + r * cos(angle), center + r * sin(angle)
+                )))
+            rings.append(ring)
+    for lower, upper in pairwise(rings):
+        for j in range(16):
+            bm.faces.new((lower[j - 1], lower[j], upper[j], upper[j - 1])).smooth = True
+
+
 def entrance():
     # The jambs line the recess. Only the thin casing sits proud of the plaster.
     slab(walnut, 0, -5.99, 3.115, 2 * opening_half_width, 0.16, 0.05)
@@ -693,7 +724,7 @@ def entrance():
     # Back the narrow gaps around the closed leaves.
     slab(walnut, 0, -6.08, 1.545, 2.44, 0.02, 3.09)
     face = -5.99
-    obstacle(0, face + 0.08, 0.42, 0.16)  # Brass pulls
+    obstacle(0, face + 0.055, 0.244, 0.11)  # Brass pulls
     for s in (-1, 1):
         slab(walnut, s * 1.24, -5.99, 1.545, 0.04, 0.16, 3.09)
         slab(teak, s * 1.31, -5.894, 1.555, 0.14, 0.032, 3.11)
@@ -703,9 +734,7 @@ def entrance():
             slab(oak, x, face + 0.009, z, 0.937, 0.018, height)
             slab(walnut, x, face + 0.025, z, 0.866, 0.014, height - 0.07)
             slab(green, x, face + 0.038, z, 0.776, 0.012, height - 0.16)
-        for z in (1.127, 1.48):
-            shaft(bronze, (s * 0.17, face, z), (s * 0.17, face + 0.12, z), 0.026)
-        post(brass, s * 0.17, face + 0.12, 1.068, 0.48, 0.038)
+        door_pull(s * 0.075, face)
         x = s * 1.976
         slab(walnut, x, -5.815, 2.11, 0.32, 0.19, 0.68)
         shaft(brass, (x, -5.725, 1.91), (x, -5.408, 1.91), 0.031)
