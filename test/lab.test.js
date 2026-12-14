@@ -12,6 +12,21 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
+test('each library cupboard has two vertical brass pulls beside the center seam', () => {
+  const brass = scene.getObjectByName('Brass');
+  for (let bay = 0; bay < 5; bay++) {
+    const seam = 2.68 - bay * 1.5;
+    for (const side of [-1, 1]) {
+      // Probe near both ends of the grip, clear of the mounting posts.
+      for (const height of [0.6, 0.75]) {
+        const origin = new Vector3(-4.9, height, seam + side * 0.049);
+        const ray = new Raycaster(origin, new Vector3(-1, 0, 0), 0, 0.13);
+        assert.ok(ray.intersectObject(brass).length, `missing pull at ${origin.toArray()}`);
+      }
+    }
+  }
+});
+
 test('stacked books show their spines toward the room and pages on the opposite edge', () => {
   // Cast through each book at mid-height, clear of its top and bottom covers.
   function stack(x, z, base, count, dx, dz) {

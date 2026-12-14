@@ -518,10 +518,16 @@ def library():
         block(bronze, (-5.3, y, 2.29), (0.024, 0.038, 2.59))
         if bay == 5:
             continue
-        for offset in (0.38, 1.12):
-            slab(green, -5.065, y + offset, 0.49, 0.06, 0.714, 0.79)
-            slab(velvet, -5.03, y + offset, 0.49, 0.022, 0.57, 0.65)
-            shaft(brass, (-5, y + offset - 0.13, 0.717), (-5, y + offset + 0.13, 0.717), 0.016, 10)
+        seam = y + 0.75
+        for side in (-1, 1):
+            door = seam + side * 0.37
+            slab(green, -5.065, door, 0.49, 0.06, 0.714, 0.79)
+            slab(velvet, -5.03, door, 0.49, 0.022, 0.57, 0.65)
+            # Center each pull on the narrow stile beside the meeting edge.
+            pull = seam + side * 0.049
+            for z in (0.575, 0.775):
+                shaft(bronze, (-5.035, pull, z), (-4.994, pull, z), 0.012, 10)
+            post(brass, -4.994, pull, 0.545, 0.26, 0.016, 10)
         for level in range(3):
             z = 1.798 + level * 0.59
             if (level + bay) % 4 == 2:
