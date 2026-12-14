@@ -287,7 +287,7 @@ function lake(sky, detail, geometry) {
   // Ripple the reflected view direction in world space. Only the distant
   // skyline is sampled, so the water needs no render target or second pass.
   const material = new THREE.ShaderMaterial({
-    uniforms: { sky: { value: sky }, detail: { value: detail } },
+    uniforms: { sky: { value: sky }, detail: { value: detail }, time: { value: 0 } },
     vertexShader: `
       varying vec3 world;
       varying float depth;
@@ -301,13 +301,14 @@ function lake(sky, detail, geometry) {
       #include <common>
       uniform sampler2D sky;
       uniform sampler2D detail;
+      uniform float time;
       varying vec3 world;
       varying float depth;
       void main() {
         vec3 ray = normalize(world - cameraPosition);
         vec2 p = world.xz;
-        float wave = texture2D(detail, p * vec2(.081, .49)).r - .63;
-        float chop = texture2D(detail, p * vec2(.44, .089)).r - .63;
+        float wave = texture2D(detail, p * vec2(.081, .49) + time * vec2(.003, .012)).r - .63;
+        float chop = texture2D(detail, p * vec2(.44, .089) + time * vec2(-.008, .002)).r - .63;
         vec3 reflected = reflect(ray, normalize(vec3(.082 * chop, 1., .096 * wave)));
         vec2 uv = equirectUv(reflected);
         // Bring the panorama's fir silhouettes into the far bank reflection.
@@ -327,6 +328,37 @@ function lake(sky, detail, geometry) {
   water.name = 'Lake';
   water.position.y = lakeLevel;
   return water;
+}
+
+function lakeBreeze(water) {
+  water.renderOrder = 1;
+  let gl, query;
+  let visible = false; // null while the GPU result is pending
+  water.onBeforeRender = (renderer) => {
+    if (visible) return;
+    gl = renderer.getContext();
+    query ??= gl.createQuery();
+    if (!query) return;
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED, query);
+    visible = null;
+  };
+  water.onAfterRender = () => {
+    if (visible === null) gl.endQuery(gl.ANY_SAMPLES_PASSED);
+  };
+
+  function advance(dt) {
+    if (visible === null && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+      visible = gl.getQueryParameter(query, gl.QUERY_RESULT);
+    }
+    if (visible) water.material.uniforms.time.value += dt;
+    return visible;
+  }
+
+  // Three skips onBeforeRender for culled meshes.
+  return () => {
+    visible = false;
+    return advance;
+  };
 }
 
 function rocks(stones, detail, shore = false) {
@@ -467,10 +499,11 @@ function createLandscape(sky, [bough, detail, grove, soil]) {
   const random = randomSequence(79);
   const { ground, water, trees, stones, cobbles } = terrain(soil, detail, random);
   ground.name = 'Shore';
-  group.add(ground, rocks(stones, detail), lake(sky, detail, water));
+  const surface = lake(sky, detail, water);
+  group.add(ground, rocks(stones, detail), surface);
   forest(group, bough, grove, trees, random);
   group.add(rocks(cobbles, detail, true));
-  return group;
+  return { group, resetLakeVisibility: lakeBreeze(surface) };
 }
 
 // The only openings in tools/observatory.py are the north and east windows.
@@ -498,11 +531,12 @@ export function installLandscape(scene, sky, textures, invalidate) {
   scene.add(outside);
 
   let started = false;
+  let landscape;
   return (camera) => {
     outside.visible = seesWindows(camera);
     if (!outside.visible) return;
     dome.position.copy(camera.position);
-    if (started) return;
+    if (started) return landscape?.resetLakeVisibility();
     started = true;
     Promise.all([
       textures.loadAsync('/models/bough.webp'),
@@ -511,7 +545,8 @@ export function installLandscape(scene, sky, textures, invalidate) {
       textures.loadAsync('/models/ground.webp'),
     ])
       .then((maps) => {
-        outside.add(createLandscape(sky, maps));
+        landscape = createLandscape(sky, maps);
+        outside.add(landscape.group);
         invalidate();
       })
       .catch((error) => console.warn('Using the twilight panorama only', error));
