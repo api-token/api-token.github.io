@@ -12,6 +12,29 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
+test('the chair and sofa cushions clear the frame and each other', () => {
+  // A vertical ray should leave each solid before entering the next one.
+  function layers(x, z, expected) {
+    const ray = new Raycaster(new Vector3(x, 0.1, z), new Vector3(0, 1, 0), 0, 1.3);
+    const hits = ray.intersectObject(scene);
+    assert.deepEqual(
+      hits.map(hit => [hit.object.name, Math.sign(hit.face.normal.y)]),
+      expected.flatMap(name => [[name, -1], [name, 1]]),
+      `layers at ${x}, ${z}`,
+    );
+  }
+
+  const wood = 'Architecture', fabric = 'Furnishings';
+  for (const [center, count] of [[-0.26, 1], [3.68, 3]]) {
+    const half = count * 0.89 / 2;
+    for (const side of [-1, 1]) {
+      layers(4.97, center + side * (half + 0.075), [wood, fabric, wood, fabric]);
+    }
+    layers(4.84, center - half + 0.32, [wood, fabric, fabric]); // Throw pillow
+    layers(5.22, center - 0.014, [wood, fabric, fabric]); // Back cushion
+  }
+});
+
 test('all four curtains gather inside their brass rings', () => {
   const brass = scene.getObjectByName('Brass');
   const cloth = shell.geometry.attributes.position;
