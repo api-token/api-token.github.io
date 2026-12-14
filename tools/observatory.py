@@ -607,7 +607,8 @@ def telescope():
 
     def ocular(base, direction, length):
         end = base + direction * length
-        shaft(silver, base, end, 0.029)
+        # Stop inside the housing so the barrel cap doesn't overlap the lens face.
+        shaft(silver, base, end - direction * 0.054, 0.029)
         turn(black, [(-0.062, 0.028), (-0.054, 0.04), (-0.02, 0.04), (-0.012, 0.034),
                      (0.004, 0.034), (0.004, 0.022), (-0.002, 0.02)], end, direction, 20)
         shaft(brass, end - direction * 0.04, end - direction * 0.031, 0.041, 20)
