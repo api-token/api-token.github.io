@@ -17,7 +17,16 @@ test('flexure hardware seats on matching bench parts and rejects incompatible fa
   };
   for (const [code, { pattern, base, clearance }] of Object.entries(flexureMounts)) {
     const type = pattern?.thread ?? base;
-    const grids = { M4: ['MSB15/M', 'MSB6'], '8-32': ['MSB6', 'MSB15/M'] };
+    const grids = {
+      M4: ['MSB15/M', 'MSB6'],
+      '8-32': ['MSB6', 'MSB15/M'],
+      M3: code.startsWith('LPSA')
+        ? ['LPS710E/M', 'LPS710E']
+        : code === 'MMP1/M'
+          ? ['PY005/M', 'MTRS/M']
+          : ['MTRS/M', 'LPS710E/M'],
+      '4-40': ['LPS710E', 'LPS710E/M'],
+    };
     const [parent, wrong] = clearance
       ? ['TR30/M', 'RS25/M']
       : (pattern && grids[type]) || parents[type];
