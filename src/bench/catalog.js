@@ -23,7 +23,6 @@ import {
 } from './mounts.js';
 import { makePart, parts } from './layout.js';
 import { createPreview } from './preview.js';
-import { icon } from './partIcons.js';
 import { categories } from './categories.js';
 import { findParts, partEntries, plainTitle } from './partCatalog.js';
 import { insertionPosition, jointRotation, stageAxes, stagePosition } from './adjustments.js';
@@ -141,8 +140,6 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     const entry = chosen;
     $('previewName').textContent = entry.name;
     $('previewCode').textContent = entry.sku;
-    $('previewIcon').hidden = entry.kind !== 'optic';
-    $('previewIcon').innerHTML = entry.kind === 'optic' ? icon(entry.type) : '';
     if (entry.kind !== 'hardware') {
       $('previewJoint').textContent = entry.description;
       attachButton.hidden = $('setTaps').hidden = true;
@@ -181,7 +178,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   }
   const preview = createPreview(models, showActions);
   dialog.addEventListener('close', () => {
-    preview.clear();
+    preview.close();
     closePoints();
   });
 
@@ -315,16 +312,8 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     const b = document.createElement('button');
     b.className = 'partOption';
     b.setAttribute('aria-pressed', 'false');
-    let image;
-    if (entry.kind === 'optic') {
-      image = document.createElement('span');
-      image.className = 'partIcon';
-      image.innerHTML = icon(entry.type);
-    } else {
-      image = document.createElement('canvas');
-      image.width = image.height = 112;
-      image.dataset.code = b.dataset.code = entry.code;
-    }
+    const image = document.createElement('canvas');
+    image.width = image.height = 112;
     image.setAttribute('aria-hidden', 'true');
     const text = document.createElement('span');
     const title = document.createElement('strong');
@@ -347,7 +336,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     plus.onclick = () => add(entry);
     row.append(b, plus);
     rows.append(row);
-    if (entry.kind !== 'optic') preview.watch(image);
+    preview.watch(image, entry);
   }
 
   function search() {
@@ -429,6 +418,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     errors.clear();
     for (const model of models.values()) model.geometry.dispose();
     models.clear();
+    preview.close();
     if (dialog.open) {
       category = 'all';
       search();
