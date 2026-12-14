@@ -4,7 +4,9 @@ Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere
 
 ## Build an experiment
 
-Choose **Blank board** to start from scratch. Select a component in the tray, then click or tap a free position. With a mouse, hover to preview the beam paths and detector readings before placing the part. Drag a mount or enter its coordinates in millimeters. The board accepts up to 48 parts with at least 75 mm between centers. Switch the grid from 25 mm to 1 mm for fine adjustments. Press R or Shift+R to rotate by 45° or use the normal angle field. Arrow keys nudge the selection, with Shift for 1 mm. **Undo** can restore a cleared layout or return from an example. The browser saves the current layout locally.
+A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. **Thorlabs parts** connects to the local CAD library. If the board model is missing, dots mark the mounting grid. The tray lists shortcuts for available Thorlabs models.
+
+Choose a part and tap a hole. Drag an assembly to move it, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
 
 Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. **Top view** looks straight down for alignment. **Fit** restores the original view.
 
@@ -12,30 +14,34 @@ Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fi
 
 Open **Thorlabs parts** in the breadboard inspector. Search the local catalog by SKU or description. Select a result to see its 3D model and overall dimensions in millimeters. Drag to rotate, scroll or pinch to zoom, and choose **Fit** to reset the view. Larger models may skip the thumbnail or offer **Load large preview**.
 
-Choose **Place on board** or the **+** beside a result, then click a position on the board. From the search field, use the up and down arrows to preview results and Enter to start placement. **Inspect in 3D** centers the camera on the selection. Drag to orbit and choose **Fit** to see the whole board again. **Mounted Mach–Zehnder** loads two KM100 mirror mounts and three LMR1/M mounts for plate splitters and a phase shifter. Each sits on a PH40/M holder and TR30/M post. **Undo** restores the previous experiment.
+Choose **Place on board** or **+** beside a result. From the search field, use the up and down arrows to preview results and Enter to start placement. **Inspect in 3D** centers the camera on the selection.
 
-- Select an existing mirror and choose **Fit KM100 mount**, or use **Fit LMR1/M mount** on a lens, plate, polarizer or splitter. These shortcuts preserve the optical settings and set the axis to the 76 mm beam height.
-- To build a stack manually, place PH40/M, then use **Attach component** to add TR30/M followed by LMR1/M. Set **Insertion** to 16.098 mm and choose a lens insert. Adjust insertion to see the beam clip as the mount moves off axis. The supported PH, TR, MS1 and LMR combinations use the central connection and a common rotation. A stack moves and copies as one item.
-- Other models can rest on any of their six bounding faces. **Mount on a post** appears for candidate M4 or 8-32 taps when compatible post models are available. Verify the chosen bore against the dimensioned drawing first. The detector cannot distinguish every tap from a clearance hole.
+1. Place **PH40/M** over an M6 hole, then choose **TR30/M** and tap the holder. Green rings show compatible mounting points. You can also drag a loose part onto another part or select an assembly and use **Attach to** in search.
+2. Add **LMR1/M** directly to the post or put an **MS1/M** stage between them. Choose a different M4 hole on the stage in the inspector. The base stays fixed when the upper mount moves. **Detach** removes the top part. **Undo** restores it.
+3. Choose a **Simulated optical function** at the aperture. For a simple alignment exercise, use one mount as a laser and another as a detector. Turn the detector toward the source. Adjust **Insertion** and **Mount rotation** while watching the measured power.
 
-The library supplies mechanical meshes in millimeters. The selected insert supplies ideal optical behavior. For the KM100 and supported LMR mounts, the tracer uses the clear bore and the width available at beam height. It approximates the housing by a circular rim. Other hardware and empty mounts are mechanical only. The board snaps the optical center of mounted optics, so an offset post can sit between holes. The 75 mm center spacing does not check the full CAD footprints, fasteners or clearance of large assemblies. Use **Hardware** to check individual joints.
+New posts seat at their mechanical insertion limit. New optical mounts start with a small random rotation of 0.5° to 3° in either direction for manual adjustment. This is an exercise setting and makes no claim about manufacturing tolerances. Saved settings persist. The reference layouts explicitly use centered LMR1/M assemblies for comparison.
+
+The breadboard renders local Thorlabs meshes. Light sources, detectors and optics are ideal simulation settings at a supported aperture. Light travels in a horizontal plane at each source’s height. The tracer uses the aperture chord at that height and approximates the housing as a circular rim. Empty mounts have no optical effect.
+
+Automatic joints cover known bases, holders, posts, stages and mounts. For other parts, look for **Choose a mounting hole**, verify the thread and depth against the drawing and select the bore. A confirmed M6 hole can register directly to the board. Other confirmed holes can fit a compatible post or stage. Loose items rest on the table. The editor checks occupied base holes and joint types but does not check complete mesh collisions, screw clearance or support under overhangs.
 
 ### Try an interferometer
 
-- **Mach–Zehnder** opens on the first visit. A 50/50 splitter sends light down two arms. Two mirrors steer the beams into a second splitter. Sweep the phase shifter from 0° to 180° to send the 1 mW input from D1 to D2. At 90° each reads 0.500 mW. Place a stop at (−125, 75) to block one arm. Both detectors now read 0.250 mW regardless of the phase setting.
+- Choose **Mach–Zehnder** from **Examples**. A 50/50 splitter sends light down two arms. Two mirrors steer the beams into a second splitter. Sweep the phase shifter from 0° to 180° to send the 1 mW input from D1 to D2. At 90° each reads 0.500 mW. Set a mount at (−125, 75) to act as a beam stop to block one arm. Both detectors now read 0.250 mW regardless of the phase setting.
 - **Michelson** uses the same splitter twice. Move one mirror with the **Mirror travel** control. A displacement of 158.2 nm at a wavelength of 632.8 nm adds half a wavelength to the round trip, changing the detector from bright to dark. The other output returns to the laser and counts as absorbed power.
 
 ### More examples
 
 Choose **Split & focus**. A 1 mW source sends half its power through a lens to D1. A mirror folds the other path through a 45° polarizer, so D2 receives 0.250 mW. Rotate the pass axis to 90° to extinguish D2. Switch to **Double pass** to see a quarter-wave plate and a mirror route the returning beam through a polarizing splitter.
 
-The board center is (0, 0). Positive X points right and positive Y points up in the top view. Angles run counterclockwise from positive X. The gold arrow marks the surface normal or laser direction. Mirrors and detectors accept light only from their front. A mirror at 135° turns a rightward beam upward.
+The origin (0, 0) is the tap 12.5 mm left and below the board center. Positive X points right and positive Y points up in the top view. Angles run counterclockwise from positive X. The sum of base and mount rotation gives the optical normal or laser direction. Mirrors and detectors accept light only from their front. A mirror at 135° turns a rightward beam upward.
 
 ## Breadboard physics and limits
 
 The model traces a uniform collimated beam in one plane. It samples 1,025 positions across the beam and draws nine representative rays. A ray carries a complex Jones vector. Its squared magnitude gives power. P lies in the board plane and S points vertically. Laser polarization, polarizer pass axes and wave plate fast axes run from P toward S. The polarizing splitter transmits P and reflects S.
 
-Lenses use the paraxial thin-lens approximation with signed focal length. Stay close to the lens axis for meaningful results. Mirrors reflect specularly. Standard optics have a 60 mm clear aperture within a 70 mm mount. An iris can narrow the aperture. The board reports detected, absorbed and escaped power, plus a warning if more than a millionth of the input remains at the tracing limit. Each sample traces up to 128 segments, dropping branches below one billionth of that sample’s initial power. Spot width is the span of detected rays. Zero width at an ideal focus is a geometric prediction.
+Lenses use the paraxial thin-lens approximation with signed focal length. Stay close to the lens axis for meaningful results. Mirrors reflect specularly. The selected mount limits the clear aperture. An iris can narrow the aperture. The board reports detected, absorbed and escaped power, plus a warning if more than a millionth of the input remains at the tracing limit. Each sample traces up to 128 segments, dropping branches below one billionth of that sample’s initial power. Spot width is the span of detected rays. Zero width at an ideal focus is a geometric prediction.
 
 Rays from the same laser sample interfere when they leave a splitter at the same position and in the same direction. The arms can contain different numbers of optics. The model adds complex amplitudes using the optical path difference, laser wavelength, thin-lens phase, mirror travel and phase shifter settings. A lossless symmetric beam splitter shifts reflected light by 90° relative to transmission. Mirror travel changes phase without moving the rendered mount. Unmatched rays, separate lasers and successive trips around a feedback loop add in power. The model does not predict cavity resonances.
 
@@ -51,7 +57,7 @@ This is a separate mechanical layout. It checks occupied sockets, thread type, i
 
 ### Local CAD
 
-**Choose folder** in **Thorlabs parts** and **Local STEP library** in Hardware share the same converted `.optomech` files on this device. Browser folder selection supports SKU search. Breadboard layouts save part numbers and adjustments locally. Reconnect the folder after reloading to replace wireframe placeholders with the meshes.
+**Choose folder** in **Thorlabs parts** and **Local STEP library** in Hardware share the same converted `.optomech` files on this device. Browser folder selection supports SKU search. Breadboard layouts save part numbers and adjustments locally. Reconnect the folder after reloading to see the meshes.
 
 For automatic local access, set `THORLABS_MODELS` in the ignored `.env.local` file to the absolute path of the converted models folder and restart Vite. The development server accepts same-origin loopback requests for the index and individual models. It reads descriptions from an optional `catalog.jsonl` beside the models folder. The production bundle contains no catalog or vendor geometry. The breadboard reads up to 288 MiB uncompressed per model. Very large tables can be slow to render.
 

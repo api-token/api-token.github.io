@@ -1,7 +1,7 @@
-import { kit, validMount } from './mounts.js';
+import { kit, stack, validMount, pitch, deckBounds } from './mounts.js';
 
-export const pitch = 25;
-export const limits = { x: 500, y: 200 };
+export { pitch };
+export const limits = deckBounds;
 export const parts = {
   laser: { name: 'Laser', power: 1, axis: 0, width: 30, wavelength: 632.8 },
   lens: { name: 'Lens', focal: 250 },
@@ -93,21 +93,44 @@ export function example(name) {
   return examples[name].map((args, i) => makePart(i + 1, ...args));
 }
 
-export function mountedInterferometer() {
-  const layout = example('Mach–Zehnder');
-  for (const p of layout) {
-    if (p.type === 'mirror') p.cad = kit('KM100');
-    if (p.type === 'phase' || p.type === 'splitter') p.cad = kit('LMR1/M');
-    if (p.type === 'laser') p.width = 10;
-  }
-  return layout;
+// Reference experiments use centered lens cells. Optical roles are solver inputs only.
+export function mountedExample(name) {
+  return example(name).map((p) => ({
+    ...p,
+    cad: kit('LMR1/M'),
+    ...(p.type === 'laser' ? { width: 10 } : {}),
+  }));
 }
 
-export function fits(layout, { x, y, id }) {
+export function restoreBoard(saved) {
+  if (!Array.isArray(saved)) return [];
+  const migrated = saved.map((p) => {
+    if (!p || !Number.isInteger(p.x) || !Number.isInteger(p.y) || (p.type === 'hardware' && !p.cad))
+      return null;
+    const cad = p.cad ?? kit(p.type === 'mirror' ? 'KM100' : 'LMR1/M');
+    const next = {
+      ...p,
+      cad,
+      x: Math.round(p.x / pitch) * pitch,
+      y: Math.round(p.y / pitch) * pitch,
+    };
+    if (!p.cad) {
+      const diameter = Math.floor(stack(cad).opening);
+      if (p.type === 'laser' && Number.isFinite(p.width)) next.width = Math.min(p.width, diameter);
+      if (p.type === 'iris' && Number.isFinite(p.opening)) next.opening = Math.min(p.opening, diameter);
+    }
+    return next;
+  });
+  return validLayout(migrated) ? migrated : [];
+}
+
+export function fits(layout, { x, y, id, cad }) {
   return (
-    Math.abs(x) <= limits.x &&
-    Math.abs(y) <= limits.y &&
-    layout.every((p) => p.id === id || Math.hypot(p.x - x, p.y - y) >= 75)
+    (!cad || (x % pitch === 0 && y % pitch === 0)) &&
+    (cad
+      ? x >= pitch - limits.x && x <= limits.x && y >= pitch - limits.y && y <= limits.y
+      : Math.abs(x) <= 500 && Math.abs(y) <= 200) &&
+    layout.every((p) => p.id === id || Math.hypot(p.x - x, p.y - y) >= (cad && p.cad ? pitch : 75))
   );
 }
 

@@ -882,3 +882,63 @@
 #mountPanel details button:disabled {
   color: var(--soft);
 }
+#snap {
+  align-self: center;
+  padding: 5px 9px;
+  background: #090c11dc;
+  color: #c6d3df;
+  border-radius: 5px;
+  font: 12px monospace;
+}
+#editor #palette button {
+  flex-direction: column;
+  justify-content: center;
+  font-family: monospace;
+  color: #9af3de;
+  padding: 7px 3px;
+  gap: 3px;
+}
+#palette button small {
+  font: 11px system-ui;
+  color: #bbc5d0;
+}
+#editor #palette button:only-child {
+  grid-column: 1/-1;
+}
+@media (max-width: 540px) {
+  #editor #palette {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #editor #palette button {
+    font-size: 12px;
+    flex-direction: row;
+  }
+  #palette button small {
+    font-size: 10px;
+  }
+  #snap {
+    font-size: 10px;
+  }
+}
+#partActions {
+  display: flex;
+  gap: 6px;
+}
+#partActions button {
+  flex: 1;
+}
+#partsDialog #attachPreview {
+  color: #8df8e1;
+  border-color: #49796b;
+}
+@media (max-width: 710px) {
+  #partActions {
+    flex-direction: column;
+    gap: 3px;
+  }
+  #partsDialog #partActions button {
+    font-size: 12px;
+    min-height: 28px;
+    padding: 4px 6px;
+  }
+}

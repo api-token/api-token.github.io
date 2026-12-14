@@ -3,18 +3,18 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { trace } from '../physics.js';
 import {
   controls,
-  example,
+  mountedExample,
   examples,
   fits,
   limits,
   makePart,
   parts,
   pitch,
-  validLayout,
+  restoreBoard,
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
 import { createCatalog } from './catalog.js';
-import { opticalLayout } from './mounts.js';
+import { attach, stack, worldPoint, opticalLayout } from './mounts.js';
 import './editor.css';
 
 const partName = (p) => p.cad?.codes.at(-1) ?? parts[p.type].name;
@@ -44,14 +44,14 @@ const snap = (value, step) => Math.round(value / step) * step;
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (!Array.isArray(saved)) return example('Mach–Zehnder');
+    if (!Array.isArray(saved)) return [];
     for (const p of saved) {
       if (p.type === 'laser' && !('wavelength' in p)) p.wavelength = 632.8;
       if (p.type === 'mirror' && !('piston' in p)) p.piston = 0;
     }
-    if (validLayout(saved)) return saved;
+    return restoreBoard(saved);
   } catch {}
-  return example('Mach–Zehnder');
+  return [];
 }
 
 export function createEditor(scene, invalidate, resize) {
@@ -67,7 +67,8 @@ export function createEditor(scene, invalidate, resize) {
   let selected = null;
   let placing = null;
   let drag = null;
-  let step = pitch;
+  let join = null;
+  let targets = [];
   let preview = null;
   let tappedBoard = false;
   const orbit = new OrbitControls(camera, surface);
@@ -95,16 +96,13 @@ export function createEditor(scene, invalidate, resize) {
       invalidate();
       if ($('mountPanel')) catalog.inspect(current());
     },
-    (type, cad) => select(null, makePart(nextId(), type, 0, 0, { cad })),
+    current,
+    (cad) => select(null, makePart(nextId(), 'hardware', 0, 0, { cad })),
     (next) =>
       replace(
         layout.map((p) => (p.id === next.id ? next : p)),
         next.id,
       ),
-    (next) => {
-      replace(next, next.find((p) => p.type === 'mirror').id);
-      resetCamera();
-    },
   );
 
   function record(before) {
@@ -133,14 +131,18 @@ export function createEditor(scene, invalidate, resize) {
   const experiment = () => (preview ? [...layout, preview] : layout);
   function projectLabels() {
     const rect = surface.getBoundingClientRect();
-    const meters = experiment().filter((p) => p.type === 'detector');
+    const meters = opticalLayout(experiment()).filter((p) => p.type === 'detector');
     const offset = (42 * rect.width * scale * camera.zoom) / (camera.right - camera.left);
     const lift = offset * (1 + 2 * Math.sin(orbit.getPolarAngle())) + 18;
     const compact = rect.width < 520 || rect.height < 340;
     const margin = compact ? 38 : 60;
     const toolbar = $('view').getBoundingClientRect();
     const tags = meters.map((p) => {
-      const pos = new THREE.Vector3(p.x * scale, tableHeight, -p.y * scale).project(camera);
+      const pos = new THREE.Vector3(
+        p.x * scale,
+        tableHeight + p.height * scale,
+        -p.y * scale,
+      ).project(camera);
       const x = (rect.width * (1 + pos.x)) / 2;
       const y = ((1 - pos.y) * rect.height) / 2;
       const clearance = x - margin < toolbar.right - rect.left ? toolbar.bottom - rect.top : 0;
@@ -179,7 +181,7 @@ export function createEditor(scene, invalidate, resize) {
 
   function fitCamera(width, height) {
     if (!width || !height) return;
-    const pixels = Math.min((width - 18) / 4.75, Math.max(height - 82, 80) / 2.42);
+    const pixels = Math.min((width - 18) / 5.35, Math.max(height - 82, 80) / 2.91);
     camera.right = width / (2 * pixels);
     camera.left = -camera.right;
     camera.top = height / (2 * pixels);
@@ -192,7 +194,7 @@ export function createEditor(scene, invalidate, resize) {
 
   function simulate() {
     const trial = experiment();
-    result = trace(opticalLayout(trial));
+    result = trace(opticalLayout(trial), limits);
     board.update(trial, result.segments);
     invalidate();
   }
@@ -212,7 +214,7 @@ export function createEditor(scene, invalidate, resize) {
               return `<button style="--signal:${input ? (100 * m.detected) / input : 0}%" class="meter ${selected === p.id ? 'current' : ''}" data-id="${p.id}">D${i + 1}<b>${power(m.detected)}</b><span class="detail">${m.detected ? m.spot.toFixed(1) + ' mm' : '—'}</span></button>`;
             })
             .join('') + '<div class="detail">Power · spot width</div>'
-        : '<p>Add a detector to measure the beam.</p>');
+        : '<p>Set a mounted aperture to Detector to measure the beam.</p>');
     const entries = [
       ['Input', input],
       ['Detected', meters.reduce((s, p) => s + result.readings.get(p.id).detected, 0)],
@@ -237,10 +239,12 @@ export function createEditor(scene, invalidate, resize) {
   function property(key, p) {
     const [title, unit, min, max, tick] = controls[key];
     let label = title;
-    if (key === 'angle' && p.type === 'laser') label = 'Direction';
+    if (key === 'angle') label = 'Base rotation';
     if (key === 'axis')
       label = { laser: 'Polarization', polarizer: 'Pass axis' }[p.type] ?? 'Fast axis';
-    const attrs = `min="${min}" max="${max}" step="${tick}" value="${key === 'focal' ? Math.abs(p[key]) : p[key]}" data-field="${key}"`;
+    const upper =
+      key === 'width' || key === 'opening' ? Math.min(max, Math.floor(stack(p.cad).opening)) : max;
+    const attrs = `min="${min}" max="${upper}" step="${tick}" value="${key === 'focal' ? Math.abs(p[key]) : p[key]}" data-field="${key}"`;
     return `<div class="field"><div class="row"><label for="number-${key}">${label}</label>
       <label><input type="number" id="number-${key}" ${attrs}><span>${unit}</span></label></div>
       <input type="range" aria-label="${label}" ${attrs}></div>`;
@@ -254,7 +258,7 @@ export function createEditor(scene, invalidate, resize) {
       ? 'Place ' + partName(placing) + ' · ' + placing.angle + '°'
       : current()
         ? moveHint
-        : 'Pick a part below · Drag board to orbit';
+        : 'Choose Thorlabs hardware · Drag the board to orbit';
   }
   function rotationButtons() {
     return '<div class="row"><button id="rotateBack">↻ 45°</button><button id="rotate">↺ 45°</button><button id="flip">Flip</button></div>';
@@ -279,27 +283,29 @@ export function createEditor(scene, invalidate, resize) {
     hint();
     document
       .querySelectorAll('#palette button')
-      .forEach((b) => b.setAttribute('aria-pressed', b.dataset.type === placing?.type));
+      .forEach((b) =>
+        b.setAttribute('aria-pressed', !!placing && b.dataset.code === placing.cad.codes[0]),
+      );
     surface.style.cursor = placing ? 'crosshair' : '';
     surface.title = '';
     if (!p) {
       panel.innerHTML = placing
-        ? `<h2>${icon(placing.type)}<span id="placingName"></span></h2><p>Tap a free position on the board.</p>${rotationButtons()}<button id="cancel">Cancel placement</button>`
-        : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Choose a part below, then tap the board. Select any mount to move or rotate it.</p>
-        <p class="detail">${layout.length} / 48 parts · planar optics</p>
-        <button id="interferometer">Load Mach–Zehnder</button>`;
+        ? `<h2>${icon(placing.type)}<span id="placingName"></span></h2><p>Tap a hole or a compatible assembly. Green marks a connection.</p>${rotationButtons()}<button id="cancel">Cancel placement</button>`
+        : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Start with PH40/M on a hole. Drop TR30/M onto it, then add LMR1/M. Adjust the post and mount to align the beam.</p>
+        <p class="detail">${layout.length} / 48 assemblies · M6 holes</p>
+        <button id="interferometer">Load reference interferometer</button>`;
       if (placing) $('placingName').textContent = partName(placing);
       return;
     }
     const pos = (key) =>
-      `<label>${key.toUpperCase()} <input type="number" data-field="${key}" min="${-limits[key]}" max="${limits[key]}" step="1" value="${p[key]}"></label>`;
+      `<label>${key.toUpperCase()} <input type="number" data-field="${key}" min="${pitch - limits[key]}" max="${limits[key]}" step="${pitch}" value="${p[key]}"></label>`;
     panel.innerHTML = `<h2>${icon(p.type)}${parts[p.type]?.name ?? 'Thorlabs hardware'}</h2>
       <div id="mountPanel"></div>
       ${p.cad ? '<button id="inspectPart">Inspect in 3D</button>' : ''}
       ${p.type === 'phase' ? '<p>Sweep from 0° to 180° to swap the outputs of a balanced interferometer.</p>' : ''}
       ${p.type === 'phase' ? property('phase', p) : ''}
       ${p.type === 'mirror' ? property('piston', p) : ''}
-      <div class="row">${pos('x')}${pos('y')}</div><div class="detail">Center in mm</div>
+      <div class="row">${pos('x')}${pos('y')}</div><div class="detail">Base hole in mm</div>
       ${p.type === 'lens' ? `<div class="row"><button id="sign" title="Switch focal length sign">${p.focal > 0 ? 'Converging (+)' : 'Diverging (−)'} ⇄</button></div>` : ''}
       ${Object.keys(controls)
         .filter((key) => key in p && key !== 'phase' && key !== 'piston')
@@ -307,13 +313,15 @@ export function createEditor(scene, invalidate, resize) {
         .join('')}
       ${p.type === 'splitter' ? '<p class="detail">At −45°, a rightward beam splits right and up. Use another splitter to recombine the arms.</p>' : ''}
       ${p.type === 'mirror' ? '<p class="detail">Positive travel increases the optical path. At normal incidence the path changes by twice the travel.</p>' : ''}
-      ${p.type === 'detector' || p.type === 'mirror' ? '<div class="detail">Face the gold arrow toward the incoming beam.</div>' : ''}
+      ${p.type === 'detector' || p.type === 'mirror' ? '<div class="detail">Point the mount normal toward the incoming beam.</div>' : ''}
       ${p.type !== 'laser' && p.type !== 'hardware' ? '<div class="row detail">Incident power <span id="incident"></span></div>' : ''}
       <div class="row"><button id="copy">Copy</button><button id="remove">Remove</button></div>`;
     catalog.inspect(p);
   }
   function select(id, part = null) {
     clearPreview();
+    join = null;
+    showTargets(part);
     selected = id;
     placing = part;
     drag = null;
@@ -326,9 +334,9 @@ export function createEditor(scene, invalidate, resize) {
   function change(p, key, value) {
     const before = JSON.stringify(layout);
     if (key === 'x' || key === 'y') {
-      const candidate = { ...p, [key]: Math.round(value) };
+      const candidate = { ...p, [key]: value };
       if (!fits(layout, candidate)) {
-        $('hint').textContent = 'Outside the grid or too close to another mount.';
+        $('hint').textContent = 'Choose an unoccupied hole on the 25 mm grid.';
         return false;
       }
     }
@@ -379,6 +387,7 @@ export function createEditor(scene, invalidate, resize) {
     switch (e.target.id) {
       case 'inspectPart': {
         const bounds = board.bounds(p.id);
+        if (bounds.isEmpty()) return;
         bounds.getCenter(orbit.target);
         const size = bounds.getSize(new THREE.Vector3()).length();
         camera.position.copy(orbit.target).add(new THREE.Vector3(3, 2, 4));
@@ -422,28 +431,6 @@ export function createEditor(scene, invalidate, resize) {
     if (button) select(+button.dataset.id);
   };
 
-  $('palette').innerHTML = Object.keys(parts)
-    .map((type) => {
-      const title = parts[type].name;
-      const short =
-        {
-          phase: 'Phase',
-          pbs: 'PBS',
-          quarter: 'λ/4 plate',
-          half: 'λ/2 plate',
-          stop: 'Stop',
-          splitter: 'Splitter',
-        }[type] || title;
-      return `<button data-type="${type}" title="${title}" aria-label="${title}">${icon(type)}${short}</button>`;
-    })
-    .join('');
-  $('palette').onclick = (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const type = b.dataset.type;
-    select(null, placing?.type === type ? null : makePart(nextId(), type, 0, 0));
-  };
-
   function gridPoint(e) {
     const rect = surface.getBoundingClientRect();
     ray.setFromCamera(
@@ -460,9 +447,66 @@ export function createEditor(scene, invalidate, resize) {
     return { x: point.x / scale, y: -point.z / scale };
   }
   function candidate(point) {
-    const x = snap(point.x - (drag?.dx || 0), step),
-      y = snap(point.y - (drag?.dy || 0), step);
+    const x = snap(point.x - (drag?.dx || 0), pitch),
+      y = snap(point.y - (drag?.dy || 0), pitch);
     return { ...(drag ? current() : placing), x, y };
+  }
+  function showTargets(child) {
+    targets = [];
+    if (child)
+      for (const base of layout) {
+        if (base.id === child.id) continue;
+        const { top } = stack(base.cad);
+        for (const [port, socket] of (top.part?.sockets ?? []).entries()) {
+          if (!attach(base, child, port)) continue;
+          const seat = {
+            ...worldPoint(base, top.x + socket.x, top.z + socket.z),
+            height: top.y + socket.y,
+          };
+          const point = new THREE.Vector3(
+            seat.x * scale,
+            tableHeight + seat.height * scale,
+            -seat.y * scale,
+          );
+          targets.push({ base, port, seat, point, label: socket.label });
+        }
+      }
+    board.showTargets(targets);
+  }
+  function targetFor(p) {
+    const hit = board.pick(ray, p.id);
+    const base =
+      layout.find((q) => q.id === hit) ??
+      layout.find((q) => q.id !== p.id && q.x === p.x && q.y === p.y);
+    let best = null;
+    for (const target of targets) {
+      if (base && base !== target.base) continue;
+      const distance = ray.ray.distanceToPoint(target.point);
+      if (!base && distance > 9 * scale) continue;
+      if (!best || distance < best.distance) best = { ...target, distance };
+    }
+    if (best) return { ...best, next: attach(best.base, p, best.port) };
+    if (!base) return null;
+    return {
+      error:
+        partName(p) +
+        ' does not fit ' +
+        partName(base) +
+        ' · check the thread or choose a free hole',
+    };
+  }
+  function connect(target, moving) {
+    if (target.error) {
+      $('hint').textContent = target.error;
+      return;
+    }
+    if (moving) layout = JSON.parse(drag.before);
+    const { next } = target;
+    const remaining = moving ? layout.filter((q) => q.id !== selected) : layout;
+    replace(
+      remaining.map((q) => (q.id === next.id ? next : q)),
+      next.id,
+    );
   }
   function clearPreview() {
     if (!preview) return;
@@ -485,11 +529,11 @@ export function createEditor(scene, invalidate, resize) {
       if (placing) {
         e.stopImmediatePropagation();
         const p = candidate(point);
+        const target = targetFor(p);
+        if (target) return connect(target, false);
         if (layout.length >= 48 || !fits(layout, p)) {
           $('hint').textContent =
-            layout.length >= 48
-              ? 'Limit reached. Remove a part first.'
-              : 'Use a free hole with 75 mm of spacing.';
+            layout.length >= 48 ? 'Limit reached. Remove a part first.' : 'Choose a free M6 hole.';
           return;
         }
         replace([...layout, p], p.id);
@@ -498,7 +542,7 @@ export function createEditor(scene, invalidate, resize) {
       const id = board.pick(ray);
       const p =
         layout.find((q) => q.id === id) ||
-        layout.find((q) => Math.hypot(q.x - point.x, q.y - point.y) <= 38);
+        layout.find((q) => Math.hypot(q.x - point.x, q.y - point.y) <= 11);
       tappedBoard = !p;
       if (p) {
         select(p.id);
@@ -509,6 +553,8 @@ export function createEditor(scene, invalidate, resize) {
           dx: point.x - p.x,
           dy: point.y - p.y,
           before: JSON.stringify(layout),
+          startX: e.clientX,
+          startY: e.clientY,
         };
       }
     },
@@ -529,6 +575,19 @@ export function createEditor(scene, invalidate, resize) {
     }
     const p = candidate(gridPoint(e)),
       valid = fits(layout, p);
+    if (drag && !drag.moved) {
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 4) return;
+      drag.moved = true;
+      showTargets(p);
+    }
+    join = targetFor(p);
+    if (join) {
+      clearPreview();
+      $('hint').textContent = join.error ?? 'Attach ' + partName(p) + ' · ' + join.label;
+      board.highlight(p, !join.error, join.seat);
+      invalidate();
+      return;
+    }
     if (placing && layout.length >= 48) {
       $('hint').textContent = 'Limit reached. Remove a part first.';
       return;
@@ -538,7 +597,7 @@ export function createEditor(scene, invalidate, resize) {
       else clearPreview();
       $('hint').textContent = valid
         ? partName(p) + ' · ' + p.x + ', ' + p.y + ' mm'
-        : 'Keep mounts on the grid and 75 mm apart.';
+        : 'Choose an unoccupied M6 hole.';
       board.highlight(p, valid);
       invalidate();
       return;
@@ -567,7 +626,17 @@ export function createEditor(scene, invalidate, resize) {
     surface.onpointercancel =
       (e) => {
         if (drag?.id !== e.pointerId) return;
+        if (e.type === 'pointerup' && join && !join.error) return connect(join, true);
+        if (e.type === 'pointercancel' || join?.error) {
+          const message = join?.error;
+          layout = JSON.parse(drag.before);
+          simulate();
+          select(selected);
+          if (message) $('hint').textContent = message;
+          return;
+        }
         record(drag.before);
+        showTargets(null);
         drag = null;
         hint();
         board.highlight(current());
@@ -590,7 +659,13 @@ export function createEditor(scene, invalidate, resize) {
   };
   for (const name of Object.keys(examples)) $('examples').add(new Option(name, name));
   function loadExample(name) {
-    const next = example(name);
+    if (!catalog.canLoadExample()) {
+      $('openParts').click();
+      $('partMessage').textContent =
+        'This reference needs PH40/M, TR30/M and LMR1/M. Choose a folder with these models.';
+      return;
+    }
+    const next = mountedExample(name);
     const control = next.find(
       (p) => p.type === 'phase' || (name === 'Michelson' && p.type === 'mirror'),
     );
@@ -602,16 +677,12 @@ export function createEditor(scene, invalidate, resize) {
     e.target.value = '';
   };
   $('theory').onclick = () => $('guide').showModal();
-  $('snap').onclick = (e) => {
-    step = step === pitch ? 1 : pitch;
-    e.target.textContent = step + ' mm grid';
-    e.target.setAttribute('aria-pressed', step === pitch);
-  };
   $('tilt').onclick = () => resetCamera(orbit.getPolarAngle() >= 0.001);
   $('benchFit').onclick = () => resetCamera();
   function toggle(open) {
     if (drag) record(drag.before);
     drag = null;
+    showTargets(null);
     clearPreview();
     board.edit(open);
     $('editor').hidden = !open;
@@ -663,7 +734,7 @@ export function createEditor(scene, invalidate, resize) {
     if (dir) {
       e.preventDefault();
       const [k, d] = dir;
-      if (change(p, k, p[k] + d * (e.shiftKey ? 1 : step)))
+      if (change(p, k, p[k] + d * pitch))
         panel.querySelector('[data-field=' + k + ']').value = p[k];
     }
   });

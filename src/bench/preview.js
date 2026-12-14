@@ -94,7 +94,7 @@ function createRenderer(canvas) {
   };
 }
 
-export function createPreview(models) {
+export function createPreview(models, onSelect) {
   const canvas = $('partCanvas');
   const status = $('previewState');
   const large = $('loadPreview');
@@ -133,6 +133,7 @@ export function createPreview(models) {
     selected = button;
     selected.setAttribute('aria-pressed', 'true');
     $('previewCode').textContent = button.dataset.code;
+    onSelect(button.dataset.code);
     $('previewSize').textContent = '';
     $('resetPreview').hidden = large.hidden = true;
     status.textContent = 'Loading preview…';

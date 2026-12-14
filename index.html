@@ -67,7 +67,7 @@
           <div id="view">
             <button id="tilt">Top view</button>
             <button id="benchFit">Fit</button>
-            <button id="snap" aria-pressed="true">25 mm grid</button>
+            <span id="snap">B60120L · M6 · 25 mm</span>
           </div>
           <div id="hint" role="status"></div>
         </div>
@@ -80,7 +80,7 @@
           <div id="readings" aria-label="Detector readings"></div>
           <div id="balance"></div>
         </div>
-        <div id="palette" aria-label="Add a component"></div>
+        <div id="palette" aria-label="Thorlabs hardware"></div>
         <dialog id="partsDialog" aria-labelledby="partsTitle">
           <form method="dialog"><button aria-label="Close parts library">×</button></form>
           <h2 id="partsTitle">Thorlabs parts</h2>
@@ -90,9 +90,8 @@
           </div>
           <input id="partQuery" type="search" placeholder="Search by part number or description" aria-label="Find Thorlabs parts">
           <div id="quickParts">
-            <button data-code="KM100" data-type="mirror">KM100 mirror</button>
-            <button data-code="LMR1/M" data-type="lens">LMR1/M lens</button>
-            <button data-code="KM100" data-type="example">Mounted Mach–Zehnder</button>
+            <button data-code="KM100">KM100 + post &amp; holder</button>
+            <button data-code="LMR1/M">LMR1/M + post &amp; holder</button>
           </div>
           <p id="partMessage"></p>
           <div id="partBrowser" hidden>
@@ -108,7 +107,10 @@
                 <strong id="previewCode"></strong>
                 <span id="previewSize"></span>
               </div>
-              <button id="placePreview">Place on board</button>
+              <div id="partActions">
+                <button id="attachPreview" hidden></button>
+                <button id="placePreview">Place on board</button>
+              </div>
             </section>
           </div>
         </dialog>
@@ -118,29 +120,33 @@
           <p>
             Choose a part, then tap the board. Drag a mount to move it. Drag empty space to orbit,
             scroll to zoom and right-drag to pan. Select a part to adjust its settings. Press R to
-            rotate 45°. Use the arrow keys to nudge (Shift for 1 mm), Delete to remove, and Esc to
+            rotate 45°. Use the arrow keys to move one hole, Delete to remove, and Esc to
             cancel placement or return to the room. Your layout saves in this browser.
           </p>
           <p>
-            The origin is at the center. Positive X points right and positive Y points up the board. The
+            The origin is a tap next to the center. Positive X points right and positive Y points up the board. The
             angle sets the surface normal counterclockwise from X. For a laser, it sets the beam
-            direction. The gold arrow points along the normal. Mirrors and detectors work on their front
+            direction. Mount rotation adds to the assembly angle. Mirrors and detectors work on their front
             face only. Point the arrow toward incoming light. A mirror at 135° turns a rightward beam
             upward.
           </p>
           <h3>Thorlabs parts</h3>
           <p>
-            Choose a local model and tap the board, or fit a mount to an existing optic.
-            To build a lens assembly, place a PH40/M holder, attach TR30/M and LMR1/M,
-            then choose a lens insert. A post insertion of 16.098 mm centers it on the 76 mm beam.
-            The KM100 and LMR mounts clip inserted optics at the clear bore. Other hardware
-            and empty mounts have no effect on rays. The grid locates the optical center.
+            Choose a PH40/M holder and click an M6 hole. Drop a TR30/M post on the holder,
+            then an LMR1/M mount on the post. Green marks a compatible connection. You can
+            also select a stack and use Attach. Only the base snaps to the board. Adjust insertion
+            and mount rotation yourself. A loose item is resting on the table without a joint.
+          </p>
+          <p>
+            Optical functions are ideal simulations at a mount aperture. Assign a laser to one
+            mount and a detector to another. Light travels at the source height. Compare the
+            axis heights and adjust the posts to clear the apertures.
           </p>
           <h3>Build an interferometer</h3>
           <p>
             In Mach–Zehnder, a splitter sends light along two arms. Mirrors direct both beams
             to a second splitter. Select the phase shifter and sweep from 0° to 180° to move
-            the light from D1 to D2. Block either arm with a stop to remove interference.
+            the light from D1 to D2. Assign a beam stop to a mount in either arm to remove interference.
           </p>
           <p>
             In Michelson, both mirrors send light back through the same splitter.
@@ -165,8 +171,7 @@
             of relative phase. Two ideal polarizers obey Malus’s law.
           </p>
           <p>
-            This is a scaled, single-plane geometric model with ideal elements. Standard mounts have a
-            60 mm clear aperture. Rays from the same laser sample interfere when they leave a splitter at
+            This is a scaled, single-plane geometric model with ideal elements. Apertures follow the selected mount. Rays from the same laser sample interfere when they leave a splitter at
             the same point in the same direction. Separate lasers and successive trips around a
             feedback loop add in power. The model omits spatial fringes, diffraction, aberrations,
             coating losses and mechanical collisions. Rays end at the board edge. A warning appears

@@ -148,8 +148,9 @@ function place(part) {
 const toEdge = (position, direction, limit) =>
   direction === 0 ? Infinity : (Math.sign(direction) * limit - position) / direction;
 
-function propagate(elements, source, displayPower, result, wavelength) {
+function propagate(elements, source, displayPower, result, wavelength, height, board) {
   const initial = intensity(source.jones);
+  const center = board.center ?? 0;
   const pending = [source];
   const modes = [];
   for (let index = 0; index < pending.length; index++) {
@@ -162,7 +163,7 @@ function propagate(elements, source, displayPower, result, wavelength) {
 
     let reach = Math.max(
       0,
-      Math.min(toEdge(ray.x, ray.dx, BOARD.x), toEdge(ray.y, ray.dy, BOARD.y)),
+      Math.min(toEdge(ray.x - center, ray.dx, board.x), toEdge(ray.y - center, ray.dy, board.y)),
     );
     let hit = null;
     let hitDn = 0;
@@ -220,6 +221,7 @@ function propagate(elements, source, displayPower, result, wavelength) {
         y1: ray.y,
         x2: ray.x2,
         y2: ray.y2,
+        height,
         brightness: displayPower * (power / initial),
       });
     }
@@ -242,7 +244,7 @@ function propagate(elements, source, displayPower, result, wavelength) {
   }
 }
 
-export function trace(parts) {
+export function trace(parts, board = BOARD) {
   const elements = parts.map(place);
   const result = { segments: [], escaped: 0, absorbed: 0, truncated: 0 };
   const stride = (SAMPLES - 1) / (SHOWN - 1);
@@ -250,7 +252,16 @@ export function trace(parts) {
   for (const laser of elements) {
     const { power, axis, width } = laser.part;
     if (laser.part.type !== 'laser' || !(power > 0)) continue;
-    const span = clamp(width, 0, APERTURE);
+    const height = laser.part.height ?? 76;
+    for (const element of elements) {
+      const p = element.part;
+      if (p.height === undefined) continue;
+      const dy = p.height - height;
+      const radius = (d) => Math.sqrt(Math.max(0, (d / 2) ** 2 - dy ** 2));
+      element.radius = radius(p.outerDiameter);
+      element.clear = radius(Math.min(p.clearDiameter, p.opening ?? Infinity));
+    }
+    const span = clamp(width, 0, Math.min(APERTURE, laser.clear * 2));
     const polarization = axis * RADIANS;
     for (let i = 0; i < SAMPLES; i++) {
       const offset = (i / (SAMPLES - 1) - 0.5) * span;
@@ -266,7 +277,7 @@ export function trace(parts) {
         dy: laser.ny,
         jones: [amplitude * Math.cos(polarization), 0, amplitude * Math.sin(polarization), 0],
       };
-      propagate(elements, source, i % stride === 0 ? power : 0, result, laser.part.wavelength);
+      propagate(elements, source, i % stride === 0 ? power : 0, result, laser.part.wavelength, height, board);
     }
   }
 
