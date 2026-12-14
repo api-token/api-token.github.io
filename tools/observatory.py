@@ -24,6 +24,7 @@ geometry = {}
 surfaces = []
 glows = []
 obstacles = []
+steam = []
 opening_half_width = 1.26
 casing_edge = 1.38
 desk_y = 5.04
@@ -131,13 +132,14 @@ def post(mat, x, y, bottom, height, r, sides=16):
     shaft(mat, (x, y, bottom), (x, y, bottom + height), r, sides)
 
 
-def torus(mat, center, radius, tube, vertical=False, count=36, tilt=None):
+def torus(mat, center, radius, tube, vertical=False, count=36, tilt=None, arc=None):
     bm = mesh(mat)
+    start, end = arc or (0, 2 * pi)
     loops = []
     for i in range(count):
         ring = []
         for j in range(6):
-            a, b = 2 * pi * i / count, 2 * pi * j / 6
+            a, b = start + (end - start) * i / (count - 1 if arc else count), 2 * pi * j / 6
             r = radius + tube * cos(b)
             x, y, z = r * cos(a), r * sin(a), tube * sin(b)
             offset = Vector((x, -z, y) if vertical else (x, y, z))
@@ -145,8 +147,8 @@ def torus(mat, center, radius, tube, vertical=False, count=36, tilt=None):
                 offset.rotate(tilt)
             ring.append(bm.verts.new(Vector(center) + offset))
         loops.append(ring)
-    for i, row in enumerate(loops):
-        prev = loops[i - 1]
+    for i, row in enumerate(loops[1:] if arc else loops):
+        prev = loops[i] if arc else loops[i - 1]
         for j in range(6):
             bm.faces.new((prev[j - 1], row[j - 1], row[j], prev[j]))
 
@@ -741,10 +743,22 @@ def books(x, y, z, count, angle=0):
 
 def mug(x, y, z):
     post(bronze, x, y, z, 0.01, 0.117, 24)
-    shaft(linen, (x, y, z + 0.01), (x, y, z + 0.162), 0.062, 28, 0.078)
-    torus(linen, (x + 0.079, y, z + 0.095), 0.044, 0.012, True, 16)
+    # Revolve the wall up, over the lip and down to the coffee, about 70% up the cup.
+    bm = mesh(linen)
+    rings = [
+        [bm.verts.new((x + r * cos(i * tau / 28), y + r * sin(i * tau / 28), z + h)) for i in range(28)]
+        for r, h in ((0.062, 0.01), (0.078, 0.162), (0.068, 0.162), (0.0636, 0.12))
+    ]
+    for a, b in pairwise(rings):
+        for i in range(28):
+            bm.faces.new((a[i - 1], a[i], b[i], b[i - 1]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    # The handle's open ends sink into the wall, clear of the cup's interior.
+    torus(linen, (x + 0.079, y, z + 0.095), 0.044, 0.012, True, 16, arc=(-2.2, 1.75))
     torus(linen, (x, y, z + 0.162), 0.073, 0.006, count=28)
-    post(walnut, x, y, z + 0.162, 0.001, 0.067, 28)
+    post(walnut, x, y, z + 0.12, 0.001, 0.063, 28)
+    steam.extend((x, z + 0.121, -y, 0.063))
 
 
 def shade(x, y, z, r):
@@ -1469,6 +1483,7 @@ def bake():
     room["table"] = table_bounds
     room["glows"] = [n for point in glows for n in point]
     room["obstacles"] = [n for bounds in obstacles for n in bounds]
+    room["steam"] = steam
     bpy.context.view_layer.objects.active = room
     room.select_set(True)
     scene.render.engine = "CYCLES"
