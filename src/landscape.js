@@ -307,8 +307,8 @@ function lake(sky, detail, geometry) {
       void main() {
         vec3 ray = normalize(world - cameraPosition);
         vec2 p = world.xz;
-        float wave = texture2D(detail, p * vec2(.081, .49) + time * vec2(.003, .012)).r - .63;
-        float chop = texture2D(detail, p * vec2(.44, .089) + time * vec2(-.008, .002)).r - .63;
+        float wave = texture2D(detail, p * vec2(.081, .49) + time * vec2(.024, .096)).r - .63;
+        float chop = texture2D(detail, p * vec2(.44, .089) + time * vec2(-.064, .016)).r - .63;
         vec3 reflected = reflect(ray, normalize(vec3(.082 * chop, 1., .096 * wave)));
         vec2 uv = equirectUv(reflected);
         // Bring the panorama's fir silhouettes into the far bank reflection.
