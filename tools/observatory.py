@@ -20,6 +20,8 @@ geometry = {}
 surfaces = []
 glows = []
 obstacles = []
+opening_half_width = 1.26
+casing_edge = 1.38
 
 
 def material(name, color, metal=0, rough=0.55, emit=0):
@@ -196,7 +198,10 @@ def architecture():
         for y in (-4.4, -1.5, 1.5, 4.4):
             light((side * 4.3, y, 4.04), (side * 4.8, y, 4.69), 33, amber, 0.45, 2.1)
 
-    panel(plaster, (5.91, -5.91, 0), (-11.82, 0, 0), (0, 0, 4.66))
+    # Leave the entrance open between the jambs and below the lintel.
+    for right, left in ((5.91, opening_half_width), (-opening_half_width, -5.91)):
+        panel(plaster, (right, -5.91, 0), (left - right, 0, 0), (0, 0, 4.66))
+    panel(plaster, (opening_half_width, -5.91, 3.14), (-2 * opening_half_width, 0, 0), (0, 0, 1.52))
     panel(plaster, (-5.91, -6, 0), (0, 12, 0), (0, 0, 4.66))
     panel(plaster, (-6, 5.91, 0), (3, 0, 0), (0, 0, 4.66))
     panel(plaster, (5.91, -1.5, 0), (0, -4.5, 0), (0, 0, 4.66))
@@ -208,11 +213,18 @@ def architecture():
         (4.04, 4.36, walnut),
     ):
         z, h = (bottom + top) / 2, top - bottom
-        slab(m, 0, -5.86, z, 2 * 5.79, 0.14, h)
+        if bottom >= 4:
+            slab(m, 0, -5.86, z, 2 * 5.79, 0.14, h)
+        else:
+            for side in (-1, 1):
+                x = side * (5.79 + casing_edge) / 2
+                slab(m, x, -5.86, z, 5.79 - casing_edge, 0.14, h)
         slab(m, -5.86, 0, z, 0.14, 11.8, h)
         slab(m, 5.86, -3.7, z, 0.14, 4.45, h)
     for i in range(25):
-        block(teak, (-5.76 + i * 0.48, -5.779, 0.5), (0.04, 0.04, 0.68))
+        x = -5.76 + i * 0.48
+        if abs(x) > casing_edge:
+            block(teak, (x, -5.779, 0.5), (0.04, 0.04, 0.68))
         block(teak, (-5.779, -5.76 + i * 0.48, 0.5), (0.04, 0.04, 0.68))
     for x in (-3, -0.8, 1.4, 3.6, 5.8):
         slab(walnut, x, 5.85, 2.3, 0.15, 0.26, 4.6)
@@ -635,21 +647,28 @@ def lounge():
 
 
 def entrance():
-    obstacle(0, -5.76, 2.86, 0.51)
-    slab(walnut, 0, -5.738, 1.65, 2.87, 0.24, 3.3)
-    slab(teak, 0, -5.671, 3.29, 3.05, 0.28, 0.12)
-    slab(oak, 0, -5.664, 3.185, 2.91, 0.182, 0.069)
+    # The jambs line the recess. Only the thin casing sits proud of the plaster.
+    slab(walnut, 0, -5.99, 3.115, 2 * opening_half_width, 0.16, 0.05)
+    slab(teak, 0, -5.894, 3.174, 2 * casing_edge, 0.032, 0.128)
+    slab(oak, 0, -5.887, 3.251, 2.82, 0.046, 0.026)
+    slab(teak, 0, -5.88, 3.294, 2.9, 0.06, 0.06)
+    slab(oak, 0, -5.965, 0.005, 2.44, 0.21, 0.01)
+    # Back the narrow gaps around the closed leaves.
+    slab(walnut, 0, -6.08, 1.545, 2.44, 0.02, 3.09)
+    face = -5.99
+    obstacle(0, face + 0.08, 0.42, 0.16)  # Brass pulls
     for s in (-1, 1):
+        slab(walnut, s * 1.24, -5.99, 1.545, 0.04, 0.16, 3.09)
+        slab(teak, s * 1.31, -5.894, 1.555, 0.14, 0.032, 3.11)
         x = 0.61 * s
-        slab(teak, 1.328 * s, -5.642, 1.586, 0.151, 0.187, 3.17)
-        slab(teak, x, -5.61, 1.54, 1.204, 0.073, 3.08)
+        slab(teak, x, face - 0.03, 1.55, 1.204, 0.06, 3.06)
         for z, height in ((0.582, 0.78), (1.98, 1.77)):
-            slab(oak, x, -5.56, z, 0.937, 0.064, height)
-            slab(walnut, x, -5.525, z, 0.866, 0.05, height - 0.07)
-            slab(green, x, -5.497, z, 0.776, 0.033, height - 0.16)
+            slab(oak, x, face + 0.009, z, 0.937, 0.018, height)
+            slab(walnut, x, face + 0.025, z, 0.866, 0.014, height - 0.07)
+            slab(green, x, face + 0.038, z, 0.776, 0.012, height - 0.16)
         for z in (1.127, 1.48):
-            shaft(bronze, (s * 0.17, -5.59, z), (s * 0.17, -5.392, z), 0.026)
-        post(brass, s * 0.17, -5.392, 1.068, 0.48, 0.038)
+            shaft(bronze, (s * 0.17, face, z), (s * 0.17, face + 0.12, z), 0.026)
+        post(brass, s * 0.17, face + 0.12, 1.068, 0.48, 0.038)
         x = s * 1.976
         slab(walnut, x, -5.815, 2.11, 0.32, 0.19, 0.68)
         shaft(brass, (x, -5.725, 1.91), (x, -5.408, 1.91), 0.031)
@@ -657,8 +676,6 @@ def entrance():
         lamp(x, -5.408, 2.22, 0.2, 36)
         light((x, -5.43, 2.25), (x * 0.85, -5.9, 2.45), 20, amber, 0.4)
         light((x, -5.35, 3.94), (x, -3, 1.2), 84, honey, 1.3)
-    letters("O B S E R V A T O R Y", (0, -5.878, 3.613), 0.247, paper, pi)
-    light((0, -5.4, 4), (0, -5.88, 3.7), 14, honey, 2.2, 0.17)
 
     # A small brass armillary on the cabinet by the doors.
     x, y = 3.4, -5.406
