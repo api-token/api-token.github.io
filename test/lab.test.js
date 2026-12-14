@@ -74,10 +74,18 @@ test('sofa and armchair pillows clear each other, the cushions and the frame', (
   }
 });
 
+const curtains = [
+  [-2.92, -5.45, false],
+  [4.9, -5.45, false],
+  [5.46, 1.51, true],
+  [5.46, -4.9, true],
+];
+const furnishings = scene.getObjectByName('Furnishings');
+
 test('all four curtains gather inside their brass rings', () => {
   const brass = scene.getObjectByName('Brass');
-  const cloth = shell.geometry.attributes.position;
-  for (const [x, z] of [[-2.92, -5.45], [4.9, -5.45], [5.46, 1.51], [5.46, -4.9]]) {
+  const cloth = furnishings.geometry.attributes.position;
+  for (const [x, z] of curtains) {
     // Probe the middle of a flat inner facet, where the opening is narrowest.
     const angle = Math.PI / 36;
     const center = new Vector3(x, 1.46, z);
@@ -95,10 +103,26 @@ test('all four curtains gather inside their brass rings', () => {
   }
 });
 
+test('the pleats hang from the full width of each rod with smooth shading', () => {
+  const normal = i => new Vector3().fromBufferAttribute(furnishings.geometry.attributes.normal, i);
+  for (const [x, z, side] of curtains) {
+    const direction = side ? new Vector3(1, 0, 0) : new Vector3(0, 0, -1);
+    for (const offset of [-0.48, 0, 0.48]) {
+      const eye = new Vector3(x, 4.07, z).addScaledVector(direction, -0.2);
+      if (side) eye.z += offset;
+      else eye.x += offset;
+      const [hit] = new Raycaster(eye, direction, 0, 0.4).intersectObject(furnishings);
+      assert.ok(hit, `missing pleat at ${eye.toArray()}`);
+      const { a, b, c } = hit.face;
+      assert.ok(normal(a).distanceTo(normal(b)) + normal(a).distanceTo(normal(c)) > 0.001);
+    }
+  }
+});
+
 test('the full-length curtain lies flat between the desk and window sill', () => {
   const depth = (x, height) => {
     const ray = new Raycaster(new Vector3(x, height, -5.3), new Vector3(0, 0, -1), 0, 0.3);
-    return ray.intersectObject(shell).map(hit => hit.distance);
+    return ray.intersectObjects([shell, furnishings]).map(hit => hit.distance);
   };
   const [hem] = depth(-2.92, 0.1);
   for (const x of [-2.97, -2.86, -2.72]) {

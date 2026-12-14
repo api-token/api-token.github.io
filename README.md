@@ -162,6 +162,8 @@ BLEND_FILE=/tmp/observatory.blend blender -b --factory-startup -t 3 --python-exi
 sh tools/denoise.sh
 ```
 
+The generator runs Blender's cloth solver once for all four curtains. Edit `tools/curtains.py` to adjust the pleats, hem or stiffness. The rod and brass tieback pin the cloth while it settles. The generator simplifies the final frame and bakes the folds into the furnishings' vertex colors. The browser loads a static mesh.
+
 The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. To regenerate the mountain panorama or the wood grain, rug and prints, run `python tools/horizon.py` or `python tools/finishes.py` with NumPy and Pillow 10.4 or newer before saving the Blender scene.
 
 The prints above the sofa illustrate [Young’s double-slit experiment](https://openstax.org/books/university-physics-volume-3/pages/3-1-youngs-double-slit-interference), the **Quarter-wave plate** example and the 350 mm focal length from **Thin lens**. The [quarter-wave plate](https://www.rp-photonics.com/waveplates.html) converts linear polarization to circular polarization when its fast axis is at 45° to the incoming electric field. Regenerating the prints with `tools/finishes.py` requires the P052 OpenType fonts (Italic and Bold) from [URW Base 35](https://github.com/ArtifexSoftware/urw-base35-fonts).
