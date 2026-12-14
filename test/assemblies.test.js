@@ -91,7 +91,10 @@ test('secondary board grids have distinct taps, accessible bolts and no duplicat
     const holes = new Set(profile.sockets.map(({ x, z }) => [x, z].join(',')));
     assert.equal(holes.size, profile.sockets.length, code);
     for (const [x, z] of profile.deckHoles ?? []) assert.ok(!holes.has([x, z].join(',')), code);
-    if (!code.endsWith('/M')) continue;
+    if (!profile.deckHoles) {
+      assert.equal(onBoard(part(code).cad), false, code);
+      continue;
+    }
     const board = part(code);
     assert.ok(onBoard(board.cad));
     assert.ok(
@@ -136,6 +139,48 @@ test('matched rods bridge two plates, including plate adapters and independent e
   roundTrip(
     build('TR30/M', 'LCP01/M', 'ER3-P4', 'LCP33/M', 'ER2-P4', 'SP05/M', 'SR1-P4', 'SP06/M'),
   );
+});
+
+test('thin plates use the actual rod span and only expose threaded faces', () => {
+  roundTrip(build('CP4S', 'ER2-P4', 'LCP6X', 'ER2-P4', 'LCP8S', 'SM2L10'));
+  assert.equal(attach(build('CP4S', 'ER2-P4'), part('LCP4S')), null);
+  roundTrip(build('LCP4S', 'ER1-P4', 'LCP6S', 'SM2L05'));
+  assert.equal(attach(build('LCP6S', 'SM2L05'), part('SM2L05'), undefined, 0), null);
+  assert.ok(attach(part('CP6T'), part('ER025')));
+  assert.equal(attach(part('CP8T'), part('ER025')), null);
+  assert.equal(attach(part('TR30/M'), part('CP6T')), null);
+  for (const code of ['CPM05', 'CPN06', 'CPM18', 'CPN20']) {
+    roundTrip(build('CP38', 'ER1-P4', code));
+    assert.equal(attach(part(code), part('SM05L05')), null);
+    assert.equal(attach(part(code), part('SR1')), null);
+  }
+});
+
+test('cage mounts align the post, rod and tube axes with the plate', () => {
+  const plate = build('TR30/M', 'LCP04', 'ER2-P4', 'LCP11');
+  const tube = attach(plate, part('SM2M10'));
+  roundTrip(tube);
+  close(stack(tube.cad).top.y, 30 + 35.56);
+  close(stack(tube.cad).top.x, 50.8 - 6.35 + 12.7);
+  roundTrip(build('TR2', 'CP16', 'ER2-P4', 'CP44F-B', 'SM1L05-P5'));
+  close(stack(build('CP44F', 'SM1L05-P5').cad).top.x, 15.853 - 3.175 + 13.462 / 2);
+  roundTrip(build('SP03', 'SR1-P4', 'SP04/M', 'SM05L05'));
+  assert.equal(attach(part('CP16'), part('SM1L10')), null);
+  assert.equal(attach(part('SP03'), part('SM05L05')), null);
+});
+
+test('SM1 spacers seat on both shoulders and terminal tubes stop at the lip', () => {
+  const spacer = build('CP07', 'SM1S15');
+  const terminal = attach(spacer, part('SM1L10E'));
+  roundTrip(terminal);
+  close(stack(terminal.cad).top.x, 4.445 + 38.1 + 26.416 / 2);
+  assert.equal(attach(terminal, part('SM1L10')), null);
+  assert.equal(attach(spacer, part('SM1L10-P5'), 0), null);
+  assert.equal(attach(part('CP4S'), part('SM1L05E')), null);
+  roundTrip(build('SM1RC/M', 'SM1S10', 'SM1M10', 'SM1L10-P5'));
+  roundTrip(build('SM1M10', 'SM1T4', 'SM1M05'));
+  roundTrip(build('SM2E60', 'SM2V15', 'SM2L05'));
+  assert.equal(attach(part('SM2RC/M'), part('SM2V15')), null);
 });
 
 test('plates can share a rod set and retain independent, nonoverlapping positions', () => {

@@ -41,6 +41,8 @@ function describeJoint(profile, tap) {
     return (
       tap.type + ' bottom' + (tap.exit ? ' · ' + tap.exit.type + ' top' : '') + ' · Check drawing'
     );
+  if (profile?.inferredThread) return profile.base + ' inferred · verify post thread';
+  if (profile?.projection) return 'SM1 external · empty SM1L10 or longer tube';
   if (profile?.kind === 'tube')
     return profile.sockets.map((s) => s.thread + (s.male ? ' external' : ' internal')).join(' · ');
   if (profile?.kind === 'rod')
@@ -51,15 +53,51 @@ function describeJoint(profile, tap) {
     );
   if (profile?.kind === 'carrier') return 'Slides on RLA dovetail rails';
   if (profile?.kind === 'breadboard')
-    return profile.sockets.length + ' threaded holes · ' + profile.pitch + ' mm grid';
+    return `${profile.sockets.length} threaded holes · ${Number(profile.pitch.toFixed(3))} mm grid`;
+  if (profile?.rim) return profile.base + ' center tap · flat breadboard support';
+  if (profile?.pillarOnly) return 'Center bore · fits M6 or ¼-20 RS pillar posts';
+  if (profile?.platformOnly) return 'Loose platform · top taps only';
+  if (profile?.stackOn) return profile.pattern.label + ' · fits ' + profile.stackOn + ' crosswise';
+  if (profile?.overhang) return profile.pattern.label + ' · raised breadboard edge';
+  if (profile?.relief) return profile.pattern.label + ' · breadboard with center opening';
+  if (profile?.pinSpacing) return profile.pattern.label + ' · LNR50 with 63.5 mm dowel spacing';
+  if (profile?.bracket) return profile.pattern.label + ' · illustrated bracket required';
+  if (profile?.inverted) return 'Inverted · fixed M6 accessory tap';
   if (profile?.pattern)
     return profile.pattern.label ?? '4 clearance holes · ' + profile.pattern.spacing + ' mm square';
-  if (profile?.slot) return 'M6 / ¼-20 slot · ' + profile.sockets[0].label;
+  if (profile?.slot)
+    return profile.sockets.length
+      ? 'M6 / ¼-20 slot · ' + profile.sockets[0].label
+      : 'M6 / ¼-20 counterbore';
   if (profile?.base) return profile.base + ' bottom';
   if (profile?.postOnly) return 'M4 / #8 clearance · fits a ½″ post';
   if (profile?.clearance) return 'M4 / #8 clearance';
+  if (profile?.kind === 'riser') return profile.sockets[0].label + ' on top';
   if (profile?.kind === 'holder') return profile.sockets[0].label + ' · separate table clamp';
+  if (profile?.cage) return profile.cage.spacing + ' mm cage';
   return '';
+}
+
+const needsTap = (code, known) => !mounts[code] && code !== deckCode && !known.has(code);
+
+export function learnTaps(layout, models, known) {
+  const learned = new Map();
+  const missing = (code) => needsTap(code, known) && !learned.has(code);
+  for (const [code, model] of models) {
+    const tap = missing(code) && catalogTap(model);
+    if (tap) learned.set(code, tap);
+  }
+  let mismatch;
+  for (const { cad } of layout) {
+    for (const [i, code] of cad.codes.entries()) {
+      const tap = tapAt(cad, i);
+      const model = models.get(code);
+      if (!tap || !model) continue;
+      if (!matchesModel(model, tap)) mismatch ??= code;
+      else if (tap.point && missing(code)) learned.set(code, tap);
+    }
+  }
+  return { learned, mismatch };
 }
 
 export function createCatalog(models, refresh, current, place, replace, adjust) {
@@ -98,7 +136,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     if (next) replace(next);
   }
   function register(code, model) {
-    if (!model || mounts[code] || code === deckCode || definitions.has(code)) return;
+    if (!model || !needsTap(code, definitions)) return;
     const tap = catalogTap(model);
     if (tap) define(code, tap);
   }
@@ -239,26 +277,17 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         });
     }
     const unavailable = [...needed].find((c) => !catalog.has(c) || errors.has(c));
-    for (const { cad } of layout) {
-      for (const [i, code] of cad.codes.entries()) {
-        const tap = tapAt(cad, i);
-        const model = models.get(code);
-        if (!tap || !model) continue;
-        if (!matchesModel(model, tap)) {
-          $('cadStatus').textContent = code + ' · saved mounting points do not match this model.';
-          return;
-        }
-        if (tap.point && !mounts[code] && !definitions.has(code)) define(code, tap);
-      }
-    }
-    for (const code of needed) register(code, models.get(code));
+    const { learned, mismatch } = learnTaps(layout, models, definitions);
+    for (const [code, tap] of learned) define(code, tap);
     $('cadStatus').textContent = unavailable
       ? errors.get(unavailable) || 'Reconnect folder for ' + unavailable
-      : pending.size
-        ? 'Loading STEP geometry…'
-        : !catalog.has(deckCode)
-          ? 'Illustrated board · Choose a folder for local STEP models.'
-          : '';
+      : mismatch
+        ? mismatch + ' · saved mounting points do not match this model.'
+        : pending.size
+          ? 'Loading STEP geometry…'
+          : !catalog.has(deckCode)
+            ? 'Illustrated board · Choose a folder for local STEP models.'
+            : '';
   }
 
   let availableCategories = new Set(entries.map((e) => e.category));
@@ -487,6 +516,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         pair.holes ||
         pair.locked ||
         item.part?.clearance ||
+        item.part?.pillarOnly ||
         item.part?.slot ||
         p.cad.parents ||
         parent.part.sockets[item.port].type === 'fork'
@@ -683,10 +713,14 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       }
     }
     if (model) {
-      const { min, max } = model.info;
+      const { min, max } = (item.part && !tap && model.fitted ? model.fitted : model).info;
       note(
         (item === top && opening && p.type !== 'hardware' ? 'Mount · ' : '') +
-          (model.illustrated ? 'Illustration · ' : 'STEP · ') +
+          (model.illustrated
+            ? 'Illustration · '
+            : item.part?.bracket
+              ? 'STEP + illustrated bracket · '
+              : 'STEP · ') +
           max.map((n, i) => (n - min[i]).toFixed(1)).join(' × ') +
           ' mm',
       );
@@ -696,7 +730,9 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         boardPattern(p.cad)
           ? 'Anchored · ' + boardPattern(p.cad).length + ' × M6 on the 25 mm grid'
           : items[0].part?.slot
-            ? 'Anchored · M6 through slot'
+            ? items[0].part.sockets.length
+              ? 'Anchored · M6 through slot'
+              : 'Anchored · M6 through counterbore'
             : onBoard(p.cad)
               ? 'M6 · anchored at board hole'
               : 'Loose on board · no matching M6 base',
@@ -759,5 +795,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     sync,
     inspect,
     mountingPoints: (code) => definitions.get(code),
+    tapPending: (code) =>
+      catalog.has(code) && needsTap(code, definitions) && !models.has(code) && !errors.has(code),
   };
 }

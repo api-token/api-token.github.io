@@ -366,3 +366,130 @@ for (const [code, origin] of [
   ['FBP-C-SMA', [0, -0.29134, 3.81262]],
 ])
   tapped(code, 'Adjustable fiber coupler', origin, undefined, 'M6');
+
+for (const [degrees, imperial, metric] of [
+  [4, [-55.56942, 13.6947, 21.84292], [-74.02727, 14.78075, 30.84504]],
+  [8, [-38.54218, 28.45944, 2.89847], [-9.92808, 16.73014, -4.23208]],
+  [16, [-62.94101, 14.77437, 23.78136], [-22.81977, 19.55298, -0.63658]],
+  [24, [-41.66962, 13.15555, 11.96647], [-46.76335, 12.93834, 14.80193]],
+  [30, [-76.34652, 13.4942, 31.94367], [-39.85952, 10.45327, 14.75594]],
+  [32, [-76.34652, 13.4942, 31.94367], [-39.85952, 10.45327, 14.75594]],
+  [35.3, [0, 0, -6.35]],
+  [40, [-87.87867, 10.65622, 36.79306], [-71.86107, -6.50332, 39.99873]],
+  [45, [-87.87867, 10.65622, 36.79306], [-71.86107, -6.50332, 39.99873]],
+  [54.7, [0, 0, -6.35]],
+])
+  pair('AM' + String(degrees).replace('.', '') + 'C', degrees + '° angle block', imperial, metric);
+
+for (const suffix of ['', '/M']) {
+  const large = suffix ? 'M6' : '1/4-20';
+  const small = suffix ? 'M4' : '8-32';
+  const tiny = suffix ? 'M3' : '4-40';
+  for (const [code, origin] of [
+    ['MK05', [26.00136, -4.37072, -17.34919]],
+    ['MK7', [26.00136, -4.37072, -17.34919]],
+    ['MK10', [26.00136, -4.37072, -17.34919]],
+    ['MK05PM', [0, -10.20831, 0]],
+    ['MK05S', [1.43, -10.7061, suffix ? -10.3468 : -10.26642]],
+    ['MCXY05', [13.97205, -0.20828, 28.6834]],
+  ])
+    tapped(code + suffix, 'Mini-Series mount', origin, undefined, tiny);
+  tapped(
+    'MSCL2' + suffix,
+    'Mini-Series clamp',
+    suffix ? [0, 7.62, 0] : [0, -7.62, 0],
+    suffix ? [180, 0, 0] : undefined,
+    tiny,
+  );
+  tapped(suffix ? 'MA45-50/M' : 'MA45-2', '45° adapter', [0, 0, 0], undefined, large);
+  tapped(
+    'POLARIS-MA45' + suffix,
+    '45° adapter',
+    [0, suffix ? -10.27938 : -10.67308, 0],
+    undefined,
+    large,
+  );
+  tapped('KCP05' + suffix, 'Mirror centering plate', [0, 0, 6.6548]);
+
+  for (const [code, base, origin, height] of [
+    ['RM1F', large, suffix ? [12.4968, 0, 12.4968] : [0, -12.7, 0], suffix ? 24.9936 : 25.4],
+    ['RM1FA', small, [0, suffix ? -12.4968 : -12.7, 0], suffix ? 24.9936 : 25.4],
+    ['FW103H', small, [12.46516, -41.6839, 37.86053], 106],
+    ['FW103S', small, [12.46516, -41.6839, 37.86053], 106],
+  ]) {
+    const sku = code + suffix;
+    tapped(
+      sku,
+      code.startsWith('FW') ? 'Filter wheel' : 'Construction cube',
+      origin,
+      undefined,
+      base,
+    );
+    accessoryMounts[sku].sockets.push({ type: base, x: 0, y: height, z: 0, label: 'Opposite tap' });
+    if (code === 'FW103H') accessoryMounts[sku + '~2'] = accessoryMounts[sku];
+  }
+
+  for (const code of ['MA1', 'MA3']) {
+    accessoryMounts[code + suffix] = {
+      kind: 'mount',
+      rotationXYZ: [0, 0, 0],
+      name: 'Post mounting adapter',
+      origin: [0, 55.88, 0],
+      base: large,
+      sockets: [0, -12.7, 12.7].map((z) => ({
+        x: 17.018,
+        y: 12.446,
+        z,
+        label: z + ' mm',
+        ...(code === 'MA1' ? { type: 'counterbore', threads: ['M4', '8-32'] } : { type: small }),
+      })),
+    };
+  }
+}
+
+for (const code of ['FW102B', 'FW212B'])
+  tapped(code, 'Filter wheel', [0, 0, 25.1968], undefined, 'M6');
+tapped('LTFW6', 'Filter wheel', [14.53827, -52.13537, -5.27298]);
+for (const suffix of ['', '/M']) {
+  for (const [code, post, mirror] of [
+    ['KCP1', 6.8834, -7.62],
+    ['KCP2', 10.541, -12.065],
+  ]) {
+    const sku = code + suffix;
+    tapped(sku, 'Mirror centering plate', [0, 0, post]);
+    accessoryMounts[sku].sockets.push({
+      x: mirror - post,
+      y: 6.35,
+      z: 0,
+      type: suffix ? 'M4' : '8-32',
+      label: 'Mirror mount',
+    });
+  }
+}
+
+for (const suffix of ['', '/M']) {
+  const large = suffix ? 'M6' : '1/4-20';
+  const small = suffix ? 'M4' : '8-32';
+  for (const [code, origin] of [
+    ['VFA133', suffix ? [-4.15867, -46.72587, 14.09446] : [-14.18774, -85.98128, -9.75974]],
+    ['VFA213', [0, -47.19977, 5.715]],
+    ['VFA275', [0, -50.40156, 0]],
+    ['VFA275A', [0, -50.40156, 0]],
+    ['VFA338', suffix ? [58.20232, -1.01579, 84.27176] : [0, -57.96006, 5.715]],
+    ['VFA450', [0, -75.60234, 5.715]],
+  ])
+    tapped(code + suffix, 'Vacuum flange adapter', origin, undefined, large);
+
+  for (const drive of ['-Z7', '-Z7E'])
+    tapped(
+      'PRM1' + suffix + drive,
+      'Motorized rotation mount',
+      [-25.69686, 18.89843, -31.36211],
+      [-90, 0, 0],
+      small,
+    );
+
+  tapped('LB2' + suffix, 'Beam block', [0, 37.5, -2.5], [180, 0, 0]);
+  tapped('LB2L' + suffix, 'Liquid-cooled beam block', [0, 37.5, -3.5], [180, 0, 0]);
+}
+tapped('POLARIS-19S50/M', 'Fixed mirror mount', [-14.8747, -4.51968, -7.81375], undefined, 'M6');

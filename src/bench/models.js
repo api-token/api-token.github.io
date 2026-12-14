@@ -6,6 +6,7 @@ import { mounts } from './mounts.js';
 import { stageMounts } from './stageMounts.js';
 import { motions } from './travel.js';
 import { categorize } from './categories.js';
+import { fittedModel } from './fittedModel.js';
 
 // Common hardware remains available while the catalog loads or if it is offline.
 const illustrated = new Map();
@@ -156,8 +157,11 @@ export function previewRotation({ info: { code }, illustrated }) {
 }
 
 export async function readBenchModel(code, options) {
-  if (files.has(code) || !illustrated.has(code)) return readModel(code, options);
-  return illustratedModel(code);
+  if (!files.has(code) && illustrated.has(code)) return illustratedModel(code);
+  const model = await readModel(code, options);
+  const fitted = model && fittedModel(model, mounts[code]);
+  if (fitted) model.fitted = fitted;
+  return model;
 }
 
 // STEP imports have a single rigid mesh. Keep it for the catalog preview,

@@ -96,18 +96,15 @@ export function createEditor(scene, invalidate, resize) {
   });
   const active = () => !$('editor').hidden;
   const current = () => layout.find((p) => p.id === selected);
+  const inferable = (p) =>
+    !!p && p.cad.codes.length === 1 && !tapAt(p.cad, 0) && p.cad.face === undefined;
   const nextId = () => Math.max(0, ...layout.map((p) => p.id)) + 1;
 
   const catalog = createCatalog(
     models,
     () => {
       catalog.sync(placing ? [...layout, placing] : layout);
-      if (
-        placing &&
-        placing.cad.codes.length === 1 &&
-        !tapAt(placing.cad, 0) &&
-        placing.cad.face === undefined
-      ) {
+      if (inferable(placing)) {
         const tap = catalog.mountingPoints(placing.cad.codes[0]);
         if (tap) select(null, { ...placing, cad: { ...placing.cad, taps: [tap] } });
       }
@@ -859,6 +856,10 @@ export function createEditor(scene, invalidate, resize) {
       const point = gridPoint(e);
       if (placing) {
         e.stopImmediatePropagation();
+        if (inferable(placing) && catalog.tapPending(placing.cad.codes[0])) {
+          $('hint').textContent = 'Loading mounting points…';
+          return;
+        }
         const p = candidate(point);
         const target = targetFor(p);
         if (target) return connect(target, false);

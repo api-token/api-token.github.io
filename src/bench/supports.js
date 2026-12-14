@@ -6,6 +6,73 @@ const mini = ['M3', '4-40'];
 const counterbore = (threads = large) => ({ type: 'counterbore', threads });
 const stud = (thread) => ({ type: 'stud', thread, label: thread + ' stud' });
 
+// Both CR1A plates have a through tap inside a recessed underside.
+// The 20 mm radius bearing ring requires a broad support under the tap.
+for (const suffix of ['', '/M']) {
+  const sockets = [];
+  function taps(xs, zs, type) {
+    for (const x of xs)
+      for (const z of zs) sockets.push({ x, y: 7.62, z, type, label: [x, -z].join(', ') + ' mm' });
+  }
+  taps([-5.6388, 5.6642], [0], '4-40');
+  taps([-12.7, 12.7], [-6.35, 6.35], suffix ? 'M3' : '4-40');
+  if (suffix) taps([-8.09261, 8.09261], [-15.54575, 15.54575], 'M4');
+  supports['CR1A' + suffix] = {
+    kind: 'adapter',
+    name: 'Rotation stage adapter plate',
+    base: suffix ? 'M6' : '1/4-20',
+    origin: [0, -3.81, 0],
+    rim: 20,
+    footRadius: 21.59,
+    sockets,
+  };
+}
+
+// Four of the shelf taps are already occupied by the BA2 mounting screws.
+for (const suffix of ['', '/M']) {
+  const height = suffix ? 13.175 : 12.7;
+  const thread = suffix ? 'M6' : '1/4-20';
+  const pitch = suffix ? 25 : 25.4;
+  const sockets = (xs, zs, type = thread) =>
+    xs.flatMap((x) =>
+      zs.map((z) => ({
+        x,
+        y: height + 3.175,
+        z,
+        type,
+        label: [x, -z].join(', ') + ' mm',
+      })),
+    );
+  const both = (r) => [-r, r];
+  const center = suffix ? 124.9934 : 127;
+  for (const code of ['S913', 'S913A']) {
+    supports[code + suffix] = {
+      name: 'Instrumentation shelf',
+      kind: 'adapter',
+      pillarOnly: true,
+      origin: [0, height, 0],
+      rotateX: 180,
+      rest: 7.747,
+      sockets: [
+        ...sockets(both(center), [0]),
+        ...sockets([...both(center - pitch / 2), ...both(center + pitch / 2)], both(pitch)),
+      ],
+    };
+  }
+  supports['S1418' + suffix] = {
+    name: 'Instrumentation shelf',
+    kind: 'adapter',
+    pillarOnly: true,
+    origin: [0, -height, 0],
+    rest: suffix ? 7.397 : 7.747,
+    sockets: [
+      ...sockets(both(suffix ? 175.006 : 177.8), both(suffix ? 125.0188 : 127)),
+      ...sockets(both(134.874), [suffix ? 146.05 : 139.7], suffix ? 'M4' : '8-32'),
+      ...sockets(suffix ? [-46.8376, 88.1126] : [], [127.381, 164.6936], 'M3'),
+    ],
+  };
+}
+
 // One slot over a board tap, with the center mounting hole along local +X.
 // The STEP datum below is the underside at the *mounting hole*, before
 // offsetting to the slot. Several drawings put the counterbore on +Z.
@@ -127,6 +194,166 @@ plate('PB1', [23.60306, 28.04763, 48.13526], 10.16, 25.273);
 plate('PB2', [25.74994, 21.73049, 47.25511], 12.7, 25, undefined, 0, { type: '1/4-20' });
 plate('PB2/M', [21.43353, 25.20188, 47.17441], 12.7, 25, undefined, 0, { type: 'M6' });
 
+// The flat CL3 seats directly on the table. Put the slot screw 25 mm
+// from the through tap so its head clears the component on the tap.
+for (const [code, origin, type] of [
+  ['CL3', [-7.96951, 22.49229, -11.12823], '1/4-20'],
+  ['CL3/M', [4.3002, -3.88682, 0.3188], 'M6'],
+  ['CL3V-P5', [5.95, -4.699, 0], '1/4-20'],
+  ['CL3V/M-P5', [5.95, -4.699, 0], 'M6'],
+]) {
+  supports[code] = {
+    kind: 'base',
+    name: 'Compact table clamp',
+    slot: true,
+    origin,
+    sockets: [{ x: -25, y: 9.398, z: 0, type, label: 'Through tap' }],
+  };
+}
+supports['CL3-P5'] = supports.CL3;
+supports['CL3/M-P5'] = supports['CL3/M'];
+
+// Use the horizontal leg only. Keep the outer row clear of the upright
+// and the AB90A slot screw, whose shallow recess leaves its head proud.
+for (const suffix of ['', '/M']) {
+  const p = suffix ? 12.5 : 12.7;
+  const base = suffix ? 'M6' : '1/4-20';
+  const type = suffix ? 'M4' : '8-32';
+  const name = 'Right-angle bracket';
+  supports['AB90A' + suffix] = {
+    kind: 'base',
+    name,
+    slot: true,
+    origin: [0, -25.4, -5],
+    sockets: [-p, p].map((x) => ({ x, y: 8.89, z: 9.445 + p, type: base, label: x + ' mm' })),
+  };
+  supports['AB90AV' + suffix] = supports['AB90A' + suffix];
+  for (const code of ['AB90B', 'AB90F', 'AB90C', 'AB90CV']) {
+    const onZ = code.startsWith('AB90C');
+    supports[code + suffix] = {
+      kind: 'adapter',
+      name,
+      base,
+      origin: onZ ? [0, 4.445 - p, -25.4] : [0, -25.4, 4.445 - p],
+      rotateX: onZ ? -90 : 0,
+      sockets: [{ x: 0, y: 8.89, z: onZ ? -2 * p : 2 * p, type: base, label: 'Outer tap' }],
+    };
+  }
+  supports['AB90E' + suffix] = {
+    kind: 'adapter',
+    name,
+    clearance: true,
+    origin: [0, 4.445, -25.4],
+    rotateX: -90,
+    sockets: [-p, p].map((x) => ({
+      x,
+      y: 8.89,
+      z: suffix ? -12.4968 : -12.7,
+      type,
+      label: x + ' mm',
+    })),
+  };
+
+  const miniThread = suffix ? 'M3' : '4-40';
+  for (const [code, row] of [
+    ['MAB90A', suffix ? 10 : 10.16],
+    ['MAB90L', p / 2],
+    ['MAB90C', 0],
+  ]) {
+    supports[code + suffix] = {
+      kind: 'adapter',
+      name: 'Mini right-angle bracket',
+      base: miniThread,
+      origin: [9.9822, 0, -row],
+      sockets: (row ? [0, 2 * row] : [0]).map((z) => ({
+        x: suffix ? 10 : 10.16,
+        y: 4.064,
+        z,
+        type: miniThread,
+        label: z + ' mm',
+      })),
+    };
+  }
+
+  const step = suffix ? 12.4968 : 12.7;
+  const rows = suffix ? [-22.4282, -9.9314] : [22.225, 9.525];
+  supports['AP90RL' + suffix] = {
+    kind: 'adapter',
+    name: 'Large rotational angle bracket',
+    base,
+    origin: suffix ? [-20.55198, -97.57807, 8.68895] : [2.84309, -82.52214, 2.42172],
+    sockets: [-4, -3, -2, -1, 1, 2, 3, 4].map((i) => ({
+      x: i * step,
+      y: 177.8,
+      z: rows[Math.abs(i % 2)],
+      type: base,
+      label: Number((i * step).toFixed(4)) + ' mm',
+    })),
+  };
+
+  // The closed FP90 upper plate is shifted 0.01905 mm along -Z from
+  // the lower plate. The center of its grid is 3.175 mm behind the screw.
+  const points = [[0, 0]];
+  for (const sign of [-1, 1]) {
+    for (const x of [-p, 0, p]) points.push([x, sign * p]);
+    for (const x of [-p / 2, p / 2]) points.push([x, (sign * p) / 2]);
+  }
+  supports['FP90' + suffix] = {
+    kind: 'adapter',
+    name: 'Flip platform',
+    clearance: true,
+    origin: [19.05, 0, -15.875],
+    sockets: points.map(([x, z]) => ({
+      x: x - 3.175,
+      y: 22.225,
+      z: z - 0.01905,
+      type,
+      label: [x, z].join(', ') + ' mm',
+    })),
+  };
+}
+
+// The two halves have opposing counterbores. Both cap heads sit inside
+// the assembly, leaving the outside faces available for mounting.
+for (const [code, origin, length] of [
+  ['KB1X1', [9.27549, 10.11751, 19.66606], 12.67254],
+  ['KB25/M', [-3.84229, -17.39308, 11.77335], 12.65884],
+]) {
+  supports[code] = {
+    kind: 'adapter',
+    name: 'Kinematic base',
+    clearance: true,
+    origin,
+    sockets: [{ x: 0, y: length, z: 0, label: 'Center', ...counterbore(small) }],
+  };
+}
+
+for (const [code, origin, y, p, type] of [
+  ['KB3X3', [30.77898, 5.41676, -38.31959], 25.41854, 25.4, '1/4-20'],
+  ['KB75/M', [-24.51105, 5.81419, -11.8985], 25.01853, 24.9936, 'M6'],
+]) {
+  const center = code === 'KB3X3' ? -p / 2 : p / 2;
+  const points = [[0, -p]];
+  for (const x of [-p, p]) points.push([x, -p], [x, 0], [x, p], [x / 4, p]);
+  supports[code] = {
+    kind: 'base',
+    name: 'Kinematic base',
+    slot: true,
+    origin,
+    rotateX: code === 'KB3X3' ? -90 : 0,
+    sockets: [
+      { x: 0, y, z: center, label: 'Center', ...counterbore() },
+      ...points.map(([x, z]) => ({
+        x,
+        y,
+        z: z + center,
+        type,
+        label: [x, z].join(', ') + ' mm',
+      })),
+    ],
+  };
+}
+
 // The fork holds a foot against the table, so the socket is at y=0.
 // Put the opening at +Z to keep the short PH20E/M and PH082E knobs
 // pointing away from the fork. Datum is the screw axis at the heel plane.
@@ -177,6 +404,12 @@ function adapter(code, pedestal, origin, length, top, rotationXYZ) {
 }
 
 adapter('MBE1', 'MSC', [0, 0, 0], 6.35, counterbore(mini));
+adapter('BE2', 'CF', [0, -4.2545, 0], 4.699, { ...stud('8-32'), fixed: true });
+adapter('BE2/M', 'CF', [-11.97036, -23.41777, 19.33584], 4.699, { ...stud('M4'), fixed: true });
+adapter('BE2T', 'CF', [-3.6291, -20.63673, 14.3391], 4.699, { type: '8-32' });
+adapter('BE2T/M', 'CF', [0, -2.3495, 0], 4.699, { type: 'M4' });
+supports.BE2T.base = '8-32';
+supports['BE2T/M'].base = 'M4';
 for (const suffix of ['', '/M']) {
   const metric = !!suffix;
   const thread = metric ? 'M6' : '1/4-20';
@@ -386,6 +619,254 @@ for (const [size, length] of [
   part.slot = true;
   if (alongX) part.sockets[0].x = -25;
   else part.sockets[0].z = -25;
+}
+
+// ER90B uses end taps along STEP Z. The two Y screws lock the rod.
+for (const [code, origin, length, base, rotateX] of [
+  ['NX1F', [-59.91921, -39.07248, 54.32177], 18.91094, '8-32'],
+  ['NX1F/M', [2.88931, -10.10795, 1.50299], 18.91094, 'M4'],
+  ['NX1NF', [0, -18.89474, 0], 18.89474, '8-32'],
+  ['NX1NF/M', [0, -18.89474, 0], 18.89474, 'M4'],
+  ['SC1', [-25.30024, -10.12084, 15.04963], 15.24, '8-32'],
+  ['SC1/M', [-52.86913, 40.98335, -5.12208], 15.24, 'M4'],
+  ['ER90B', [0, 0, 0], 12.7, '4-40', -90],
+  ['ER90B/M', [0, 0, 0], 12.7, 'M3', -90],
+  ['ER90BA', [1.1097, -2.4585, -3.22816], 12.7, '4-40'],
+]) {
+  supports[code] = {
+    kind: 'adapter',
+    name: code.startsWith('NX')
+      ? 'Indexing base'
+      : code.startsWith('SC')
+        ? 'Rail spacer'
+        : 'Rod bracket',
+    origin,
+    rotateX,
+    length,
+    base,
+    sockets: [{ x: 0, y: length, z: 0, type: base, label: 'Opposite tap' }],
+  };
+}
+
+for (const [code, origin, y] of [
+  ['KB2X2', [-69.21619, 27.28024, 7.91425], 25.4186],
+  ['KB50/M', [39.53035, 29.07069, 16.27833], 25.0122],
+]) {
+  const metric = code.endsWith('/M');
+  const z = metric ? 0.0064 : 0;
+  const sockets = [{ x: 0, y, z, ...counterbore(), label: 'Center' }];
+  for (const [p, type] of metric
+    ? [
+        [12.5, 'M6'],
+        [6.2484, 'M4'],
+      ]
+    : [
+        [12.7, '1/4-20'],
+        [6.35, '8-32'],
+      ])
+    for (const x of [-p, p])
+      for (const dz of [-p, p])
+        sockets.push({ x, y, z: z + dz, type, label: [x, dz].join(', ') + ' mm' });
+  supports[code] = {
+    kind: 'base',
+    name: 'Kinematic base',
+    slot: true,
+    origin,
+    rotateX: -90,
+    sockets,
+  };
+}
+
+for (const [code, origin] of [
+  ['CL2', [-9.64051, -4.2207, -0.95671]],
+  ['CL2/M', [-10.18719, -8.1272, 1.98578]],
+  ['CL2V-P5', [-6.75, -15.748, 0]],
+  ['CL2V/M-P5', [-6.75, -15.748, 0]],
+]) {
+  supports[code] = {
+    kind: 'base',
+    name: 'Variable height clamp',
+    slot: true,
+    origin,
+    sockets: [
+      {
+        x: -25,
+        y: 15.748,
+        z: 0,
+        type: code.includes('/M') ? 'M6' : '1/4-20',
+        label: 'Through tap',
+      },
+    ],
+  };
+}
+supports['CL2-P5'] = supports.CL2;
+supports['CL2/M-P5'] = supports['CL2/M'];
+
+supports['MA4/M'] = {
+  kind: 'base',
+  name: 'Post adapter plate',
+  slot: true,
+  origin: [0, 55.88, 0],
+  sockets: [0, -12.7, 12.7].map((z) => ({
+    x: -17.018,
+    y: 12.446,
+    z,
+    type: 'M4',
+    label: z + ' mm',
+  })),
+};
+
+for (const [code, origin, length, base] of [
+  ['APM07', [8.26022, 13.99246, 32.4602], 10.541, '1/4-20'],
+  ['APM07/M', [9.83242, 14.30346, 31.52483], 10.541, 'M6'],
+  ['PMTR', [37.14889, 29.16337, 49.58814], 10.414, '1/4-20'],
+  ['PMTR/M', [17.38473, 20.44006, 64.9287], 10.414, 'M6'],
+  ['UBP1', [-12.7, 0, 0], 9.525, '8-32'],
+  ['UBP1/M', [-12.5, 0, 0], 9.525, 'M4'],
+]) {
+  const pitch = code.endsWith('/M') ? 25 : 25.4;
+  supports[code] = {
+    kind: 'adapter',
+    name: 'Through-tapped support',
+    base,
+    origin,
+    sockets: [{ x: pitch, y: length, z: 0, type: base, label: 'Outer tap' }],
+  };
+}
+
+// The two diagonals of the universal plates are counterbored from
+// opposite faces. Only the top recesses take table screws.
+for (const [code, origin, rotateX, y, n] of [
+  ['C1520', [-12.80603, 13.18888, -7.06347], -90, 8.89, 2],
+  ['C1520/M', [-40.4414, 4.01224, 13.75382], -90, 8.89, 2],
+  ['MB4A', [0, 0, -12.192], -90, 12.192, 3],
+  ['MB1111A/M', [56.25, 0, -56.25], 0, 12.7, 3],
+  ['UBP2', [-24.49183, 9.81054, 1.49637], -90, 9.525, 2],
+  ['UBP2/M', [-10.73078, 11.3708, -7.06267], -90, 10, 2],
+  ['UBP3', [0, -9.525, 0], 0, 9.525, 3],
+  ['UBP3/M', [0, 0, 0], 0, 10, 3],
+]) {
+  const metric = code.endsWith('/M');
+  const thread = metric ? 'M6' : '1/4-20';
+  const p = metric ? 12.5 : 12.7;
+  const d = n * p;
+  const cross = code.startsWith('C');
+  const universal = code.startsWith('UBP');
+  const offsets = [];
+  for (const x of [-d, d]) {
+    if (cross) offsets.push([x, 0], [0, x]);
+    else if (universal) offsets.push([x, n === 2 ? x : -x]);
+    else offsets.push([x, -d], [x, d]);
+  }
+  const sockets = [];
+  function add(x, z) {
+    sockets.push({ x, y, z, type: thread, label: [x, z].join(', ') + ' mm' });
+  }
+  if (!universal) {
+    add(0, 0);
+    for (const x of [-p, p]) {
+      add(x, 0);
+      add(0, x);
+    }
+  } else {
+    for (const x of [-p / 2, p / 2])
+      for (const z of [-1.5 * p, 1.5 * p]) {
+        if (n === 2) add(z, x);
+        else add(x, z);
+      }
+  }
+  supports[code] = {
+    kind: 'adapter',
+    name: 'Mounting plate',
+    origin,
+    rotateX,
+    pattern: { thread, offsets, label: offsets.length + ' × ' + thread + ' counterbores' },
+    sockets,
+  };
+}
+
+for (const suffix of ['', '/M']) {
+  const metric = !!suffix;
+  const thread = metric ? 'M6' : '1/4-20';
+  const pitch = metric ? 25 : 25.4;
+  const p = metric ? 12.4968 : 12.7;
+  const y = metric ? 109.9998 : 111.125;
+  const sockets = [];
+  for (const x of [0, -p, p])
+    for (const z of [0, -p, p])
+      sockets.push({ x, y, z, type: thread, label: [x, z].join(', ') + ' mm' });
+  for (const i of [-3, -1, 1, 3])
+    for (const z of [-p / 2, p / 2]) {
+      const x = (i * p) / 2 + (metric ? 0.0254 : 0);
+      sockets.push({ x, y, z, type: metric ? 'M4' : '8-32', label: [x, z].join(', ') + ' mm' });
+    }
+  supports['TS240' + suffix] = {
+    kind: 'adapter',
+    name: 'Tombstone block',
+    origin: metric ? [0, -10, 0] : [-16.66217, -44.26055, -2.12155],
+    pattern: {
+      thread,
+      offsets: [
+        [0, -pitch],
+        [0, pitch],
+      ],
+      label: 'Two BA2 slots',
+    },
+    sockets,
+  };
+  for (const [code, height] of [
+    ['VB01A', 152.4],
+    ['VB01', 298.45],
+    ['VB01B', 457.2],
+  ]) {
+    supports[code + suffix] = {
+      kind: 'adapter',
+      name: 'Vertical breadboard bracket',
+      origin: [-149.225, -3 * pitch, 0],
+      rotationXYZ: [0, 0, 90],
+      pattern: {
+        thread,
+        offsets: [
+          [-pitch, 0],
+          [0, 0],
+          [pitch, 0],
+        ],
+        label: 'Three foot holes',
+      },
+      sockets: [{ x: p - 3 * pitch, y: height, z: 0, type: thread, label: 'Top tap' }],
+    };
+  }
+}
+
+for (const [code, origin] of [
+  ['KBM1', [-9.26421, 8.31687, 21.75788]],
+  ['KBM1/M', [-22.06203, 3.3186, 30.32936]],
+]) {
+  const metric = code.endsWith('/M');
+  const p = metric ? 12.5 : 12.7;
+  const sockets = [];
+  for (const i of [0, -1, 1, -2, 2, -3, 3]) {
+    for (const j of [0, -1, 1, -2, 2, -3, 3]) {
+      if (Math.abs(i) === 2 && Math.abs(j) < 3) continue;
+      const x = i * p,
+        z = j * p;
+      sockets.push({
+        x,
+        y: 24.71044,
+        z,
+        type: metric ? 'M6' : '1/4-20',
+        label: [x, z].join(', ') + ' mm',
+      });
+    }
+  }
+  supports[code] = {
+    kind: 'adapter',
+    name: 'Switchable kinematic breadboard',
+    origin,
+    rotateX: 90,
+    pattern: { thread: 'M6', spacing: 50, clearance: 7 },
+    sockets,
+  };
 }
 
 // undefined delegates to the ordinary thread and clamp rules.
