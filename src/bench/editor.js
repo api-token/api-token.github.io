@@ -18,7 +18,7 @@ import {
   validLayout,
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
-import { adjustments, dragValue } from './adjustments.js';
+import { adjustments, dragValue, rotationControl } from './adjustments.js';
 import { createCatalog } from './catalog.js';
 import {
   attach,
@@ -399,16 +399,15 @@ export function createEditor(scene, invalidate, resize) {
           : 'Choose a laser or hardware · Drag the board to orbit';
   }
   function rotationButtons() {
-    const cad = (placing || current()).cad;
-    const step = boardPattern(cad) || mounts[cad.codes[0]]?.pattern ? 90 : 45;
+    const { step } = rotationControl(placing || current());
     return `<div class="row"><button id="rotateBack">↻ ${step}°</button><button id="rotate">↺ ${step}°</button><button id="flip">Flip</button></div>`;
   }
   function rotate(degrees) {
     const p = placing || current();
     if (!p) return;
-    if ((boardPattern(p.cad) || mounts[p.cad.codes[0]]?.pattern) && Math.abs(degrees) === 45)
-      degrees *= 2;
-    const angle = ((p.angle + degrees + 540) % 360) - 180;
+    const control = rotationControl(p);
+    if (Math.abs(degrees) === 45) degrees = Math.sign(degrees) * control.step;
+    const { angle } = control.change(((control.value + degrees + 540) % 360) - 180);
     if (placing) {
       placing.angle = angle;
       showTargets(placing);
