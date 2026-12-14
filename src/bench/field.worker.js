@@ -1,9 +1,9 @@
 import { simulateWaves } from '../waves.js';
 
-self.onmessage = ({ data: { parts, limits } }) => {
-  const result = simulateWaves(parts, limits);
+self.onmessage = ({ data: { id, parts, limits, size } }) => {
+  const result = simulateWaves(parts, limits, size);
   self.postMessage(
-    result,
+    { ...result, id, size },
     [...result.images.values()].map((image) => image.pixels.buffer),
   );
 };

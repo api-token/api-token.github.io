@@ -9,7 +9,7 @@ const BOARD = { x: 540, y: 255 };
 const APERTURE = 60;
 const MOUNT = 70;
 const SAMPLES = 1025;
-const SHOWN = 9;
+export const SHOWN = 9;
 const SEGMENT_LIMIT = 128;
 const POWER_FLOOR = 1e-9;
 const EPSILON = 1e-6;
@@ -267,20 +267,21 @@ function propagate(elements, source, displayPower, result, wavelength, board) {
   }
 }
 
-export function trace(parts, board = BOARD) {
+// Fewer samples trade budget accuracy for speed; the shown rays stay the same.
+export function trace(parts, board = BOARD, samples = SAMPLES) {
   const elements = parts.map(place);
   const result = { segments: [], escaped: 0, absorbed: 0, truncated: 0 };
-  const stride = (SAMPLES - 1) / (SHOWN - 1);
+  const stride = Math.max(1, Math.round((samples - 1) / (SHOWN - 1)));
 
   for (const laser of elements) {
     const { power, width } = laser.part;
     if (laser.part.type !== 'laser' || !(power > 0)) continue;
     const span = clamp(width, 0, Math.min(APERTURE, laser.clear * 2));
     const polarization = seenAxis(laser.part);
-    for (let i = 0; i < SAMPLES; i++) {
-      const offset = (i / (SAMPLES - 1) - 0.5) * span;
-      const weight = i === 0 || i === SAMPLES - 1 ? 0.5 : 1;
-      const amplitude = Math.sqrt((power * weight) / (SAMPLES - 1));
+    for (let i = 0; i < samples; i++) {
+      const offset = (i / (samples - 1) - 0.5) * span;
+      const weight = i === 0 || i === samples - 1 ? 0.5 : 1;
+      const amplitude = Math.sqrt((power * weight) / (samples - 1));
       const source = {
         path: 0,
         splitters: [],

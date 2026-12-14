@@ -178,7 +178,7 @@ export function frame(image) {
   const start = (center) => Math.max(0, Math.min(size - n, Math.round(center - (n - 1) / 2)));
   const x = start((left + right) / 2),
     y = start((top + bottom) / 2);
-  const crop = new Float64Array(n * n);
+  const crop = new pixels.constructor(n * n);
   for (let row = 0; row < n; row++) {
     const p = (row + y) * size + x;
     crop.set(pixels.subarray(p, p + n), row * n);

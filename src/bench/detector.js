@@ -219,7 +219,7 @@ export function createDetectorViewer({
   function renderText() {
     const m = meter();
     const img = image(m);
-    const stale = !m.image && !!img;
+    const stale = !!img && (!!m.stale || !m.image);
     const dark = !!img && !(img.peak > 0);
     $('.dv-image').toggleAttribute('data-stale', stale);
     root.toggleAttribute('data-dark', dark);
