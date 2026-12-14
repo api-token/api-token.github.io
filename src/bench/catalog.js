@@ -1,4 +1,5 @@
 import { library } from '../mechanics/library.js';
+import { opticalReference } from './opticalHeads.js';
 import { benchCatalog, readBenchModel } from './models.js';
 import { catalogTap, matchesModel, mountingPoints } from './mountingPoints.js';
 import { cubeTaps } from './postMounts.js';
@@ -669,6 +670,8 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           p.type,
           (t) => apply(p.cad, t),
         );
+        const reference = opticalReference(p);
+        if (reference) note('Visual reference · Thorlabs ' + reference);
       }
     }
     if (item === top && codes.length > 1)
@@ -712,7 +715,8 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     if (model) {
       const { min, max } = model.info;
       note(
-        (model.illustrated ? 'Illustration · ' : 'STEP · ') +
+        (item === top && opening && p.type !== 'hardware' ? 'Mount · ' : '') +
+          (model.illustrated ? 'Illustration · ' : 'STEP · ') +
           max.map((n, i) => (n - min[i]).toFixed(1)).join(' × ') +
           ' mm',
       );
