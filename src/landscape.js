@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { plantFirs } from './firs.js';
 
 const lakeLevel = -3.2;
 const nearSetback = 5.5;
+const gravel = new THREE.Color(0x586b83);
+const contactSpan = 56;
+const rockStretch = 1.42;
+const rockYaw = (x) => x * 3;
 const noise = new ImprovedNoise();
 const { sin, cos, hypot, PI } = Math;
 
@@ -102,7 +107,6 @@ function terrain(soil, detail, random) {
   const rings = [];
   const yAt = (index) => vertices[index * 3 + 1];
   const snow = new THREE.Color(0x9faed0);
-  const gravel = new THREE.Color(0x586b83);
   const amber = new THREE.Color(0xffb779);
   const color = new THREE.Color();
   for (let r = 5.7, step; r < 102; r += step) {
@@ -169,11 +173,11 @@ function terrain(soil, detail, random) {
     }
   }
   const cobbles = scatterCobbles(vertices, random);
-  // Bake soft contact shadows into the foreground once, without a shadow map.
-  for (const { x, z, h, size } of [...trees, ...stones, ...cobbles]) {
+  // The terrain vertices are close enough for the broad shadows under the firs.
+  for (const { x, z, h } of trees) {
     const center = hypot(x, z);
     if (center > 25) continue;
-    const radius = size ? Math.max(0.36, size * 1.8) : h * 0.48;
+    const radius = h * 0.48;
     for (const { r, row } of rings) {
       if (Math.abs(r - center) > radius) continue;
       for (let i = row * 3; i < (row + segments) * 3; i += 3) {
@@ -194,16 +198,53 @@ function terrain(soil, detail, random) {
   const water = new THREE.BufferGeometry();
   water.setAttribute('position', geometry.attributes.position);
   water.setIndex(submerged);
-  const ground = new THREE.Mesh(geometry, groundMaterial(soil, detail));
+  const contact = rockContacts([...stones, ...cobbles]);
+  const ground = new THREE.Mesh(geometry, groundMaterial(soil, detail, contact));
   return { ground, water, trees, stones, cobbles };
 }
 
-function groundMaterial(soil, detail) {
+function rockContacts(stones) {
+  const width = 1024;
+  const pixels = new Uint8Array(width * width);
+  const scale = width / contactSpan;
+  for (const { x, z, size } of stones) {
+    if (hypot(x, z) >= contactSpan / 2) continue;
+    const cx = x * scale + width / 2 - 0.5;
+    const cz = z * scale + width / 2 - 0.5;
+    const radius = size * scale;
+    const extent = radius * rockStretch * 1.55;
+    const c = cos(rockYaw(x)), s = sin(rockYaw(x));
+    // Rotate texel centers back into the rock's elliptical footprint.
+    for (let j = Math.max(0, Math.ceil(cz - extent)); j <= Math.min(width - 1, cz + extent); j++) {
+      for (let i = Math.max(0, Math.ceil(cx - extent)); i <= Math.min(width - 1, cx + extent); i++) {
+        const u = (i - cx) * c - (j - cz) * s;
+        const v = (i - cx) * s + (j - cz) * c;
+        const distance = hypot(u, v / rockStretch) / radius;
+        const shade = 1 - THREE.MathUtils.smoothstep(distance, 0.65, 1.55);
+        const index = j * width + i;
+        pixels[index] = Math.max(pixels[index], 255 * shade);
+      }
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, width, width, THREE.RedFormat);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function groundMaterial(soil, detail, contact) {
   // Restrict the pine litter to the high ground beside the lab. The entire
   // shoreline uses neutral stone grain, including the shadows under trees.
   return new THREE.ShaderMaterial({
     vertexColors: true,
-    uniforms: { soil: { value: soil }, detail: { value: detail }, level: { value: lakeLevel } },
+    uniforms: {
+      soil: { value: soil },
+      detail: { value: detail },
+      level: { value: lakeLevel },
+      contact: { value: contact },
+    },
     vertexShader: `
       varying vec3 point;
       varying vec3 tint;
@@ -216,6 +257,7 @@ function groundMaterial(soil, detail) {
     fragmentShader: `
       uniform sampler2D soil;
       uniform sampler2D detail;
+      uniform sampler2D contact;
       uniform float level;
       varying vec3 point;
       varying vec3 tint;
@@ -225,7 +267,8 @@ function groundMaterial(soil, detail) {
         float grain = texture2D(detail, point.xz * .58).r;
         vec3 surface = mix(vec3(grain), texture2D(soil, point.xz * .2).rgb, upland);
         float wet = 1. - smoothstep(.01, .13, height + .18 * (grain - .63));
-        gl_FragColor = vec4(tint * surface * (1. - .62 * wet), 1.);
+        float shadow = texture2D(contact, point.xz / ${contactSpan}. + .5).r;
+        gl_FragColor = vec4(tint * surface * (1. - .62 * wet) * (1. - .82 * shadow), 1.);
         #include <colorspace_fragment>
       }
     `,
@@ -279,35 +322,61 @@ function lake(sky, detail, geometry) {
 }
 
 function rocks(stones, detail, shore = false) {
-  const geometry = new THREE.IcosahedronGeometry(1, shore ? 0 : 1);
-  const { position, normal } = geometry.attributes;
-  const colors = [];
-  const shade = new THREE.Color();
+  // Weld the UV seams before averaging the deformed faces. Project the
+  // grain in world space so it keeps the same scale as the gravel.
+  const shape = new THREE.IcosahedronGeometry(1, shore ? 1 : 2);
+  shape.deleteAttribute('uv');
+  shape.deleteAttribute('normal');
+  const geometry = mergeVertices(shape);
+  const { position } = geometry.attributes;
   for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i);
-    const light = 0.65 + normal.getY(i) * 0.35 - normal.getZ(i) * 0.25;
-    position.setY(i, y + 0.16 * sin(5 * position.getX(i) + position.getZ(i)));
-    const stone = y > 0.2 ? 0x8597b6 : 0x263852;
-    shade
-      .set(shore ? stone : y > 0.65 ? 0x98add0 : 0x25324a)
-      .multiplyScalar(light)
-      .toArray(colors, i * 3);
+    const ripple = sin(5 * position.getX(i) + position.getZ(i));
+    position.setY(i, position.getY(i) + 0.16 * ripple);
   }
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const mesh = new THREE.InstancedMesh(
-    geometry,
-    new THREE.MeshBasicMaterial({ vertexColors: true, map: detail }),
-    stones.length,
-  );
+  geometry.computeVertexNormals();
+  const material = new THREE.ShaderMaterial({
+    uniforms: { detail: { value: detail } },
+    vertexShader: `
+      varying vec3 world;
+      varying vec3 outward;
+      varying vec3 tint;
+      void main() {
+        mat4 transform = modelMatrix * instanceMatrix;
+        world = (transform * vec4(position, 1.)).xyz;
+        outward = transpose(inverse(mat3(transform))) * normal;
+        tint = instanceColor * (.45 + .55 * smoothstep(-.15, .48, position.y));
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D detail;
+      varying vec3 world;
+      varying vec3 outward;
+      varying vec3 tint;
+      void main() {
+        vec3 n = normalize(outward);
+        vec3 p = world * .58;
+        vec3 grain = vec3(texture2D(detail, p.zy).r, texture2D(detail, p.xz).r, texture2D(detail, p.xy).r);
+        // Moon center in the twilight panorama, pixel (1250, 925) in tools/horizon.py.
+        float moon = max(0., dot(n, vec3(.336, .151, -.931)));
+        float sky = .16 + .92 * smoothstep(-.28, 1., n.y);
+        gl_FragColor = vec4(tint * dot(grain, n * n) * (sky + 1.15 * moon), 1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const mesh = new THREE.InstancedMesh(geometry, material, stones.length);
+  const shade = new THREE.Color();
   const rock = new THREE.Object3D();
   stones.forEach(({ x, y, z, size }, i) => {
     rock.position.set(x, y, z);
     const flatness = shore ? 0.45 + 0.32 * Math.abs(sin(x + z)) : 0.77;
-    rock.scale.set(size, size * flatness, size * 1.42);
-    rock.rotation.y = x * 3;
+    rock.scale.set(size, size * flatness, size * rockStretch);
+    rock.rotation.y = rockYaw(x);
     rock.updateMatrix();
     mesh.setMatrixAt(i, rock.matrix);
-    if (shore) mesh.setColorAt(i, shade.setScalar(0.36 + 0.52 * Math.abs(cos(x * z))));
+    const brightness = shore ? 0.72 + 0.45 * Math.abs(cos(x * z)) : 1.45;
+    mesh.setColorAt(i, shade.copy(gravel).multiplyScalar(brightness));
   });
   return mesh;
 }
