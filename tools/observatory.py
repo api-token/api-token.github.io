@@ -538,10 +538,16 @@ def library():
         block(bronze, (-5.3, y, 2.29), (0.024, 0.038, 2.59))
         if bay == 5:
             continue
-        for offset in (0.38, 1.12):
-            slab(green, -5.065, y + offset, 0.49, 0.06, 0.714, 0.79)
-            slab(velvet, -5.03, y + offset, 0.49, 0.022, 0.57, 0.65)
-            shaft(brass, (-5, y + offset - 0.13, 0.717), (-5, y + offset + 0.13, 0.717), 0.016, 10)
+        seam = y + 0.75
+        for side in (-1, 1):
+            door = seam + side * 0.37
+            slab(green, -5.065, door, 0.49, 0.06, 0.714, 0.79)
+            slab(velvet, -5.03, door, 0.49, 0.022, 0.57, 0.65)
+            # Center each pull on the narrow stile beside the meeting edge.
+            pull = seam + side * 0.049
+            for z in (0.575, 0.775):
+                shaft(bronze, (-5.035, pull, z), (-4.994, pull, z), 0.012, 10)
+            post(brass, -4.994, pull, 0.545, 0.26, 0.016, 10)
         for level in range(3):
             z = 1.798 + level * 0.59
             if (level + bay) % 4 == 2:
@@ -748,9 +754,22 @@ def entrance():
     obstacle(x, y, 2, 0.81)
     slab(walnut, x, y, 0.453, 1.81, 0.68, 0.916)
     slab(oak, x, y, 0.937, 1.93, 0.778, 0.083)
-    for i in (-1, 0, 1):
-        slab(green, x + i * 0.586, y + 0.346, 0.47, 0.562, 0.066, 0.787)
-        shaft(brass, (x + i * 0.586, y + 0.37, 0.71), (x + i * 0.586, y + 0.421, 0.71), 0.031)
+    # Two paneled doors flank a stack of drawers under the armillary.
+    face = y + 0.379
+    grip = face + 0.041
+    for side in (-1, 1):
+        door = x + side * 0.586
+        slab(green, door, y + 0.346, 0.47, 0.562, 0.066, 0.787)
+        slab(velvet, door, face + 0.005, 0.47, 0.418, 0.022, 0.647)
+        pull = x + side * 0.341
+        for z in (0.555, 0.755):
+            shaft(bronze, (pull, face, z), (pull, grip, z), 0.012, 10)
+        post(brass, pull, grip, 0.525, 0.26, 0.016, 10)
+    for z in (0.199, 0.47, 0.741):
+        slab(green, x, y + 0.346, z, 0.562, 0.066, 0.245)
+        for mount in (x - 0.1, x + 0.1):
+            shaft(bronze, (mount, face, z), (mount, grip, z), 0.012, 10)
+        shaft(brass, (x - 0.13, grip, z), (x + 0.13, grip, z), 0.016, 10)
     plant(4.09, y, 0.981, 0.446, linen)
     books(2.76, y, 0.981, 5, pi)
     post(bronze, x, y, 0.978, 0.064, 0.232, 24)
@@ -849,6 +868,23 @@ def sculpt_map(atlas, panel, layers):
     bmesh.ops.delete(atlas, geom=list(panel.verts), context="VERTS")
 
 
+def smooth_plaster(img, walls):
+    """Filter the flat plaster in linear light, before tone mapping and WebP compression."""
+    pixels = np.empty((img.size[1], img.size[0], 4), dtype=np.float32)
+    img.pixels.foreach_get(pixels.ravel())
+    # A soft falloff over four texels (about 6 cm) keeps the lamp gradients intact.
+    kernel = np.array([1, 4, 9, 15, 18, 15, 9, 4, 1], dtype=np.float32)
+    radius = len(kernel) // 2
+    for x, y, w, h in walls:
+        patch = pixels[y : y + h, x : x + w, :3]
+        # Blur each panel separately so nearby atlas islands cannot bleed into the walls.
+        for axis in (0, 1):
+            rows = np.moveaxis(patch, axis, 0)
+            padded = np.pad(rows, ((radius, radius), (0, 0), (0, 0)), mode="edge")
+            rows[:] = sum(k * padded[i : i + len(rows)] for i, k in enumerate(kernel)) / kernel.sum()
+    img.pixels.foreach_set(pixels.ravel())
+
+
 def bake():
     resolution = int(os.getenv("ATLAS_SIZE", "3072"))
     size = 100
@@ -897,7 +933,10 @@ def bake():
         if size <= 0:
             raise ValueError("Increase ATLAS_SIZE")
     print(f"Packing {len(rects)} surfaces at {size} px/m", flush=True)
-    for (_, _, mat, pts, coords), (x, y, w, h) in zip(rects, packed):
+    walls = []
+    for (width, _, mat, pts, coords), (x, y, w, h) in zip(rects, packed):
+        if mat == plaster and width > 1:  # The small book covers share the plaster color.
+            walls.append((x, y, w, h))
         face = atlas.faces.new([atlas.verts.new(p) for p in pts])
         face.material_index = colors.index(mat)
         corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
@@ -939,6 +978,7 @@ def bake():
     bpy.ops.object.bake(
         type="DIFFUSE", pass_filter={"COLOR", "DIRECT", "INDIRECT"}, margin=4, margin_type="EXTEND"
     )
+    smooth_plaster(img, walls)
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
     scene.render.image_settings.file_format = "WEBP"
