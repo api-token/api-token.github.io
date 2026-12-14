@@ -16,6 +16,7 @@ import {
   validLayout,
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
+import { opticalReference } from './opticalHeads.js';
 import { createCatalog } from './catalog.js';
 import {
   attach,
@@ -364,7 +365,10 @@ export function createEditor(scene, invalidate, resize) {
 
   function opticalProperties(p) {
     const keys = Object.keys(controls).filter(
-      (key) => key in p && key !== 'phase' && key !== 'piston' && key !== 'angle',
+      (key) =>
+        key in p &&
+        !['phase', 'piston', 'angle'].includes(key) &&
+        (!['tip', 'tilt'].includes(key) || opticalReference(p) === 'KM100-E02'),
     );
     return `
       ${p.type === 'phase' ? '<p>Sweep from 0° to 180° to swap the outputs of a balanced interferometer.</p>' : ''}
@@ -685,14 +689,13 @@ export function createEditor(scene, invalidate, resize) {
     tip.style.left = e.offsetX + 'px';
     tip.style.top = e.offsetY + 'px';
     tip.style.transform = `translate(${x}, ${y})`;
-    if (hovered?.id !== hit.id || hovered.index !== hit.index) {
+    if (hovered?.id !== hit.id || hovered.index !== hit.index || hovered.adjuster !== hit.adjuster) {
       hovered = hit;
-      tip.textContent = componentName(
-        layout.find((p) => p.id === hit.id),
-        hit.index,
-      );
+      tip.textContent = hit.adjuster
+        ? controls[hit.adjuster][0] + ' · Drag up or down'
+        : componentName(layout.find((p) => p.id === hit.id), hit.index);
       tip.hidden = false;
-      surface.style.cursor = 'pointer';
+      surface.style.cursor = hit.adjuster ? 'ns-resize' : 'pointer';
       focusComponent();
       invalidate();
     }
@@ -714,6 +717,7 @@ export function createEditor(scene, invalidate, resize) {
   surface.addEventListener(
     'pointerdown',
     (e) => {
+      if (drag?.adjuster) return e.stopImmediatePropagation();
       tappedBoard = false;
       clearHover();
       if (e.button !== 0 || !e.isPrimary) return;
@@ -751,8 +755,11 @@ export function createEditor(scene, invalidate, resize) {
         }
         select(p.id, null, hit?.index ?? 0);
         surface.setPointerCapture(e.pointerId);
+        if (hit?.adjuster) surface.style.cursor = 'ns-resize';
         drag = {
           id: e.pointerId,
+          adjuster: hit?.adjuster,
+          initial: hit?.adjuster && p[hit.adjuster],
           dx: point.x - p.x,
           dy: point.y - p.y,
           before: JSON.stringify(layout),
@@ -768,6 +775,21 @@ export function createEditor(scene, invalidate, resize) {
   };
   surface.onpointermove = (e) => {
     if (!e.isPrimary) return;
+    if (drag?.adjuster) {
+      if (drag.id !== e.pointerId) return;
+      const key = drag.adjuster;
+      const [, , min, max, step] = controls[key];
+      const dx = e.clientX - drag.startX;
+      const dy = drag.startY - e.clientY;
+      if (dx || dy) drag.horizontal ??= Math.abs(dx) > Math.abs(dy);
+      const pixels = drag.horizontal ? dx : dy;
+      const value = THREE.MathUtils.clamp(Math.round(drag.initial / step + pixels) * step, min, max);
+      current()[key] = Number(value.toFixed(2));
+      for (const input of panel.querySelectorAll('[data-field=' + key + ']'))
+        input.value = current()[key];
+      update();
+      return;
+    }
     if (!placing && !drag) {
       if (e.shiftKey) return clearHover();
       if (e.pointerType === 'touch' || e.buttons) return;
@@ -836,6 +858,7 @@ export function createEditor(scene, invalidate, resize) {
     surface.onpointercancel =
       (e) => {
         if (drag?.id !== e.pointerId) return;
+        if (drag.adjuster) surface.style.cursor = '';
         if (e.type === 'pointerup' && join && !join.error) return connect(join, true);
         if (e.type !== 'pointerup' || drag.invalid || join?.error) {
           const message = join?.error ?? (drag.invalid ? 'Choose unoccupied board holes.' : '');

@@ -285,8 +285,7 @@ export function createBoard(room, models) {
     const positions = [],
       colors = [];
     for (const seg of segments) {
-      const y = seg.height;
-      positions.push(seg.x1, y, -seg.y1, seg.x2, y, -seg.y2);
+      positions.push(seg.x1, seg.height, -seg.y1, seg.x2, seg.height2, -seg.y2);
       const intensity = Math.min(1, 0.85 * Math.pow(seg.brightness, 0.28));
       for (let i = 0; i < 2; i++) colors.push(1, 0.012, 0.006, intensity);
     }
@@ -297,10 +296,10 @@ export function createBoard(room, models) {
     group.updateMatrixWorld();
   }
 
-  function shapeKey({ cad, type, width, power, axis, opening, focal }) {
+  function shapeKey({ cad, type, width, power, axis, opening, focal, tip, tilt }) {
     const laser = type === 'laser' && [width, power > 0];
     const geometry = cad.codes.map((code) => models.get(code)?.geometry.id);
-    return JSON.stringify([cad, type, laser, axis, opening, focal < 0, geometry]);
+    return JSON.stringify([cad, type, laser, axis, opening, focal < 0, tip, tilt, geometry]);
   }
   function highlight(p, valid = true, seat = null) {
     overlay.clear();
@@ -313,7 +312,10 @@ export function createBoard(room, models) {
   function pick(ray, exclude) {
     const targets = [...mounted.values()].filter((m) => m.userData.part !== exclude);
     const mesh = ray.intersectObjects(targets)[0]?.object;
-    if (mesh) return { id: mesh.parent.userData.part, index: mesh.userData.index };
+    if (!mesh) return;
+    const hit = { id: mesh.parent.userData.part, index: mesh.userData.index };
+    if (mesh.userData.adjuster) hit.adjuster = mesh.userData.adjuster;
+    return hit;
   }
   function bounds(id, index) {
     const box = new THREE.Box3();

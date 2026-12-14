@@ -59,7 +59,9 @@ Turn the pass or fast axis to move the white index marks. The violet band identi
 
 Self-contained heads and the kinematic mirror illustration on a lens cell replace the upper mount visually. Choose **None** to see the original mount, including its local STEP mesh when available. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
 
-The laser output window sits at the mount aperture. Light travels in a horizontal plane at each source’s height. The tracer uses the aperture chord at that height and approximates the housing as a circular rim. Empty mounts have no optical effect.
+Drag the upper knob on the L-shaped mirror mount to adjust pitch and the lower knob to adjust yaw. Each turns the mirror up to 3° in either direction. Set both angles to zero in the inspector to restore alignment.
+
+The laser launches a horizontal line of rays from the mount aperture. Reflections can steer those rays above or below the launch height. The tracer checks each ray against circular apertures and housing rims. Detector spot width measures the horizontal spread. Empty mounts have no optical effect.
 
 The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. Stage travel, full mesh collisions, screw engagement, tool access and support under overhangs remain unchecked. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
 

@@ -1,3 +1,4 @@
+import { Euler, Quaternion, Vector3 } from 'three';
 import { parts, joint, threads } from '../mechanics/joints.js';
 import { mountingFrame } from '../mechanics/cad.js';
 import { stages, boltOffsets, boltPattern } from './stages.js';
@@ -787,6 +788,17 @@ export function aperturePose(cad, { top, center }) {
   };
 }
 
+export function mirrorAdjustment({ tip = 0, tilt = 0 }, { top, opening }) {
+  const scale = opening / 22.9108;
+  const base = Math.min(22, top.part.center / scale);
+  const pivot = new Vector3(-8, 5.5 - base, 18);
+  const rotation = new Quaternion().setFromEuler(
+    new Euler(0, tilt * Math.PI / 180, tip * Math.PI / 180, 'YZX'),
+  );
+  const shift = pivot.clone().negate().applyQuaternion(rotation).add(pivot).multiplyScalar(scale);
+  return { pivot, rotation, shift };
+}
+
 export function opticalLayout(layout) {
   return layout
     .filter((p) => p.type !== 'hardware')
@@ -794,6 +806,13 @@ export function opticalLayout(layout) {
       if (!p.cad) return p;
       const assembly = stack(p.cad);
       const pose = aperturePose(p.cad, assembly);
+      if (p.type === 'mirror' && (p.tip || p.tilt)) {
+        const { shift } = mirrorAdjustment(p, assembly);
+        shift.applyAxisAngle(new Vector3(0, 1, 0), pose.angle * Math.PI / 180);
+        pose.x += shift.x;
+        pose.z += shift.z;
+        pose.height += shift.y;
+      }
       return {
         ...p,
         ...worldPoint(p, pose.x, pose.z),

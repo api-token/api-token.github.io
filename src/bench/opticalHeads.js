@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { aperturePose } from './mounts.js';
+import { aperturePose, mirrorAdjustment } from './mounts.js';
 
 // The illustrations use these Thorlabs drawing references. The optical
 // model still uses the selected mount's seat and clear aperture.
@@ -60,6 +60,10 @@ const rounded = new RoundedBoxGeometry(1, 1, 1, 2, 0.085);
 const cylinder = new THREE.CylinderGeometry(1, 1, 1, 48);
 const disc = cylinder.clone().rotateZ(-Math.PI / 2);
 const plane = new THREE.PlaneGeometry();
+const knobIndex = mergeGeometries([
+  new THREE.BoxGeometry(0.3, 4, 1.2).translate(-5, 5, 0),
+  new THREE.BoxGeometry(10, 0.4, 1.2).translate(0, 7, 0),
+]);
 const graduations = mergeGeometries(
   Array.from({ length: 36 }, (_, i) =>
     new THREE.BoxGeometry(0.12, 0.32, i % 3 ? 1.5 : 2.6)
@@ -264,23 +268,38 @@ export function addOpticalHead(group, part, assembly) {
       // mirror mount already supplies its own adjusters and face offset.
       const kinematic = opticalReference(part) === 'KM100-E02';
       if (kinematic) {
-        const base = Math.min(22, seat);
-        piece(rounded, black, -3.8, 0, 0, 6.5, 32, 32);
-        for (const x of [-3.8, -13]) {
-          piece(rounded, black, x, 1, 18, 7, 45, 11);
-          piece(rounded, black, x, -base + 5.5, 0, 7, 11, 46);
+        const { pivot, rotation: swing, shift } = mirrorAdjustment(part, assembly);
+        const base = 5.5 - pivot.y;
+        function frame(x) {
+          piece(rounded, black, x, 1, pivot.z, 7, 45, 11);
+          piece(rounded, black, x, pivot.y, 0, 7, 11, 46);
         }
-        for (const [y, z] of [
-          [17, 18],
-          [-base + 5.5, -17],
-        ]) {
-          tube(brass, -15, 3.4, 17, y, z);
-          tube(graphite, -27, 7, 10, y, z);
-          tube(steel, -31, 7.1, 1, y, z);
-          tube(matte, -32, 3, 0.2, y, z);
-        }
+        frame(-13);
         piece(rounded, black, -4, -base + 3, 0, 21, 6, 15);
         foot(base);
+        for (const [axis, y, z, arm] of [
+          ['tip', 17, pivot.z, 17 - pivot.y],
+          ['tilt', pivot.y, -17, pivot.z + 17],
+        ]) {
+          const advance = -arm * Math.tan(THREE.MathUtils.degToRad(part[axis] ?? 0));
+          const mmPerTurn = 25.4 / 80;
+          const spin = (2 * Math.PI * advance) / mmPerTurn;
+          for (const mesh of [
+            tube(brass, -15, 3.4, 17, y, z),
+            tube(graphite, -27, 7, 10, y, z),
+            tube(steel, -31, 7.1, 1, y, z),
+            tube(matte, -32, 3, 0.2, y, z),
+            piece(knobIndex, white, -27, y, z),
+          ]) {
+            mesh.userData.adjuster = axis;
+            mesh.translateX(advance * scale).rotateX(spin);
+          }
+        }
+
+        offset.add(shift.applyQuaternion(rotation));
+        rotation.multiply(swing);
+        frame(-3.8);
+        piece(rounded, black, -3.8, 0, 0, 6.5, 32, 32);
       }
       tube(graphite, -3.3, 12.7, 6.3);
       tube(silver, -0.08, 12.6, 0.16);
