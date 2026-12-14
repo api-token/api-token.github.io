@@ -10,48 +10,6 @@ from PIL import Image, ImageDraw
 dest = Path(__file__).resolve().parents[1] / "public/models"
 
 
-def fir():
-    # Draw back to front so the upper sprays dust the shaded branches with snow.
-    random = Random(34).uniform
-    tree = Image.new("RGBA", (1024, 2048))
-    draw = ImageDraw.Draw(tree)
-    draw.polygon([(512, 12), (531, 2048), (493, 2048)], "#151924")
-    for i in reversed(range(155)):
-        t = (i + 1) / 155
-        angle = i * 2.4
-        length = 410 * t**0.78 * random(0.66, 1.12)
-        dx = cos(angle) * length
-        dy = length * (0.38 + 0.24 * sin(angle)) + 13
-        level = t * 1640
-        shade = random(0.35, 1) * (1 - 0.5 * t)
-        for j in range(36):
-            u = j / 36
-            x = 512 + dx * u
-            y = level + dy * u + length * 0.14 * sin(pi * u)
-            reach = (length * 0.28 + 12) * random(0.4, 1.16) * (1 - u * 0.64)
-            spread = random(-1, 1)
-            for k in range(8):
-                s = k / 8
-                a = x + reach * spread * s
-                b = y + reach * s * random(0.25, 0.84)
-                light = shade * random(0.1, 1) ** 2
-                color = (10 + int(88 * light), 26 + int(113 * light), 37 + int(143 * light))
-                w = (1 - s * 0.7) * (4 + reach * 0.15)
-                draw.polygon([(a - w, b), (a + w, b), (a + spread * w, b + 2.6 * w)], "#081723")
-                draw.polygon([(a - w, b), (a + w, b + w), (a, b - w)], color)
-
-    # Across the lake one cutout carries a small grove. Overlap the lower
-    # branches so the canopy remains dense even at reduced mip levels.
-    grove = Image.new("RGBA", (640, 512))
-    for x, h in [(190, 418), (449, 380), (313, 512), (113, 292), (346, 347), (515, 316), (231, 260)]:
-        w = round(h * random(0.38, 0.56))
-        pine = tree.resize((w, h), Image.Resampling.LANCZOS)
-        if x % 2:
-            pine = pine.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        grove.alpha_composite(pine, (x - w // 2, 512 - h))
-    grove.resize((320, 256), Image.Resampling.LANCZOS).save(dest / "grove.webp", quality=83)
-
-
 def bough():
     # One spray seen from above. Its midrib runs along the horizontal fold
     # of a 3D branch, with shorter, uneven fans of needles toward the tip.
@@ -122,6 +80,5 @@ def detail():
     ground.save(dest / "ground.webp", quality=84)
 
 
-fir()
 bough()
 detail()

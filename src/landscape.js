@@ -1,11 +1,18 @@
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
-import { plantFirs } from './firs.js';
+import { firVariants, plantFirs } from './firs.js';
 
 const lakeLevel = -3.2;
 const nearSetback = 5.5;
 const noise = new ImprovedNoise();
 const { sin, cos, hypot, PI } = Math;
+
+function randomSequence(seed) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+}
 
 // Keep the same equirectangular orientation as the room bake. Drawing the sky
 // last avoids both shading the room and converting the image to six 2K faces.
@@ -105,7 +112,8 @@ function terrain(soil, detail, random) {
   const gravel = new THREE.Color(0x586b83);
   const amber = new THREE.Color(0xffb779);
   const color = new THREE.Color();
-  for (let r = 5.7, step; r < 102; r += step) {
+  const outerLimit = 102;
+  for (let r = 5.7, step; r < outerLimit; r += step) {
     step = r < 29 ? 0.5 : r < 41 ? 4 : r < 84 ? 1.6 : 3;
     const area = (2 * PI * r * step) / segments;
     const near = r < 32;
@@ -135,7 +143,7 @@ function terrain(soil, detail, random) {
           if (Math.max(Math.abs(x), Math.abs(z)) > 6 + size * 1.5) stones.push({ x, y, z, size });
         }
       } else if (inland > 7 && random() < area * 0.105) {
-        trees.push({ x, y, z, h: 2.1 + random() ** 2 * 4.3 });
+        trees.push({ x, y, z, h: 2.1 + random() ** 2 * 4.3, outer: r + step >= outerLimit });
       }
 
       const cover = THREE.MathUtils.clamp(
@@ -342,23 +350,40 @@ function forest(group, bough, grove, trees, random) {
     alphaToCoverage: true,
     side: THREE.DoubleSide,
   });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'attribute float firTile;\n' + shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+       vMapUv.x = (vMapUv.x + firTile) / ${firVariants}.0;`,
+    );
+  };
   const plane = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
   const near = trees.filter((t) => hypot(t.x, t.z) < 32);
   const far = trees.filter((t) => hypot(t.x, t.z) >= 32);
-  const woods = new THREE.InstancedMesh(plane, material, far.length);
+  const perGrove = 5;
+  const woods = new THREE.InstancedMesh(plane, material, far.length * perGrove);
+  const tile = new THREE.InstancedBufferAttribute(new Float32Array(woods.count), 1);
+  plane.setAttribute('firTile', tile);
   const tree = new THREE.Object3D();
-  // Bury the outer trunks on sloping banks. Alternating the facing and
-  // width breaks up the repeated silhouette of each seven-tree cluster.
   const shade = new THREE.Color();
-  far.forEach(({ x, y, z, h }, i) => {
-    const size = h * 1.14 + 1.12;
-    tree.position.set(x, y - 0.85, z);
-    tree.rotation.y = Math.atan2(x, z) + (i % 2) * PI;
-    tree.scale.set(size * (1.05 + random() * 0.56), size, 1);
-    tree.updateMatrix();
-    woods.setMatrixAt(i, tree.matrix);
-    woods.setColorAt(i, shade.setScalar(0.5 + 0.6 * THREE.MathUtils.smoothstep(hypot(x, z), 48, 96)));
-  });
+  const scatter = randomSequence(563);
+  let i = 0;
+  for (const { x, y, z, h, outer } of far) {
+    const maxOffset = 1.3 + random() * 0.7;
+    const light = 0.36 + 0.32 * THREE.MathUtils.smoothstep(hypot(x, z), 48, 96);
+    for (let j = 0; j < perGrove; j++, i++) {
+      const angle = outer ? Math.atan2(-z, -x) + (scatter() - 0.5) * 3 : scatter() * 2 * PI;
+      const offset = maxOffset * Math.sqrt(scatter());
+      const size = (h * 1.14 + 1.12) * (j === 0 ? 1 : 0.48 + scatter() * 0.47);
+      tree.position.set(x + cos(angle) * offset, y - 0.85, z + sin(angle) * offset);
+      tree.rotation.y = Math.atan2(x, z) + (scatter() < 0.5 ? PI : 0);
+      tree.scale.set(size * (0.51 + scatter() * 0.18), size, 1);
+      tree.updateMatrix();
+      woods.setMatrixAt(i, tree.matrix);
+      woods.setColorAt(i, shade.setScalar(light * (0.7 + scatter() * 0.6)));
+      tile.setX(i, Math.floor(scatter() * firVariants));
+    }
+  }
   woods.name = 'Far forest';
   group.add(woods);
   plantFirs(group, near, bough, random);
@@ -370,11 +395,7 @@ function createLandscape(sky, [bough, detail, grove, soil]) {
   bough.colorSpace = grove.colorSpace = THREE.SRGBColorSpace;
   soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
-  let seed = 79;
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
+  const random = randomSequence(79);
   const { ground, water, trees, stones, cobbles } = terrain(soil, detail, random);
   ground.name = 'Shore';
   group.add(ground, rocks(stones, detail), lake(sky, detail, water));
