@@ -6,6 +6,7 @@ import { breadboards } from './breadboards.js';
 import { rails, carrierJoint } from './rails.js';
 import { cageProfiles, axialJoint, rodAssembly } from './cages.js';
 import { stageMounts } from './stageMounts.js';
+import { flexureMounts } from './flexureMounts.js';
 import { supports, supportJoint } from './supports.js';
 import { fixedMounts } from './fixedMounts.js';
 import { accessoryMounts } from './accessoryMounts.js';
@@ -99,6 +100,7 @@ Object.assign(
   postMounts,
   mirrorMounts,
   stageMounts,
+  flexureMounts,
   supports,
   accessoryMounts,
   fixedMounts,
