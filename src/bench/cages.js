@@ -76,7 +76,6 @@ export function cageProfiles(mounts) {
     ['LCP36', [-9.45921, -32.96567, 3.22895]],
   ])
     add(code, { kind: 'mount', name: 'Cage tube clamp', origin }, []);
-  // Use the M3 tap underneath and the opposite 4-40 tap on top.
   for (const [code, origin, rotationXYZ] of [
     ['SP01', [0, -12.4968, 3.175]],
     ['SP02', [-12.4968, 0, 3.175], [0, 90, 180]],
@@ -130,7 +129,6 @@ export function cageProfiles(mounts) {
   add('SP04/M', { kind: 'mount', name: 'Tall cage plate', origin: [0, 0, 3.175] }, []);
   plate('SP04/M', 16, 40.00373, 6.35, 'SM05');
 
-  // CPM and CPN differ in their rod locking screws. Neither has a post tap.
   for (const [size, depth] of [
     ['05', 5.715],
     ['06', 6.35],
@@ -202,7 +200,6 @@ export function cageProfiles(mounts) {
     plate(code, 60, height, depth, thread);
   }
   plate('LCP6X', 30, 35.306, 6);
-  // The rear of LCP6S has an optic retention lip.
   add('LCP6S', {}, [end('SM2', 3, 35.56)]);
   add(
     'LCP04',

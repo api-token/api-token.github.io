@@ -161,7 +161,6 @@ for (const suffix of ['', '/M']) {
     sockets: [-p, p].map((x) => ({ x, y: 8.89, z: 9.445 + p, type: base, label: x + ' mm' })),
   };
   supports['AB90AV' + suffix] = supports['AB90A' + suffix];
-  // Anchor the slim brackets by the inner tap. The C has its taps on Z.
   for (const code of ['AB90B', 'AB90F', 'AB90C', 'AB90CV']) {
     const onZ = code.startsWith('AB90C');
     supports[code + suffix] = {
@@ -209,7 +208,6 @@ for (const suffix of ['', '/M']) {
     };
   }
 
-  // The AP90RL end flanges face opposite directions in the two models.
   const step = suffix ? 12.4968 : 12.7;
   const rows = suffix ? [-22.4282, -9.9314] : [22.225, 9.525];
   supports['AP90RL' + suffix] = {
@@ -263,8 +261,6 @@ for (const [code, origin, length] of [
   };
 }
 
-// Mount through one lower slot. The two taps alongside the ball seat
-// straddle the centerline by a quarter pitch.
 for (const [code, origin, y, p, type] of [
   ['KB3X3', [30.77898, 5.41676, -38.31959], 25.41854, 25.4, '1/4-20'],
   ['KB75/M', [-24.51105, 5.81419, -11.8985], 25.01853, 24.9936, 'M6'],

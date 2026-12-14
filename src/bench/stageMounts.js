@@ -128,10 +128,9 @@ for (const metric of [true, false]) {
   ]) {
     add(code, lnrName, [x, y, z - 5 * h], lnrSlots(5 * p), taps(lnrHoles, 37, large, 0, 5 * h));
   }
-  // CAD center of the moving plate, base height and distance from the single slot.
   const lnrS = [50.16422, -14.21734, -48.58023, metric ? 100 : 101.55];
   const lnrSE = metric ? [50, -12, -50, 99.9] : [56.69592, -8.50153, -55.91015, 101.55];
-  for (const [code, [x, y, z, dz]] of [
+  for (const [code, [x, y, z, slotDistance]] of [
     ['LNR50S', lnrS],
     ['LNR50K1', lnrS],
     ['LNR50SE', lnrSE],
@@ -141,9 +140,9 @@ for (const metric of [true, false]) {
     add(
       code,
       lnrName,
-      [x, y, z - dz],
+      [x, y, z - slotDistance],
       lnrSlots(metric ? 175 : 177.8),
-      taps(lnrHoles, 37, large, 0, dz),
+      taps(lnrHoles, 37, large, 0, slotDistance),
     );
   }
   // The SP100 export has the drive along X. Its single slot is at +X.
@@ -398,7 +397,6 @@ for (const metric of [true, false]) {
       ),
     };
   }
-  // The original MVS bases have a fifth counterbore on one edge.
   const mvsSmall = [...grid(row, both(h)), ...grid(both(h), row)];
   for (const [code, origin, height, fifth, dx = 0, dz = 0] of [
     ['MVS005', metric ? [24.68775, 0.99354, 14.77393] : [30.5, -8, -17], 63, [0, p]],
@@ -431,7 +429,6 @@ for (const metric of [true, false]) {
     );
   }
 
-  // The rear slots sit one pitch behind the first column of platform taps.
   const jackRow = [0, -p, p, -2 * p, 2 * p];
   for (const [code, rear, bottom] of [
     ['MLJ050', -47.4, 0],
@@ -458,7 +455,8 @@ for (const metric of [true, false]) {
     ['LTS450C', [414.67809, 353.33926, 314.63306], 3, 45.5, metric ? 212.3316 : 213.47508],
     ['LTS600C', [779.99947, 1091.13921, 1448.2801], 4, 45.5, metric ? 137.81417 : 139.80554],
   ]) {
-    const spacing = intervals > 2 ? 75 : 3 * p;
+    const metricBase = metric || intervals > 2;
+    const spacing = metricBase ? 75 : 3 * p;
     const slots = Array.from({ length: 2 * intervals + 1 }, (_, i) => (i - intervals) * spacing);
     add(
       code,
@@ -467,7 +465,7 @@ for (const metric of [true, false]) {
       {
         pattern: {
           offsets: grid([0], slots),
-          thread: intervals > 2 ? 'M6' : large,
+          thread: metricBase ? 'M6' : large,
           label: slots.length + ' bolts · ' + +spacing.toFixed(1) + ' mm apart',
         },
       },
@@ -491,7 +489,6 @@ for (const metric of [true, false]) {
     { rotationXYZ: [0, 90, 0] },
   );
 
-  // CR1 has two curved slots. Use both ends of each, clear of the central hub.
   add('CR1', 'Continuous rotation stage', [-17.145, 0, -19.3548], rectangle(2, 1, 'bolts'), [
     ...taps([...cross(h), ...(metric ? ring(17.5, 8, 22.5) : [])], 25.4, small),
     ...taps(cross(5.6515), 25.4, '4-40'),
@@ -712,9 +709,10 @@ for (const [size, bottom, height, motorBottom] of [
   for (const drive of ['', '-Z8', '-Z9']) {
     for (const metric of [true, false]) {
       // GNL10-Z9 lacks the platform in CAD. GNL20-Z8 lists only ten #4 taps.
-      if (!metric && ((size === 10 && drive === '-Z9') || (dual && drive === '-Z8'))) continue;
+      const code = 'GNL' + size + (metric ? '/M' : '') + drive;
+      if (code === 'GNL10-Z9' || code === 'GNL20-Z8') continue;
       const p = metric ? 25 : 25.4;
-      stageMounts['GNL' + size + (metric ? '/M' : '') + drive] = {
+      stageMounts[code] = {
         kind: 'stage',
         name,
         origin: [0, drive ? motorBottom : bottom, 0],

@@ -32,7 +32,6 @@ test('each stage pattern reserves a complete set of distinct board holes at ever
         holes.every(({ x, y }) => x % 25 === 0 && y % 25 === 0),
         code,
       );
-      // The LTS600C spans 600 mm across a deck with 575 mm between outer rows.
       const tooLong = code.startsWith('LTS600C') && angle % 180 === 0;
       assert.equal(validLayout([stage]), !tooLong, code);
     }

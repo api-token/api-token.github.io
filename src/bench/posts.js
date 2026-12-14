@@ -164,3 +164,114 @@ for (const [size, length] of [
   posts['PLS-P' + (size === '15' ? '150' : size)] = post;
   if (length <= 50.8) posts['PLS-H' + size] = { ...post, kind: 'post', shaft: 'TR' };
 }
+
+for (const [size, length, origin] of [
+  ['1', 25.4, [7.56405, 5.19443, 17.35641]],
+  ['2', 50.8, [0, -25.4, 0]],
+  ['238', 60.452, [4.52801, -57.60025, 16.20584]],
+  ['3', 76.2, [-18.47742, -107.3213, 30.89363]],
+  ['4', 101.6, [8.57973, -98.99788, -6.29525]],
+  ['242/M', 24.2, [21.55526, 6.24073, 9.14283]],
+  ['492/M', 49.2, [26.56008, -3.36958, 36.46055]],
+  ['605/M', 60.5, [9.641, -90.78862, 15.49022]],
+  ['746/M', 74.6, [13.48095, -91.77396, 4.55402]],
+  ['996/M', 99.6, [31.4572, -104.28381, -13.41743]],
+]) {
+  const metric = size.endsWith('/M');
+  posts['PLS-T' + size] = {
+    name: 'Polaris three-tap post',
+    kind: 'riser',
+    shaft: 'RS',
+    length,
+    origin,
+    base: metric ? 'M6' : '1/4-20',
+    rotationXYZ: size === '238' ? [0, 90, 0] : undefined,
+    sockets: [0, -9.5, 9.5].map((x) => ({
+      x,
+      y: length,
+      z: 0,
+      type: metric ? 'M4' : '8-32',
+      label: x + ' mm',
+    })),
+  };
+}
+
+for (const suffix of ['', '/M']) {
+  const thread = suffix ? 'M6' : '1/4-20';
+  const pitch = suffix ? 25 : 25.4;
+  for (const [inches, origin] of [
+    [8, [-19.25986, -102.19206, 4.69824]],
+    [10, [0, -14.6685, 0]],
+    [12, [0, -14.6685, 0]],
+    [14, suffix ? [-21.03729, -189.3789, 13.10046] : [-19.25986, -178.39206, 4.69824]],
+  ]) {
+    const length = inches * 25.4;
+    posts['DP' + inches + 'A' + suffix] = {
+      kind: 'riser',
+      name: 'Damped post',
+      origin,
+      length,
+      pattern: {
+        thread,
+        offsets: [
+          [-pitch, 0],
+          [pitch, 0],
+          [0, -pitch],
+          [0, pitch],
+        ],
+        label: '4 counterbores · ' + 2 * pitch + ' mm cross',
+      },
+      sockets: [{ x: 0, y: length, z: 0, type: thread, label: 'Center' }],
+    };
+  }
+  for (const code of ['BT500', 'BT510', 'LB1']) {
+    posts[code + suffix] = {
+      kind: 'post',
+      name: code === 'LB1' ? 'Post-mounted beam block' : 'Post-mounted beam trap',
+      base: thread,
+      origin:
+        code === 'LB1'
+          ? [-22.68236, suffix ? -73.49255 : -74.68635, 4.38339]
+          : [-15.621, -101.6, 0],
+      length: suffix ? 75 : 76.2,
+      sockets: [],
+    };
+  }
+  const sizes = suffix
+    ? [225, 300, 375, 450, 500, 525, 600, 700, 750, 825, 900, 1125, 1200]
+    : ['09', 12, 15, 18, 20, 21, 24, 28, 30, 33, 36, 45, 48];
+  for (const size of sizes) {
+    const length = suffix ? size : size * 25.4;
+    posts['XE25L' + size + suffix] = {
+      kind: 'riser',
+      name: 'Square construction rail',
+      length,
+      base: thread,
+      origin: [0, 0, -length / 2],
+      rotateX: -90,
+      sockets: [{ x: 0, y: length, z: 0, type: thread, label: 'Center' }],
+    };
+  }
+}
+
+for (const suffix of ['', '/M']) {
+  const thread = suffix ? 'M6' : '1/4-20';
+  for (const [code, bottom, height, stud] of [
+    ['AV1', -17.4, 25.4, true],
+    ['AV2', -17.4, 25.4, true],
+    ['AV4', -16.4, 25.4],
+    ['AV5', -16.4, 25.4],
+    ['AV6', -16.4, 25.4],
+    ['BMF1', 0, suffix ? 17 : 22.6375],
+    ['BMF4', 0, suffix ? 17 : 22.6375],
+  ]) {
+    const top = stud ? { type: 'stud', thread, fixed: true } : { type: thread };
+    posts[code + suffix] = {
+      name: 'Mounting foot',
+      kind: 'riser',
+      origin: [0, bottom, 0],
+      length: height,
+      sockets: [{ ...top, x: 0, y: height, z: 0, label: thread + (stud ? ' stud' : ' tap') }],
+    };
+  }
+}

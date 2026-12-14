@@ -7,6 +7,7 @@ import { rails, carrierJoint } from './rails.js';
 import { cageProfiles, axialJoint, rodAssembly } from './cages.js';
 import { stageMounts } from './stageMounts.js';
 import { supports, supportJoint } from './supports.js';
+import { fixedMounts } from './fixedMounts.js';
 import { accessoryMounts } from './accessoryMounts.js';
 import { postHolders } from './postHolders.js';
 import { posts } from './posts.js';
@@ -100,6 +101,7 @@ Object.assign(
   stageMounts,
   supports,
   accessoryMounts,
+  fixedMounts,
 );
 
 // Both series use the same mounting face and optical axis.
@@ -348,7 +350,10 @@ export function boardPattern(cad) {
   const bottom = mounts[cad.codes[0]];
   if (bottom?.deckHoles) return bottom.deckHoles;
   const pattern = bottom?.pattern;
-  return pattern && boltOffsets(pattern, 'M6');
+  const holes = pattern && boltOffsets(pattern, 'M6');
+  if (holes && holes.some(([x, z]) => (x - holes[0][0]) % pitch || (z - holes[0][1]) % pitch))
+    return null;
+  return holes;
 }
 
 const radians = Math.PI / 180;
@@ -634,7 +639,7 @@ export function validMount(p) {
         (turn, i) =>
           Number.isFinite(turn) &&
           Math.abs(turn) <= 180 &&
-          (!mounts[cad.codes[i + 1]]?.pattern || turn % 90 === 0),
+          (tapAt(cad, i + 1) || !mounts[cad.codes[i + 1]]?.pattern || turn % 90 === 0),
       ))
   )
     return false;
@@ -810,7 +815,15 @@ export function onBoard(cad) {
 
 export function looseOnly(cad) {
   const part = mounts[cad.codes[0]];
-  return !tapAt(cad, 0) && (!part || (part.kind === 'holder' && !part.base && !part.slot));
+  return (
+    !tapAt(cad, 0) &&
+    (!part ||
+      (['holder', 'breadboard', 'riser'].includes(part.kind) &&
+        !part.base &&
+        !part.slot &&
+        !part.pattern &&
+        !part.deckHoles))
+  );
 }
 
 export function worldPoint(p, x, z) {

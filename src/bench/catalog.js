@@ -79,17 +79,19 @@ function describeJoint(profile, tap) {
   if (profile?.base) return profile.base + ' bottom';
   if (profile?.postOnly) return 'M4 / #8 clearance · fits a ½″ post';
   if (profile?.clearance) return 'M4 / #8 clearance';
+  if (profile?.kind === 'riser') return profile.sockets[0].label + ' on top';
   if (profile?.kind === 'holder') return profile.sockets[0].label + ' · separate table clamp';
+  if (profile?.cage) return profile.cage.spacing + ' mm cage';
   return '';
 }
 
-// Catalog defaults come first. A saved tap fills in only where none is known,
-// and one stale saved tap does not stop the other parts from being learned.
+const needsTap = (code, known) => !mounts[code] && code !== deckCode && !known.has(code);
+
 export function learnTaps(layout, models, known) {
   const learned = new Map();
-  const has = (code) => mounts[code] || code === deckCode || known.has(code) || learned.has(code);
+  const missing = (code) => needsTap(code, known) && !learned.has(code);
   for (const [code, model] of models) {
-    const tap = !has(code) && catalogTap(model);
+    const tap = missing(code) && catalogTap(model);
     if (tap) learned.set(code, tap);
   }
   let mismatch;
@@ -99,7 +101,7 @@ export function learnTaps(layout, models, known) {
       const model = models.get(code);
       if (!tap || !model) continue;
       if (!matchesModel(model, tap)) mismatch ??= code;
-      else if (tap.point && !has(code)) learned.set(code, tap);
+      else if (tap.point && missing(code)) learned.set(code, tap);
     }
   }
   return { learned, mismatch };
@@ -142,7 +144,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     if (next) replace(next);
   }
   function register(code, model) {
-    if (!model || mounts[code] || code === deckCode || definitions.has(code)) return;
+    if (!model || !needsTap(code, definitions)) return;
     const tap = catalogTap(model);
     if (tap) define(code, tap);
   }
@@ -304,10 +306,10 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       : mismatch
         ? mismatch + ' · saved mounting points do not match this model.'
         : pending.size
-        ? 'Loading STEP geometry…'
-        : !catalog.has(deckCode)
-          ? 'Illustrated board · Choose a folder for local STEP models.'
-          : '';
+          ? 'Loading STEP geometry…'
+          : !catalog.has(deckCode)
+            ? 'Illustrated board · Choose a folder for local STEP models.'
+            : '';
   }
 
   let availableCategories = new Set([...catalog.values()].map((entry) => entry.category));
@@ -816,11 +818,6 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     inspect,
     mountingPoints: (code) => definitions.get(code),
     tapPending: (code) =>
-      catalog.has(code) &&
-      !mounts[code] &&
-      code !== deckCode &&
-      !definitions.has(code) &&
-      !models.has(code) &&
-      !errors.has(code),
+      catalog.has(code) && needsTap(code, definitions) && !models.has(code) && !errors.has(code),
   };
 }

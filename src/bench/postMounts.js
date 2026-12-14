@@ -138,7 +138,6 @@ for (const code of ['PIM05', 'PIM05/M', 'PIM1', 'PIM1/M'])
 mount('PGM1SE', 'Piezo gimbal mount', [29.33385, 55.55184, 94.98368], undefined, 90);
 mount('PGM1SE/M', 'Piezo gimbal mount', [-92.8365, 28.93374, 64.67666], undefined, 90);
 
-// The post bears on the +Z cage plate, offset from the wheel axis.
 for (const [code, origin] of [
   ['NDM2', [0.52461, -39.19863, 14.155]],
   ['NDM2/M', [0.53356, -39.2382, 13.303]],
