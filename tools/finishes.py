@@ -150,26 +150,67 @@ def california():
 
 
 def plates():
-    # Companion illustrations above the sofa.
-    image = Image.new("RGB", (1904, 544), "#ffe5b5")
-    draw = ImageDraw.Draw(image)
-    ink, red, gold, blue = "#183a43", "#be4f2f", "#efa534", "#308380"
-    for i, name in enumerate(("INTERFERENCE", "DISPERSION", "FOCUS")):
-        x = i * 640
-        draw.rectangle((x + 10, 10, x + 613, 533), outline=ink, width=5)
-        draw.text((x + 312, 461), name, font=ImageFont.load_default(size=35), anchor="mm", fill=ink)
-    for i in range(18):
-        for s, color in ((-1, blue), (1, red)):
-            draw.circle((312 + 70 * s, 230), 9 * i + 6, outline=color, width=5)
-    draw.polygon([(950, 64), (749, 384), (1151, 384)], fill=ink)
-    draw.line((682, 304, 865, 201), red, 10)
-    draw.line((864, 201, 1032, 199), "white", 10)
-    for i, color in enumerate([red, gold, blue, ink]):
-        draw.line((1032, 199, 1215, 245 + i * 30), color, 15)
-    draw.ellipse((1490, 58, 1614, 398), blue, outline=ink, width=4)
-    for i in range(-4, 5):
-        y = 228 + i * 34
-        draw.line([(1320, y), (1552, y), (1810, 228 - i * 10)], red, 5)
+    # The three pure modes on the wavefront monitor (src/optics.js). Show signed
+    # wavefront height before the cosine that turns it into bright and dark fringes.
+    paper, ink, rust = "#ffefd0", "#102f3d", "#93381f"
+    colors = [
+        "#102e44", "#11526b", "#118384", "#63b7a8", "#b2dac1", "#ffebbb",
+        "#ffca61", "#f79136", "#ed5933", "#c63824", "#842034",
+    ]
+    palette = np.array([ImageColor.getrgb(c) for c in colors], dtype="uint8")
+    # Draw at three times the atlas resolution for smooth contours and lettering.
+    scale = 3
+    radius = 155 * scale
+    axis = np.linspace(-1, 1, 2 * radius + 1, dtype="f")
+    x, y = np.meshgrid(axis, axis)
+    r2 = x * x + y * y
+    aperture = Image.fromarray(r2 <= 1)
+    modes = [
+        ("Defocus", 2, 0, "2ρ² − 1", 2 * r2 - 1),
+        ("Astigmatism", 2, 2, "ρ² cos 2θ", x * x - y * y),
+        ("Coma", 3, 1, "(3ρ³ − 2ρ) cos θ", (3 * r2 - 2) * x),
+    ]
+    title = ImageFont.truetype("P052-Bold.otf", 54 * scale)
+    formula = ImageFont.truetype("P052-Italic.otf", 32 * scale)
+    symbol = ImageFont.truetype("P052-Italic.otf", 45 * scale)
+    label = ImageFont.truetype("P052-Roman.otf", 24 * scale)
+    image = Image.new("RGB", (1904, 544), paper)
+    for i, (name, n, m, equation, wave) in enumerate(modes):
+        plate = Image.new("RGB", (624 * scale, 544 * scale), paper)
+        draw = ImageDraw.Draw(plate)
+        for inset, width, color in [(14, 4, ink), (23, 1, rust)]:
+            d = inset * scale
+            draw.rectangle((d, d, plate.width - d, plate.height - d), outline=color, width=width * scale)
+
+        cx, cy = 312 * scale, 218 * scale
+        bands = ((wave + 1) * len(colors) / 2).clip(0, len(colors) - 1).astype("uint8")
+        plate.paste(Image.fromarray(palette[bands]), (cx - radius, cy - radius), aperture)
+        draw.circle((cx, cy), radius, outline=ink, width=3 * scale)
+        draw.circle((cx, cy), radius + 6 * scale, outline=ink, width=2 * scale)
+        for deg in range(0, 360, 5):
+            a = deg * pi / 180
+            length = 16 if deg % 45 == 0 else 9 if deg % 15 == 0 else 4
+            ticks = [(cx + r * scale * cos(a), cy + r * scale * sin(a)) for r in (164, 164 + length)]
+            draw.line(ticks, ink, (3 if deg % 45 == 0 else 2) * scale)
+
+        # Zernike indices and a common scale for the unit-peak polynomials.
+        draw.text((63 * scale, cy + 13 * scale), "Z", font=symbol, fill=ink, anchor="ls")
+        for digit, dy in [(m, -9), (n, 20)]:
+            draw.text((94 * scale, cy + dy * scale), str(digit), font=label, fill=ink, anchor="ls")
+        for h in (160, 276):
+            draw.line((59 * scale, h * scale, 108 * scale, h * scale), rust, 2 * scale)
+        for k, color in enumerate(colors):
+            h = cy + (5 - k) * 15 * scale
+            draw.rectangle((528 * scale, h - 7 * scale, 555 * scale, h + 7 * scale), fill=color)
+        for value, dy in [("+1", -98), ("−1", 116)]:
+            draw.text((542 * scale, cy + dy * scale), value, font=label, anchor="ms", fill=ink)
+
+        draw.text((cx, 454 * scale), name, font=title, anchor="ms", fill=ink)
+        draw.text((cx, 501 * scale), equation, font=formula, anchor="ms", fill=rust)
+        gap = draw.textlength(equation, font=formula) / 2 + 18 * scale
+        for side in (-1, 1):
+            draw.line((cx + side * gap, 491 * scale, cx + side * 196 * scale, 491 * scale), rust, 2 * scale)
+        image.paste(plate.resize((624, 544), Image.Resampling.LANCZOS), (640 * i, 0))
     return image
 
 
