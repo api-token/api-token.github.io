@@ -160,29 +160,44 @@ export async function readBenchModel(code, options) {
   const root = makePart(illustrated.get(code));
   root.updateMatrixWorld();
   // Flatten the illustration once so it shares the single-mesh preview,
-  // picking and disposal path used for imported models.
-  const position = [],
-    color = [];
+  // picking and disposal path used for imported models. A stage also keeps
+  // its carriage separate so the bench can move it.
   const v = new THREE.Vector3();
-  for (const mesh of root.children) {
-    const { attributes, index } = mesh.geometry;
-    const n = index?.count ?? attributes.position.count;
-    for (let i = 0; i < n; i++) {
-      v.fromBufferAttribute(attributes.position, index ? index.getX(i) : i).applyMatrix4(
-        mesh.matrixWorld,
-      );
-      position.push(v.x, v.y, v.z);
-      mesh.material.color.toArray(color, color.length);
+  function flatten(meshes) {
+    const position = [],
+      color = [];
+    for (const mesh of meshes) {
+      const { attributes, index } = mesh.geometry;
+      const n = index?.count ?? attributes.position.count;
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(attributes.position, index ? index.getX(i) : i).applyMatrix4(
+          mesh.matrixWorld,
+        );
+        position.push(v.x, v.y, v.z);
+        mesh.material.color.toArray(color, color.length);
+      }
     }
-    mesh.geometry.dispose();
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+    geometry.computeBoundingBox();
+    return geometry;
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-  geometry.computeBoundingBox();
+  const geometry = flatten(root.children);
+  const moving = root.children.filter((mesh) => mesh.userData.carriage);
+  const stage = moving.length
+    ? {
+        fixed: flatten(root.children.filter((mesh) => !mesh.userData.carriage)),
+        carriage: flatten(moving),
+      }
+    : undefined;
+  if (stage)
+    geometry.addEventListener('dispose', () => Object.values(stage).forEach((g) => g.dispose()));
+  for (const mesh of root.children) mesh.geometry.dispose();
   const { min, max } = geometry.boundingBox;
   return {
     geometry,
+    stage,
     material: finish,
     origin: [
       0,

@@ -66,6 +66,10 @@ function plate(root, mat, w, h, d, y, holes) {
   m.rotation.x = -Math.PI / 2;
   return m;
 }
+// Stage carriages move separately on the bench.
+function carriage(...meshes) {
+  for (const m of meshes) m.userData.carriage = true;
+}
 function knurl(root, y, z, r, d) {
   round(root, black, r, d, 0, y, z, true);
   for (let i = 0; i < 40; i++) {
@@ -119,6 +123,7 @@ export function makePart(part, cad) {
       const m = plate(root, mat, w - inset, thickness, depth - inset, bottom, holes);
       m.position.x = x;
       m.position.z = z;
+      return m;
     }
     layer(
       black,
@@ -128,12 +133,14 @@ export function makePart(part, cad) {
       bolts.map(([u, v]) => [u - x, v - z, 3.3]),
     );
     layer(silver, 5, height * 0.42, height * 0.1, []);
-    layer(
-      steelBlue,
-      0,
-      height * 0.52,
-      height * 0.48,
-      sockets.map((s) => [s.x - x, s.z - z, threads[s.type].diameter * 0.42]),
+    carriage(
+      layer(
+        steelBlue,
+        0,
+        height * 0.52,
+        height * 0.48,
+        sockets.map((s) => [s.x - x, s.z - z, threads[s.type].diameter * 0.42]),
+      ),
     );
   } else if (kind === 'fork') {
     // CF125 heel, screw slot and the two prongs that bear on the flange.
@@ -367,33 +374,36 @@ export function makePart(part, cad) {
     if (rotating) {
       const r = half > 20 ? 26.4 : 12.7;
       plate(root, black, w, height - 2, w, 0, bolts);
-      round(root, steel, r, 1, 0, height - 1.5, 0);
-      round(root, steelBlue, r, 1, 0, height - 0.5, 0);
-      for (const [x, z, radius] of holes) round(root, dark, radius, 0.1, x, height, z);
+      carriage(round(root, steel, r, 1, 0, height - 1.5, 0));
+      carriage(round(root, steelBlue, r, 1, 0, height - 0.5, 0));
+      for (const [x, z, radius] of holes) carriage(round(root, dark, radius, 0.1, x, height, z));
       for (let i = 0; i < 72; i++) {
         const angle = (i * Math.PI) / 36;
         const tick = mesh(root, new THREE.BoxGeometry(0.18, 0.05, i % 6 ? 1 : 2), silver,
           (r - 1.2) * Math.sin(angle), height, (r - 1.2) * Math.cos(angle));
         tick.rotation.y = angle;
+        carriage(tick);
       }
     } else {
       plate(root, black, w, 7, length, 0, bolts);
       plate(root, silver, w - 12, 3, length, 7, []);
-      plate(root, steelBlue, w - 0.3, 10, length, 10, holes);
+      carriage(plate(root, steelBlue, w - 0.3, 10, length, 10, holes));
       round(root, steel, 3, 12, 0, 8, length / 2 + 6, true);
       knurl(root, 8, length / 2 + 16, 7, 12);
     }
   } else if (kind === 'stage') {
     plate(root, black, 29.7, 7.6, 29.7, 0, [[0, 0, 1.65]]);
     plate(root, steelBlue, 19, 1, 28, 7.6, []);
-    plate(
-      root,
-      black,
-      29.7,
-      6.64,
-      29.7,
-      8.6,
-      part.sockets.map((p) => [p.x, p.z, p.type === 'M4' ? 1.7 : 1.3]),
+    carriage(
+      plate(
+        root,
+        black,
+        29.7,
+        6.64,
+        29.7,
+        8.6,
+        part.sockets.map((p) => [p.x, p.z, p.type === 'M4' ? 1.7 : 1.3]),
+      ),
     );
     mesh(root, new RoundedBoxGeometry(14, 11, 8, 2, 0.5), black, 0, 6, 19);
     round(root, brass, 3.6, 6, 0, 6, 25, true);

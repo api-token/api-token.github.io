@@ -25,6 +25,7 @@ import {
 import { makePart, parts } from './layout.js';
 import { createPreview } from './preview.js';
 import { categories } from './categories.js';
+import { motions } from './travel.js';
 
 const $ = (id) => document.getElementById(id);
 const featured = [
@@ -82,7 +83,7 @@ function describeJoint(profile, tap) {
   return '';
 }
 
-export function createCatalog(models, refresh, current, place, replace) {
+export function createCatalog(models, refresh, current, place, replace, adjust) {
   const tray = ['PH40/M', 'TR30/M', 'LMR1/M', 'DTS25/M', 'RP01/M', 'MS1/M'];
   const dialog = $('partsDialog');
   const field = $('partQuery');
@@ -701,6 +702,7 @@ export function createCatalog(models, refresh, current, place, replace) {
       );
       box.append(label);
     }
+    stageControls(p, items, apply, box);
     if (opening) {
       note(
         'Axis ' +
@@ -733,6 +735,74 @@ export function createCatalog(models, refresh, current, place, replace) {
           p.type,
           (t) => apply(p.cad, t),
         );
+      }
+    }
+  }
+  // Slide or turn a stage carriage. Dragging previews every step and
+  // releasing records a single undo step.
+  function stageControls(p, items, apply, box) {
+    const original = p.cad;
+    const moved = (item, axis, value) => {
+      const travel = original.travel?.slice() ?? Array(original.codes.length).fill(null);
+      const own = { ...travel[item.index] };
+      if (value) own[axis] = value;
+      else delete own[axis];
+      travel[item.index] = Object.keys(own).length ? own : null;
+      const { travel: _, ...cad } = original;
+      return travel.some(Boolean) ? { ...cad, travel } : cad;
+    };
+    const stages = items.filter((item) => motions(item.code).length);
+    for (const item of stages) {
+      for (const { axis, min, max } of motions(item.code)) {
+        const turn = axis === 'yaw';
+        const axisName = turn
+          ? 'Rotation'
+          : axis === 'y'
+            ? 'Lift'
+            : motions(item.code).filter((m) => m.axis === 'x' || m.axis === 'z').length > 1
+              ? (axis === 'x' ? 'X' : 'Y') + ' travel'
+              : 'Travel';
+        const title = item.code + ' · ' + axisName;
+        const value = item.travel?.[axis] ?? 0;
+        const field = document.createElement('div');
+        field.className = 'field';
+        const attrs = (input) => {
+          Object.assign(input, { min, max, step: turn ? 0.1 : 0.01, value });
+          input.setAttribute('aria-label', title);
+        };
+        const number = document.createElement('input');
+        number.type = 'number';
+        attrs(number);
+        const range = document.createElement('input');
+        range.type = 'range';
+        attrs(range);
+        const unit = document.createElement('span');
+        unit.textContent = turn ? '°' : 'mm';
+        const label = document.createElement('label');
+        label.append(number, unit);
+        const row = document.createElement('div');
+        row.className = 'row';
+        const text = document.createElement('span');
+        text.textContent = title;
+        row.append(text, label);
+        field.append(row, range);
+        box.append(field);
+        range.oninput = () => {
+          number.value = range.value;
+          p.cad = moved(item, axis, range.valueAsNumber);
+          adjust();
+        };
+        range.onchange = () => {
+          p.cad = original;
+          apply(moved(item, axis, range.valueAsNumber));
+        };
+        number.onchange = () => {
+          if (!number.value || !number.validity.valid) {
+            number.value = value;
+            return;
+          }
+          apply(moved(item, axis, number.valueAsNumber));
+        };
       }
     }
   }
