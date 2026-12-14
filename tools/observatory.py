@@ -356,15 +356,17 @@ def workstation():
             z = 0.17 + 0.19 * j
             slab(green, x, 4.68, z, 0.885, 0.045, 0.174)
             block(brass, (x, 4.64, z + 0.035), (0.31, 0.052, 0.018))
-    for x in [-2.61, -1.4]:
-        block(black, (x, 5.16, 0.95), (0.44, 0.26, 0.04), 0.018)
-        post(steel, x, 5.18, 0.96, 0.47, 0.04)
-        block(black, (x, 5.15, 1.49), (1.19, 0.09, 0.72), 0.028)
-        block(screen, (x, 5.1, 1.49), (1.13, 0.008, 0.64))
-        block(black, (x, 4.78, 0.942), (0.52, 0.19, 0.03), 0.012)
-        for i in range(5):
-            block(steel, (x, 4.71 + i * 0.035, 0.96), (0.48, 0.014, 0.006))
-        light((x, 5.04, 1.43), (x, 4.56, 0.87), 13, (0.26, 0.59, 1), 0.69)
+
+    # Center the monitor and keyboard on the stool.
+    block(black, (-2, 5.16, 0.95), (0.48, 0.26, 0.04), 0.018)
+    post(steel, -2, 5.18, 0.96, 0.54, 0.04)
+    block(black, (-2, 5.15, 1.57), (1.5, 0.09, 0.89), 0.028)
+    block(screen, (-2, 5.1, 1.57), (1.44, 0.008, 0.81))
+    block(black, (-2, 4.78, 0.942), (0.52, 0.19, 0.03), 0.012)
+    for i in range(5):
+        block(steel, (-2, 4.71 + i * 0.035, 0.96), (0.48, 0.014, 0.006))
+    light((-2, 5.04, 1.48), (-2, 4.56, 0.87), 18, (0.26, 0.59, 1), 0.9)
+
     post(black, -2, 3.7, 0.03, 0.44, 0.05)
     for i in range(5):
         a = i * pi * 0.4
@@ -869,7 +871,7 @@ def make_object(name, bm, materials):
                 if name == "Fringes":
                     u, v = (x - 0.275) / 0.9, (z - 1.91) / 0.9
                 else:
-                    u, v = (x + (2.61 if x < -2 else 1.4)) / 1.13, (z - 1.49) / 0.64
+                    u, v = (x + 2) / 1.44, (z - 1.57) / 0.81
                 loop[uv].uv = (u + 0.5, v + 0.5)
     bm.normal_update()
     bm.to_mesh(data)
