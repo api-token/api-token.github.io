@@ -1,6 +1,6 @@
 import os
 from itertools import pairwise
-from math import cos, pi, sin
+from math import cos, pi, sin, sqrt
 from pathlib import Path
 from random import Random
 
@@ -240,20 +240,31 @@ def architecture():
         slab(m, 5.83, 2.1, z, d, 7.34, h)
     light((1.4, 6.18, 2.3), (0, 0, 0.5), 1060, night, 8, 3)
     light((6.18, 2.4, 2.4), (0, 2, 0.3), 750, night, 6, 2.7)
-    for x in (-2.92, 5.35):
+    # Leave room for the two perpendicular curtains to flare at the corner.
+    for x in (-2.92, 4.9):
         curtain(x, 5.45, False)
-    for y in (-1.51, 5.36):
+    for y in (-1.51, 4.9):
         curtain(5.46, y, True)
 
 
 def curtain(x, y, side):
     obstacle(x, y, 0.3 if side else 0.76, 0.76 if side else 0.3)
-    # Gather the long folds at the tie, then let the hem flare over the sill.
-    rows = [(0.09, 0.46), (0.62, 0.39), (1.38, 0.23), (1.52, 0.21), (2.9, 0.4), (4.09, 0.5)]
+    tie, radius, tube = 1.46, 0.156, 0.024
+    waist = radius - tube - 0.002  # Clear the flat facets of the brass ring.
+    rows = [
+        (0.09, 0.46), (0.62, 0.39),
+        (tie - tube, waist), (tie + tube, waist),
+        (2.9, 0.4), (4.09, 0.5),
+    ]
 
     def point(i, z, spread):
         u = i / 16 - 1
-        v = sin(i * pi * 0.375) * 0.079 + u * u * 0.052
+        fold = sin(i * pi * 0.375)
+        # Fit each pleat to the circular opening throughout the ring's height.
+        if spread == waist:
+            v = fold * waist * sqrt(1 - u * u)
+        else:
+            v = fold * 0.079 + u * u * 0.052
         return Vector((x + v, y + u * spread, z) if side else (x + u * spread, y + v, z))
 
     for (z, w), (top, wt) in pairwise(rows):
@@ -265,7 +276,7 @@ def curtain(x, y, side):
             if side:
                 f.normal_flip()
             surfaces.append((rust, f, None))
-    torus(brass, (x, y, 1.46), 0.205, 0.028)
+    torus(brass, (x, y, tie), radius, tube)
 
 
 def chandelier():
