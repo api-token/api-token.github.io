@@ -281,4 +281,4 @@ forest(1113 + opening + noise(16) * 12 + noise(42) * 6, 81, [7, 20, 35], [0, 0, 
 band += rng.normal(0, 0.85, band.shape[:2])[..., None]
 image.paste(Image.fromarray(np.clip(band, 0, 255).astype("uint8")), (0, top))
 image.paste((7, 20, 35), (0, bottom, width, height))
-image.save(Path(__file__).resolve().parents[1] / "public/models/twilight.webp", quality=93)
+image.save(Path(__file__).resolve().parents[1] / "artwork/twilight.webp", quality=93)

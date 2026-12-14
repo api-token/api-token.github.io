@@ -42,6 +42,7 @@ function addLampGlow(scene, bulbs) {
     map: new THREE.CanvasTexture(canvas),
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    opacity: 0.13,
     transparent: true,
   });
   for (let i = 0; i < bulbs.length; i += 4) {
@@ -55,29 +56,21 @@ function addLampGlow(scene, bulbs) {
 async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const textures = new THREE.TextureLoader();
-  const [{ scene: room }, light, finishes, sky] = await Promise.all([
+  const [{ scene: room }, surfaces, sky] = await Promise.all([
     new GLTFLoader().loadAsync('/models/observatory.glb'),
     textures.loadAsync('/models/architecture.webp'),
-    textures.loadAsync('/models/finishes.webp'),
     textures.loadAsync('/models/twilight.webp'),
   ]);
   const scene = new THREE.Scene();
   sky.mapping = THREE.EquirectangularReflectionMapping;
   sky.colorSpace = THREE.SRGBColorSpace;
   scene.background = sky;
-  for (const map of [light, finishes]) {
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.flipY = false;
-    map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  }
-  // UV0 holds the Cycles bake. UV1 keeps wood grain, prints and textiles sharp.
-  finishes.channel = 1;
+  // The Cycles combined pass already includes the surface colors and the AgX transform.
+  surfaces.colorSpace = THREE.SRGBColorSpace;
+  surfaces.flipY = false;
+  surfaces.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const shell = room.getObjectByName('Architecture');
-  shell.material = new THREE.MeshBasicMaterial({
-    map: finishes,
-    lightMap: light,
-    lightMapIntensity: Math.PI * 0.86,
-  });
+  shell.material = new THREE.MeshBasicMaterial({ map: surfaces });
   room.getObjectByName('Furnishings').material = new THREE.MeshBasicMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,

@@ -11,12 +11,16 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
-test('the Blender export supplies both texture layers, lit furnishings and live display surfaces', () => {
+test('the Blender export supplies the combined bake, lit furnishings and live display surfaces', () => {
   for (const obj of [shell, scene.getObjectByName('Readout'), scene.getObjectByName('Fringes')]) {
-    assert.equal(obj.geometry.attributes.uv.itemSize, 2);
+    const { uv, position } = obj.geometry.attributes;
+    assert.equal(uv.itemSize, 2);
+    assert.equal(uv.count, position.count);
   }
-  assert.equal(shell.geometry.attributes.uv1.itemSize, 2);
-  assert.ok(scene.getObjectByName('Furnishings').geometry.attributes.color);
+  assert.equal(shell.geometry.attributes.uv1, undefined);
+  const { color, position } = scene.getObjectByName('Furnishings').geometry.attributes;
+  assert.equal(color.count, position.count);
+  assert.ok(color.array.some((v, i) => i % color.itemSize === 0 && v !== color.array[0]));
   const { glows } = shell.userData;
   assert.ok(glows.length && glows.length % 4 === 0 && glows.every(Number.isFinite));
 });
