@@ -55,9 +55,13 @@ function chirp({ size, data }, factor, centered = false) {
   }
 }
 
+export function diskPitch(size, diameter, wavelength) {
+  return Math.max(3 * diameter, Math.sqrt(size * wavelength * 1000)) / size;
+}
+
 export function disk(size, diameter, wavelength) {
   const data = new Float64Array(2 * size * size);
-  const pitch = Math.max(3 * diameter, Math.sqrt(size * wavelength * 1000)) / size;
+  const pitch = diskPitch(size, diameter, wavelength);
   const radius = diameter / (2 * pitch);
   let count = 0;
   for (let i = 0; i < size; i++) {
@@ -86,25 +90,36 @@ export function disk(size, diameter, wavelength) {
   return { data, size, pitch, wavelength, curvature: 0 };
 }
 
+export function propagateStep(field, distance) {
+  const { pitch, size, wavelength, curvature } = field;
+  const m = 1 + distance * curvature;
+  const scale = (wavelength * distance) / (size * pitch ** 2);
+  if (Math.abs(m) > scale) {
+    field.pitch *= m;
+    field.curvature /= m;
+    return { op: 'far', factor: (-Math.PI * scale) / (m * size), negate: m < 0 };
+  }
+  field.pitch *= scale;
+  field.curvature = 1 / distance;
+  return { op: 'near', factor: (Math.PI * m) / (scale * size), negate: false };
+}
+
 // Two equivalent factorizations of the paraxial Fresnel integral. A
 // negative pitch inverts BOTH axes after crossing a focus. The 2D field
 // then acquires a sign change, in addition to its geometric path phase.
 export function propagate(field, distance) {
-  const { pitch, size, wavelength, curvature, data } = field;
-  const m = 1 + distance * curvature;
-  const scale = (wavelength * distance) / (size * pitch ** 2);
-  if (Math.abs(m) > scale) {
+  const { size, data } = field;
+  const step = propagateStep(field, distance);
+  if (step.op === 'far') {
     // Fresnel scaling theorem: propagate the flat envelope by z/m.
     transform(field, false);
-    chirp(field, (-Math.PI * scale) / (m * size));
+    chirp(field, step.factor);
     transform(field, true);
-    field.pitch *= m;
-    field.curvature /= m;
-    if (m < 0) for (let i = 0; i < data.length; i++) data[i] *= -1;
+    if (step.negate) for (let i = 0; i < data.length; i++) data[i] *= -1;
   } else {
     // Near the focus the residual input chirp is Nyquist sampled. A
     // single Fourier transform gives the fine output grid lambda*z/L.
-    chirp(field, (Math.PI * m) / (scale * size), true);
+    chirp(field, step.factor, true);
     transform(field, false);
     for (let i = 0; i < size; i++) {
       for (let j = 0; j < size; j++) {
@@ -115,7 +130,5 @@ export function propagate(field, distance) {
         data[p + 1] = -re * factor;
       }
     }
-    field.pitch *= scale;
-    field.curvature = 1 / distance;
   }
 }

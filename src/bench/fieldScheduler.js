@@ -1,8 +1,3 @@
-// Run wave solves one at a time. Show every finished frame for the current
-// detectors, keep only the newest waiting edit, and settle a draft preview to
-// full resolution once edits pause.
-
-// Never apply an exposure from a previous layout to a newly placed, removed or moved detector.
 export const detectorKey = (parts) =>
   JSON.stringify(
     parts
@@ -24,7 +19,6 @@ export function createFieldScheduler({
   let lastJob = null;
   let settleTimer = null;
   let currentDetectorKey = null;
-  // A faster solver can run full resolution while dragging.
   let supportsFullInteractive = false;
 
   function start() {
@@ -67,7 +61,6 @@ export function createFieldScheduler({
     enqueue(parts, limits, interactive && !supportsFullInteractive ? draftSize : fullSize);
   }
 
-  // Solve the newest draft at full resolution now.
   function settle() {
     if (lastJob?.draft) enqueue(lastJob.parts, lastJob.limits, fullSize);
   }

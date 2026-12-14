@@ -51,7 +51,6 @@ const $ = (id) => document.getElementById(id);
 const power = (mw) =>
   Math.abs(mw) < 1e-12 ? '0.000 mW' : mw > 0 && mw < 0.0005 ? '<0.001 mW' : mw.toFixed(3) + ' mW';
 const snap = (value, step) => Math.round(value / step) * step;
-// Dim a kept detector image only once a newer field is this late.
 const STALE_MS = 180;
 
 export function createEditor(scene, invalidate, resize) {
@@ -270,7 +269,10 @@ export function createEditor(scene, invalidate, resize) {
     dispatch({ id, parts, limits, size }) {
       if (!worker) {
         worker = new Worker(new URL('./field.worker.js', import.meta.url), { type: 'module' });
-        worker.onmessage = ({ data }) => field.complete(data.id, data);
+        worker.onmessage = ({ data }) => {
+          field.setFullInteractive(data.backend === 'webgpu');
+          if (data.type !== 'ready') field.complete(data.id, data);
+        };
         worker.onerror = () => {
           worker.terminate();
           worker = null;
@@ -283,7 +285,6 @@ export function createEditor(scene, invalidate, resize) {
       dispatched = id;
       worker.postMessage({ id, parts, limits, size });
     },
-    // The scheduler only hands over frames for the detectors on the board now.
     onResult(data, job) {
       waveResult = data;
       waveResult.draft = job.draft;
@@ -303,8 +304,6 @@ export function createEditor(scene, invalidate, resize) {
       worker = null;
     },
   });
-  // While dragging, trace only the rays the board shows and solve a draft
-  // field. Keep each detector's last image until a newer one arrives.
   function simulate({ interactive = false } = {}) {
     const trial = experiment();
     const optics = opticalLayout(trial);
