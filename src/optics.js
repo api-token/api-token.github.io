@@ -74,6 +74,8 @@ export function installOptics(room, button, invalidate) {
   const screen = room.getObjectByName('Readout');
   const disc = room.getObjectByName('Fringes');
   const image = display(disc, 512, 512);
+  image.canvas.setAttribute('aria-hidden', 'true');
+  button.prepend(image.canvas);
   const monitor = display(screen, 768, 432);
   const shapes = Object.keys(profiles);
   let index = 0;
@@ -96,7 +98,7 @@ export function installOptics(room, button, invalidate) {
       !document.body.classList.contains('editing') &&
       e.code === 'Space' &&
       !e.repeat &&
-      e.target === document.body
+      (e.target === document.body || e.target.id === 'world')
     ) {
       e.preventDefault();
       cycle();

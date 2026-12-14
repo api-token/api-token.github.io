@@ -9,12 +9,21 @@
   </head>
   <body>
     <main>
-      <canvas id="world" aria-label="Walkable optics lab" aria-describedby="help"></canvas>
-      <header><img src="/mark.svg" alt="" />Ryan Brown</header>
+      <canvas id="world" tabindex="-1" aria-label="Walkable optics lab" aria-describedby="help"></canvas>
+      <header>
+        <img src="/mark.svg" alt="" />
+        <div>Ryan Brown <span>Optical Observatory</span></div>
+      </header>
       <div id="status" role="status">Opening observatory…</div>
       <div id="hud" hidden>
         <div class="tools">
-          <button id="labDesign">Lens design</button>
+          <button id="labDesign" title="Lens design" aria-label="Lens design">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <ellipse cx="12" cy="12" rx="4" ry="10" />
+              <path d="M1 7h7m-7 10h7M1 12h22m-7-5 7 5-7 5" />
+            </svg>
+            <span>Lens design</span>
+          </button>
           <button id="reset" aria-label="Reset view" title="Reset view (R)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 6" /></svg>
           </button>
@@ -24,7 +33,9 @@
             aria-expanded="false"
             aria-controls="help"
           >
-            ?
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 8a4 4 0 1 1 6 3.5c-1.6.9-2 1.6-2 3M12 19v.2" />
+            </svg>
           </button>
         </div>
         <aside id="help" hidden>
@@ -33,17 +44,31 @@
             Drag to look around. Walk with WASD or use the arrows to move and turn. On touchscreens, use
             the stick to walk.
           </p>
-          <p>
-            Tap the bench or press B to build an optical layout. The rear display shows a separate
-            wavefront study. Press R to return to the entrance.
-          </p>
+          <p>Tap the bench or press B to build an optical layout. Press R to return to the entrance.</p>
+          <p>Tap the round display or the wavefront button to cycle through four wavefront patterns.</p>
         </aside>
         <footer>
-          <div class="place"><span>01</span> Optics lab</div>
-          <button id="openBench">Open workbench <kbd>B</kbd></button>
-          <div class="keys"><kbd>W A S D</kbd> Walk <i></i> Drag to look</div>
+          <div class="keys">
+            <kbd>W A S D</kbd> Walk
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="2" width="14" height="20" rx="7" />
+              <path d="M12 6v4" />
+            </svg>
+            Drag to look
+          </div>
+          <button id="openBench">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M6 4h12l4 9H2zM2 13v3h20v-3M5 16v4m14-4v4M9 7h.1m3 0h.1m3 0h.1M8 10h.1m4 0h.1m4 0h.1"
+              />
+            </svg>
+            Open workbench <kbd>B</kbd>
+          </button>
           <button id="mode" title="Change wavefront (Space)">
-            <span></span><span class="wave">Wavefront</span><output>Mixed</output> ↻
+            <span><span class="wave">Wavefront</span><output>Mixed</output></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 8a9 9 0 0 1 15-2l2 2m0-5v5h-5M20 16a9 9 0 0 1-15 2l-2-2m0 5v-5h5" />
+            </svg>
           </button>
         </footer>
         <div id="stick" aria-hidden="true"><div></div></div>

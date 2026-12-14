@@ -136,9 +136,9 @@ For centered lenses the solver samples 1,024 equal-area annuli. Each surviving a
 
 ## Walk through the lab
 
-Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
+Choose **Walk lab** or open `/#lab` directly to enter the observatory at twilight. Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
 
-Tap the optical table or press B to edit the experiment. The rear display is a separate wavefront study. Tap it or press Space to cycle through four patterns and their horizontal profiles.
+Tap the optical table or press B to edit the experiment. The rear display is a separate wavefront study. Tap the round display, use the **Wavefront** button or press Space while the lab has focus to cycle through four patterns and their horizontal profiles.
 
 ## Run locally
 
@@ -153,13 +153,24 @@ Run `npm test` to check the optical laws, example readings and layout constraint
 
 ## Edit the room
 
-The Blender script builds the lab in meters, bakes the architecture lighting, and exports the display UVs and collision boxes with the geometry. Run it at the repository root with Blender 5.2. The optional `BLEND_FILE` saves an editable scene before the exporter replaces the architectural materials with a single atlas material.
+Open [the editable scene](artwork/observatory.blend) in Blender 5.2 to inspect the room, lights and entry camera. The sky and surface textures are packed into the file. The live wavefront screens, movable parts and rays come from Three.js.
+
+To change the web model, edit `tools/observatory.py`. Cycles bakes the finished surfaces, bounced light and broad reflections into a 4096 × 4096 texture. Reflections on the optical table, floor and wall art use the entry camera and stay fixed as you walk. Lamps, fabric and foliage use baked vertex colors. The room and sky share Blender’s AgX color transform.
+
+Run Blender at the repository root. The optional `BLEND_FILE` saves a copy with the original materials before export.
 
 ```sh
 BLEND_FILE=/tmp/observatory.blend blender -b --factory-startup -t 3 --python-exit-code 1 -P tools/observatory.py
-sh tools/denoise.sh
 ```
 
-The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. Rebuild the horizon separately with `python tools/horizon.py` using NumPy and Pillow.
+The bake defaults to CPU and includes Cycles denoising. Set `OPTIX=1` to use a supported NVIDIA device. For a quick lighting preview, set `ATLAS_SIZE=2048` and `SAMPLES=12` when running Blender.
 
-Three.js builds the movable parts and draws the traced rays in both views. The room enlarges the 1,080 × 510 mm breadboard fourfold for visibility. Three.js also supplies the sky, reflections, and live displays. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.
+The original panorama and surface patterns live in `artwork/twilight.webp` and `artwork/finishes.webp`. Run `python tools/horizon.py` or `python tools/finishes.py` with NumPy and Pillow 10.4 or newer to regenerate them before baking. Blender writes the web textures to `public/models`.
+
+The room enlarges the 1,200 × 600 mm breadboard fourfold for visibility and uses the same 48 × 24 hole pattern as the editor. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.
+
+### California relief
+
+The framed map above the desk uses [NOAA ETOPO 2022](https://doi.org/10.25921/fd45-gt74) elevations and the [2024 Census state boundaries](https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip). It uses the California Albers projection (EPSG 3310) with about 17× vertical exaggeration. The Blender mesh and the elevation colors both come from `artwork/california.npz`, so normal rebuilds work offline.
+
+To refresh the terrain, put the Census ZIP and the [15 arc-second surface tiles](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/) `ETOPO_2022_v1_15s_N45W135_surface.tif` and `ETOPO_2022_v1_15s_N45W120_surface.tif` in one directory. With NumPy, Pillow, SciPy, pyshp, pyproj and pydelatin installed, run `python tools/california.py /path/to/data`, then `python tools/finishes.py` and rebuild the room as above.

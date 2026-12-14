@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Reflector } from 'three/addons/objects/Reflector.js';
 import { createInput } from './input.js';
 import { installOptics } from './optics.js';
 import './style.css';
@@ -15,62 +14,67 @@ const help = document.querySelector('#help');
 const helpButton = document.querySelector('#helpButton');
 
 function lightRoom(scene, renderer) {
-  const ceiling = new THREE.DirectionalLight(0xffe6cb, 1.5);
-  ceiling.position.set(-3, 6, 1);
-  scene.add(ceiling, new THREE.HemisphereLight(0xb5d5ff, 0x827571, 1.1));
+  const ceiling = new THREE.DirectionalLight(0xffd4a1, 1.7);
+  ceiling.position.set(-3, 6, 2);
+  const skyLight = new THREE.DirectionalLight(0x88adff, 0.92);
+  skyLight.position.set(4, 3, -6);
+  scene.add(ceiling, skyLight, new THREE.HemisphereLight(0xffeed7, 0x855345, 1));
   const reflection = new THREE.WebGLCubeRenderTarget(128);
   const probe = new THREE.CubeCamera(0.08, 30, reflection);
   probe.position.set(-0.4, 1.85, 0.6);
   probe.update(renderer, scene);
   scene.environment = reflection.texture;
-  scene.environmentIntensity = 0.72;
+  scene.environmentIntensity = 0.95;
 }
 
-function addFloorReflection(scene) {
-  const floor = new Reflector(new THREE.PlaneGeometry(12, 12), {
-    textureWidth: 384,
-    textureHeight: 256,
-    multisample: 0,
-    shader: {
-      ...Reflector.ReflectorShader,
-      fragmentShader: `
-        uniform sampler2D tDiffuse;
-        varying vec4 vUv;
-        void main() {
-          vec2 uv = vUv.xy / vUv.w;
-          vec3 tint = vec3(0.);
-          for (int i = -3; i <= 3; i++) {
-            tint += texture2D(tDiffuse, uv + vec2(0., float(i) * .005)).rgb;
-          }
-          gl_FragColor = vec4(tint / 7., .155);
-          #include <colorspace_fragment>
-        }`,
-    },
+function addLampGlow(scene, bulbs) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  glow.addColorStop(0, '#ffad51');
+  glow.addColorStop(0.2, '#ff922760');
+  glow.addColorStop(0.5, '#ff7b1c19');
+  glow.addColorStop(1, '#ff691600');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 128, 128);
+  const material = new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(canvas),
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    opacity: 0.13,
+    transparent: true,
   });
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = 0.001;
-  floor.material.transparent = true;
-  floor.material.depthWrite = false;
-  scene.add(floor);
-  return floor;
+  for (let i = 0; i < bulbs.length; i += 4) {
+    const halo = new THREE.Sprite(material);
+    halo.position.fromArray(bulbs, i);
+    halo.scale.setScalar(bulbs[i + 3] * 10);
+    scene.add(halo);
+  }
 }
 
 async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   const textures = new THREE.TextureLoader();
-  const [{ scene: room }, light, sky] = await Promise.all([
+  const [{ scene: room }, surfaces, sky] = await Promise.all([
     new GLTFLoader().loadAsync('/models/observatory.glb'),
     textures.loadAsync('/models/architecture.webp'),
     textures.loadAsync('/models/twilight.webp'),
   ]);
   const scene = new THREE.Scene();
   sky.mapping = THREE.EquirectangularReflectionMapping;
-  sky.colorSpace = light.colorSpace = THREE.SRGBColorSpace;
+  sky.colorSpace = THREE.SRGBColorSpace;
   scene.background = sky;
-  light.flipY = false;
-  light.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  // The Cycles combined pass already includes the surface colors and the AgX transform.
+  surfaces.colorSpace = THREE.SRGBColorSpace;
+  surfaces.flipY = false;
+  surfaces.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const shell = room.getObjectByName('Architecture');
-  shell.material = new THREE.MeshBasicMaterial({ map: light });
+  shell.material = new THREE.MeshBasicMaterial({ map: surfaces });
+  room.getObjectByName('Furnishings').material = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
   scene.add(room);
   let dirty = true;
   const invalidate = () => {
@@ -78,12 +82,9 @@ async function start() {
   };
   const tap = installOptics(room, document.querySelector('#mode'), invalidate);
   lightRoom(scene, renderer);
-  const mirror =
-    renderer.extensions.has('EXT_color_buffer_float') && !matchMedia('(pointer: coarse)').matches
-      ? addFloorReflection(scene)
-      : null;
+  addLampGlow(scene, shell.userData.glows);
 
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.03, 80);
+  const camera = new THREE.PerspectiveCamera(64, 1, 0.03, 80);
   camera.rotation.order = 'YXZ';
   const studio = createStudio(invalidate);
   const mechanics = createMechanics(invalidate);
@@ -105,20 +106,19 @@ async function start() {
           ? stage.getBoundingClientRect()
           : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     Object.assign(canvas.style, { left: left + 'px', top: top + 'px' });
-    if (mirror) mirror.visible = !editing;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
     renderer.setSize(width, height);
     if (mechanics.active()) return mechanics.resize(width, height);
     if (designing) return studio.resize(width, height);
     if (editing) return editor.fitCamera(width, height);
     camera.aspect = width / height;
-    camera.fov = camera.aspect < 1 ? 78 : 58;
+    camera.fov = camera.aspect < 1 ? 78 : 64;
     camera.updateProjectionMatrix();
   }
   function reset() {
     invalidate();
-    camera.position.set(1.52, 1.73, 4.48);
-    camera.lookAt(-0.07, 1.46, 0);
+    camera.position.set(-1.54, 1.73, 4.81);
+    camera.lookAt(0, 1.49, 0);
   }
   function design(open) {
     if (editor.active()) document.querySelector('#leave').click();
@@ -170,6 +170,7 @@ async function start() {
     if (e.key === 'Escape' && !help.hidden) helpButton.click();
   });
 
+  const [xMin, zMin, xMax, zMax] = shell.userData.table;
   const ray = new THREE.Raycaster();
   const input = createInput(canvas, document.querySelector('#stick'), (clientX, clientY) => {
     if (!help.hidden) return helpButton.click();
@@ -177,7 +178,7 @@ async function start() {
     const hit = ray.intersectObjects([room, editor.group]).find((hit) => hit.object.isMesh);
     if (!hit) return;
     const { x, y, z } = hit.point;
-    if (Math.abs(x) <= 2.17 && Math.abs(z) <= 1.03 && y >= 0.75 && y <= 1.55) editor.enter();
+    if (x >= xMin && x <= xMax && z >= zMin && z <= zMax && y >= 0.75 && y <= 1.55) editor.enter();
     else tap(hit.object);
   });
   const bounds = shell.userData.obstacles;
@@ -231,7 +232,10 @@ async function start() {
   });
   connectLibrary();
   status.hidden = true;
-  if (location.hash === '#hardware' || document.getElementById('local-models')) {
+  if (location.hash === '#lab') {
+    document.querySelector('#hud').hidden = false;
+    resize();
+  } else if (location.hash === '#hardware' || document.getElementById('local-models')) {
     design(true);
     hardware(true);
   } else if (location.hash === '#design') design(true);

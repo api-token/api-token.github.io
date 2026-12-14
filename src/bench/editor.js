@@ -787,7 +787,7 @@ export function createEditor(scene, invalidate, resize) {
       if (document.activeElement !== document.body) surface.focus({ preventScroll: true });
     } else {
       resize();
-      $('openBench').focus({ preventScroll: true });
+      $('world').focus({ preventScroll: true });
     }
     invalidate();
   }
