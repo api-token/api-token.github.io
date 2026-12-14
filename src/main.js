@@ -176,7 +176,7 @@ async function start() {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const mobile = matchMedia('(max-width: 810px), (any-pointer: coarse)');
   let advanceLake;
-  let lastRoomDraw = 0;
+  let lakeFrameTime = 0;
   let previous = 0;
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.06, (now - previous) / 1000);
@@ -195,8 +195,14 @@ async function start() {
     const idle = !dirty && !forward && !right && !dx && !dy && !turn;
     const rippling = !document.hidden && !reducedMotion.matches && advanceLake?.(dt);
     if (idle) {
-      if (!rippling || now - lastRoomDraw < 1000 / (mobile.matches ? 3 : 6)) return;
+      if (!rippling) return;
+      const interval = 1000 / (mobile.matches ? 30 : 60);
+      const nextFrame = lakeFrameTime + interval;
+      const dueBy = now + 1;
+      if (dueBy < nextFrame) return;
+      lakeFrameTime = dueBy >= nextFrame + interval ? now : nextFrame;
     } else {
+      lakeFrameTime = now;
       dirty = false;
       const rotation = camera.rotation;
       rotation.y -= dx * 0.004 + turn * dt * 1.8;
@@ -211,7 +217,6 @@ async function start() {
       if (!blocked(p.x, z)) p.z = z;
       advanceLake = updateLandscape(camera);
     }
-    lastRoomDraw = now;
     renderer.render(scene, camera);
   });
   connectLibrary();
