@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { audit, checkMount } from '../tools/audit-mounts.js';
-import { attach, mounts, onBoard, stack } from '../src/bench/mounts.js';
-import { boardHoles, fits, makePart, restoreBoard } from '../src/bench/layout.js';
+import { attach, looseOnly, mounts, onBoard, stack } from '../src/bench/mounts.js';
+import { boardHoles, fits, makePart, restoreBoard, validLayout } from '../src/bench/layout.js';
 import { catalog } from '../src/mechanics/library.js';
 
 const part = (code) => makePart(1, 'hardware', 0, 0, { cad: { codes: [code] } });
@@ -134,4 +134,191 @@ test('existing loose placements and explicit tap rotations survive a new factory
   assert.equal(stack(saved.cad).top.angle, 45);
   const layout = [saved, { ...loose, id: 2, x: 25 }];
   assert.deepEqual(restoreBoard(JSON.parse(JSON.stringify(layout))), layout);
+});
+
+test('every reviewed mount can be placed and reloaded with its catalog example', async () => {
+  const { reviewed, unresolved } = await audit();
+  assert.equal(reviewed.size, 1670);
+  for (const [code, { placement, example }] of reviewed) {
+    if (unresolved.has(code)) {
+      assert.equal(placement, unresolved.get(code), code);
+      continue;
+    }
+    const codes = placement === 'parent' ? [...example, code] : [code, ...example];
+    let assembly = part(codes[0]);
+    assert.ok(onBoard(assembly.cad) || looseOnly(assembly.cad), code);
+    assert.equal(onBoard(part(code).cad), placement === 'deck', code);
+    assert.equal(looseOnly(part(code).cad), placement === 'platform', code);
+    assert.equal(example.length === 0, placement === 'deck', code);
+    for (const next of codes.slice(1)) {
+      assembly = attach(assembly, part(next));
+      assert.ok(assembly, codes.join(' → '));
+    }
+    assert.ok(validLayout([assembly]), code);
+    const restored = restoreBoard(JSON.parse(JSON.stringify([assembly])));
+    assert.deepEqual(restored, [assembly], code);
+    assert.deepEqual(
+      stack(restored[0].cad).items.map((item) => item.code),
+      codes,
+      code,
+    );
+  }
+});
+
+test('a reviewed default cannot disappear or silently replace a gap', async (t) => {
+  const code = 'APM05/M';
+  const original = mounts[code];
+  t.after(() => {
+    mounts[code] = original;
+    delete mounts.GH1;
+  });
+  delete mounts[code];
+  mounts.GH1 = original;
+  const { problems } = await audit();
+  assert.match(problems.get(code), /missing reviewed/);
+  assert.match(problems.get('GH1'), /stale/);
+});
+
+test('the drawing grid includes the unmodeled interior and centers the full-size plate on the deck', () => {
+  const board = part('PBH51507');
+  assert.ok(fits([], board));
+  assert.equal(fits([], { ...board, x: 25 }), false);
+  assert.equal(fits([], { ...board, angle: 90 }), false);
+  assert.equal(fits([board], { ...part('TR30/M'), id: 2, x: 550, y: 250 }), false);
+  const plate = structuredClone(mounts.PBH51507);
+  const center = plate.sockets.findIndex((s) => !s.x && !s.z);
+  assert.equal(plate.sockets.length, 45 * 21);
+  assert.equal(stack(attach(board, part('TR30/M'), center).cad).top.y, 60);
+  plate.sockets[center].x += 0.4;
+  assert.match(checkMount('PBH51507', plate), /shifted/);
+  plate.sockets.splice(center, 1);
+  assert.match(checkMount('PBH51507', plate), /incomplete/);
+});
+
+test('round and miniature plates reserve their counterbores and expose only tapped positions', () => {
+  assert.deepEqual(boardHoles(part('MBR300/M')), [
+    { x: -125, y: 0 },
+    { x: 0, y: 125 },
+    { x: 125, y: 0 },
+    { x: 0, y: -125 },
+  ]);
+  const board = part('MBY3030/M');
+  assert.equal(boardHoles(board).length, 5);
+  assert.equal(attach(board, part('TR30/M')), null);
+  assert.ok(attach(board, part('MS1R/M')));
+  assert.equal(fits([board], { ...part('TR30/M'), id: 2, x: 125, y: -125 }), false);
+  const cold = part('MBC3030/M');
+  assert.equal(onBoard(cold.cad), false);
+  assert.ok(Math.abs(stack(attach(cold, part('TR30/M')).cad).top.y - 13.21929) < 1e-6);
+});
+
+test('vertical stage bases rotate as a complete pattern and leave no upward tap', () => {
+  const stage = part('MT3/M');
+  assert.equal(attach(stage, part('TR30/M')), null);
+  assert.equal(attach(part('MB12'), stage), null);
+  const rotated = { ...stage, angle: 90 };
+  assert.ok(validLayout([rotated]));
+  assert.equal(boardHoles(rotated).length, 4);
+  for (const hole of boardHoles(rotated)) {
+    assert.equal(fits([rotated], { ...part('RS25/M'), ...hole, id: 2 }), false);
+  }
+  assert.equal(onBoard(part('LX20YZ/M').cad), false);
+  assert.equal(stack(attach(part('MB12'), part('LX20YZ/M')).cad).top.pair.holes.length, 4);
+  assert.equal(stack(attach(part('MTRS/M'), part('NR360SP2/M')).cad).top.pair.holes.length, 7);
+});
+
+test('a center screw or a captive stud needs no additional socket on top', () => {
+  const base = part('KBB50/M');
+  assert.ok(validLayout([base]));
+  assert.equal(attach(base, part('TR30/M')), null);
+  assert.equal(fits([base], { ...part('RS25/M'), id: 2 }), false);
+  assert.ok(attach(part('MB4'), part('PCMP')));
+  assert.equal(attach(part('MB1015/M'), part('PCMP')), null);
+  assert.ok(attach(part('MBY3030/M'), part('MPM05/M')));
+  const bore = {
+    code: 'KBB50/M',
+    min: [-25, -25, -12.319],
+    max: [25, 25, 5],
+    bores: [{ a: [0, 0, -12.319], b: [0, 0, -6.858], d: 6.731 }],
+  };
+  assert.equal(checkMount(bore.code, mounts[bore.code], bore), undefined);
+  bore.bores[0].d = 5;
+  assert.match(checkMount(bore.code, mounts[bore.code], bore), /counterbore/);
+});
+
+test('the four ELL adapter screws align on the annulus and put the payload at its center', () => {
+  const adapter = part('ELLA6/M');
+  const support = part('ELL21/M');
+  const plate = attach(support, adapter);
+  const { top } = stack(plate.cad);
+  assert.equal(top.pair.holes.length, 4);
+  const center = top.part.sockets.findIndex((s) => s.label === '0, 0 mm');
+  const post = stack(attach(plate, part('TR30/M'), center).cad).top;
+  assert.ok(Math.abs(post.x - top.x + 30.05256) < 0.001);
+  assert.ok(Math.abs(post.z - stack(support.cad).top.z) < 0.001);
+  assert.equal(attach(part('MS12B/M'), adapter), null);
+});
+
+test('the fiber plate seats by the external thread on a compatible tube', () => {
+  const fiber = part('SM1FC');
+  assert.ok(attach(part('SM1L10'), fiber));
+  assert.equal(attach(part('SM05L10'), fiber), null);
+  assert.equal(attach(part('SM1RC/M'), fiber), null);
+  assert.equal(attach(fiber, part('SM1FC2')), null);
+});
+
+test('screws modeled below the foot seat in the complete table or DDS220 pattern', () => {
+  const stage = part('TBB1515/M');
+  assert.equal(boardHoles(stage).length, 4);
+  assert.equal(stack(attach(stage, part('TR30/M')).cad).top.y, 12.7);
+  const plate = part('DDS220P1');
+  assert.equal(attach(part('DDS220/M'), plate), null);
+  const mounted = attach(part('DDS220'), plate);
+  assert.equal(stack(mounted.cad).top.pair.holes.length, 5);
+  assert.equal(stack(attach(mounted, part('TR2')).cad).top.y, 50);
+});
+
+test('the offset of the MLJ050/M base slots leaves its top taps on the CAD grid', () => {
+  const { origin, sockets } = mounts['MLJ050/M'];
+  assert.equal(origin[2], -0.25);
+  assert.equal(origin[2] + sockets[0].z, 0);
+  assert.equal(mounts.MLJ050.origin[2], 0);
+});
+
+test('the PR01 plates center over the rotor and reserve its four small screws', () => {
+  for (const suffix of ['', '/M']) {
+    const rotor = part('PR01' + suffix);
+    const plate = part('PR01A' + suffix);
+    const assembly = attach(rotor, plate);
+    const { items, top } = stack(assembly.cad);
+    assert.equal(top.pair.holes.length, 4);
+    assert.ok(top.pair.holes.every((h) => h.type === '4-40'));
+    const post = stack(attach(assembly, part(suffix ? 'TR30/M' : 'TR2')).cad).top;
+    assert.deepEqual([post.x, post.z], [items[0].x, items[0].z]);
+    assert.equal(post.y, 32.893);
+    assert.equal(attach(assembly, part('CRA30' + suffix), undefined, 0), null);
+    assert.equal(attach(part('CR1' + suffix), plate), null);
+  }
+});
+
+test('the PY005 foot spans two grid holes and its M3 plate fits the offset carriage', () => {
+  const stage = part('PY005/M');
+  assert.deepEqual(boardHoles(stage), [
+    { x: 0, y: 0 },
+    { x: 0, y: -25 },
+  ]);
+  assert.equal(onBoard(part('PY005').cad), false);
+  const plate = part('MMP1/M');
+  assert.equal(attach(part('PY005'), plate), null);
+  const assembly = attach(stage, plate);
+  const { items, top } = stack(assembly.cad);
+  assert.equal(top.pair.holes.length, 4);
+  assert.ok(Math.abs(top.z + 5.2705 - items[0].z + 4.31952) < 1e-6);
+  assert.equal(stack(attach(assembly, part('LMR1/M')).cad).top.y, 31.305);
+  const rotor = part('MTRS/M');
+  const carrier = attach(rotor, part('RB13P1/M'));
+  const center = stack(attach(carrier, part('TR30/M'), 4).cad).top;
+  assert.deepEqual([center.x, center.y, center.z], [0, 63.0841, 0]);
+  assert.equal(attach(carrier, part('AMA001/M'), undefined, 0), null);
+  assert.ok(attach(rotor, part('MMP1')));
 });

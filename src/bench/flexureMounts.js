@@ -193,6 +193,120 @@ for (const suffix of ['', '/M']) {
     taps(square(p / 4), tiny, 30.4),
   );
 
+  // The LPS710 has no center tap. Index both plate patterns from the first screw.
+  const offset = p / 4;
+  const lip = metric ? [-80.84471, 28.80372, 57.67403] : [-115.78068, 32.11101, 27.54118];
+  const lps = [0, p / 2];
+  bolted(['LPSA4' + suffix], 'Piezo mounting plate', lip, tiny, grid(lps, lps), [
+    ...taps(square(p / 2), small, 6, offset, offset),
+    ...(metric
+      ? taps(
+          [...grid(both(20), both(p / 2)), ...grid(both(p / 2), both(20))],
+          tiny,
+          6,
+          offset,
+          offset,
+        )
+      : []),
+  ]);
+  if (metric)
+    bolted(
+      ['LPSA1/M'],
+      'Microscope slide holder',
+      [-15.34842, 55.8577, 89.70272],
+      tiny,
+      [
+        [0, 0],
+        [12.5, 12.5],
+      ],
+      [],
+    );
+
+  bolted(['PD3T' + suffix], 'ORIC stage plate', [0, 0, 0], small, grid(both(p), [0]), [
+    ...taps([[0, 0]], large, 5),
+    ...taps(grid(both((3 * p) / 4), both(p / 4)), small, 5),
+    ...taps(square(15), '4-40', 5),
+  ]);
+  if (metric) bolted(['PD3Z/M'], 'ORIC Z bracket', [3, 0, 0], small, grid([0], both(25)), []);
+
+  const plateHalfPitch = metric ? 5.2705 : 5.3;
+  const plateHoles = [0, 2 * plateHalfPitch];
+  add(['PY005'], 'Five-axis kinematic platform', [0, -7.62, 0], grid([0], both(p / 2)), [
+    ...taps([...square(p / 2), ...grid(both(0.75 * p), both(p / 4))], small, 27.305),
+    ...taps(grid(both(15.1892), [0]), metric ? 'M4' : '4-40', 27.305),
+    ...(metric
+      ? [
+          ...taps(grid(both(14.84801), both(8.5725)), small, 27.305),
+          ...taps(grid(both(23.41291), both(17.67753)), small, 27.305),
+          ...taps(square(plateHalfPitch), 'M3', 27.305, 0, -4.31952),
+        ]
+      : []),
+  ]);
+
+  // STEP gives the M3 square as 10.541 mm on MMP1/M and 10.6 mm on MMP1.
+  bolted(
+    ['MMP1' + suffix],
+    'Flexure mounting plate',
+    metric ? [-38.878, 18.53795, -1.49175] : [24.7, 0, -35.3],
+    'M3',
+    grid(plateHoles, plateHoles),
+    [
+      ...taps(square(metric ? 17.018 : 17), small, 4, plateHalfPitch, plateHalfPitch),
+      ...taps(
+        metric
+          ? [
+              ...grid(both(20), [-22.5, -7.5, 7.5, 22.5]),
+              ...grid([-22.5, -7.5, 7.5, 22.5], both(20)),
+            ]
+          : square(10),
+        tiny,
+        4,
+        plateHalfPitch,
+        plateHalfPitch,
+      ),
+    ],
+  );
+
+  const onRotor = (code, origin, sockets) =>
+    bolted([code + suffix], 'Flexure top plate', origin, 'M3', grid([0, 10.6], [0, 10.6]), sockets);
+  const topTaps = (points, type, y) => taps(points, type, y, 5.3, 5.3);
+  const row = [-p, 0, p];
+  onRotor('RB13P1', metric ? [-3.09912, -2.05676, -35.3] : [24.7, 0, -35.3], [
+    ...topTaps([...grid(row, row), ...square(p / 2)], large, 6),
+    ...topTaps([...grid(row, both(p / 2)), ...grid(both(p / 2), row)], small, 6),
+  ]);
+  onRotor(
+    'AMA092',
+    metric ? [-25.80264, -26.76503, -22.12786] : [-29.50313, -22.94331, -22.77158],
+    [
+      ...topTaps(square(12.7), small, 17.5),
+      ...(metric
+        ? topTaps(
+            [...grid(both(19.75), [-20, -10, 10, 20]), ...grid(both(9.5), both(20))],
+            tiny,
+            17.5,
+          )
+        : []),
+    ],
+  );
+  for (const [code, origin] of [
+    ['AMA001', metric ? [6.96254, -15.84561, -15.17491] : [8.81049, -13.7668, -17.56236]],
+    ['AMA003', metric ? [16.68037, -0.12361, -35.3] : [24.7, 0, -35.3]],
+    ['AMA005', metric ? [18.51206, -0.68794, -35.3] : [9.90609, -12.90385, -18.72677]],
+  ]) {
+    const shifted = code === 'AMA001' && metric;
+    const columns = code === 'AMA003' && !metric ? both(17) : [-17, 0, 17];
+    const tinyColumns = metric
+      ? [-52.5, -37.5, -22.5, -7.5, 7.5, 22.5]
+      : code === 'AMA005'
+        ? [-70, -50, -30, -10, 10]
+        : [-50, -30, -10, 10];
+    onRotor(code, origin, [
+      ...taps(grid(columns, both(17)), small, 4, shifted ? 5.9307 : 5.3, shifted ? 5.4705 : 5.3),
+      ...topTaps(grid(tinyColumns, both(metric ? 20 : 10)), tiny, 4),
+    ]);
+  }
+
   add(
     ['PY005A1'],
     'Five-axis slotted base',

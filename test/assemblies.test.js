@@ -91,7 +91,7 @@ test('secondary board grids have distinct taps, accessible bolts and no duplicat
     const holes = new Set(profile.sockets.map(({ x, z }) => [x, z].join(',')));
     assert.equal(holes.size, profile.sockets.length, code);
     for (const [x, z] of profile.deckHoles ?? []) assert.ok(!holes.has([x, z].join(',')), code);
-    if (!/^MS?B.*\/M$/.test(code)) {
+    if (!profile.deckHoles) {
       assert.equal(onBoard(part(code).cad), false, code);
       continue;
     }

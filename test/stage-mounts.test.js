@@ -207,7 +207,7 @@ test('manual TravelMax counterbores stay on inch centers with a metric carriage'
 });
 
 test('GNL and CR1 variants expose the supported threads on their moving plates', () => {
-  for (const code of ['GNL10', 'GNL10-Z8', 'GNL18', 'GNL18-Z8', 'GNL18-Z9', 'GNL20', 'GNL20-Z9']) {
+  for (const code of ['GNL10', 'GNL10-Z6', 'GNL10-Z8', 'GNL18', 'GNL18-Z8', 'GNL18-Z9', 'GNL20', 'GNL20-Z9']) {
     const stage = mounts[code];
     assert.equal(stage.sockets.length, 12, code);
     assert.ok(connection(stage, 'MS05R'), code);

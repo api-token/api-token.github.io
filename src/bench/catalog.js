@@ -53,10 +53,13 @@ function describeJoint(profile, tap) {
     );
   if (profile?.kind === 'carrier') return 'Slides on RLA dovetail rails';
   if (profile?.kind === 'breadboard')
-    return profile.sockets.length + ' threaded holes · ' + profile.pitch + ' mm grid';
+    return `${profile.sockets.length} threaded holes · ${Number(profile.pitch.toFixed(3))} mm grid`;
   if (profile?.pattern)
     return profile.pattern.label ?? '4 clearance holes · ' + profile.pattern.spacing + ' mm square';
-  if (profile?.slot) return 'M6 / ¼-20 slot · ' + profile.sockets[0].label;
+  if (profile?.slot)
+    return profile.sockets.length
+      ? 'M6 / ¼-20 slot · ' + profile.sockets[0].label
+      : 'M6 / ¼-20 counterbore';
   if (profile?.base) return profile.base + ' bottom';
   if (profile?.postOnly) return 'M4 / #8 clearance · fits a ½″ post';
   if (profile?.clearance) return 'M4 / #8 clearance';
@@ -725,7 +728,9 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         boardPattern(p.cad)
           ? 'Anchored · ' + boardPattern(p.cad).length + ' × M6 on the 25 mm grid'
           : items[0].part?.slot
-            ? 'Anchored · M6 through slot'
+            ? items[0].part.sockets.length
+              ? 'Anchored · M6 through slot'
+              : 'Anchored · M6 through counterbore'
             : onBoard(p.cad)
               ? 'M6 · anchored at board hole'
               : 'Loose on board · no matching M6 base',

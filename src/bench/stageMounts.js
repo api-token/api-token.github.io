@@ -432,6 +432,34 @@ for (const metric of [true, false]) {
       ],
       { rotateX: 90 },
     );
+  if (!metric) {
+    const holes = [
+      [-11.5, -11.5],
+      [-11.5, 38.5],
+      [-37, -37],
+      [-37, 13.4],
+      [-37, 38.6],
+      [-49.6, -49.6],
+      [-49.6, 26],
+      [-49.6, 51.2],
+      [13.4, -37],
+      [26, -49.6],
+      [38.5, -11.5],
+      [51.2, -49.6],
+    ];
+    add(
+      'DDS220P1',
+      'DDS220 flexure adapter',
+      [1, 1, 0],
+      { pattern: pattern(ddsCross, '5 countersunk screws') },
+      taps(
+        holes.map(([x, y]) => [x - 1, 1 - y]),
+        6,
+        large,
+      ),
+      { rotateX: -90 },
+    );
+  }
   add(
     'DDSA04',
     'DDS optical height adapter',
@@ -813,7 +841,10 @@ for (const metric of [true, false]) {
       taps(grid(both(n * h), [metric ? -p : p]), 7.35, large),
     );
   }
-  if (metric) stageMounts['TBB3030/M'] = stageMounts['TBB1212/M'];
+  if (metric) {
+    stageMounts['TBB3030/M'] = stageMounts['TBB1212/M'];
+    stageMounts['TBB1515/M'] = stageMounts['TBB0606/M'];
+  }
   if (!metric)
     add(
       'LT101',
@@ -960,12 +991,14 @@ for (const metric of [true, false]) {
     ['MLJ150', -61.9, 0],
     ['MLJ250', -50, -0.15],
   ]) {
+    // The two rear slots of MLJ050/M end at different depths.
+    const dz = metric && code === 'MLJ050' ? -0.25 : 0;
     add(
       code,
       'Motorized lab jack',
-      [rear + 2 * p, bottom, 0],
+      [rear + 2 * p, bottom, dz],
       rectangle(4, 4),
-      taps(grid(five, five), 65, large, p),
+      taps(grid(five, five), 65, large, p, -dz),
     );
   }
 
@@ -1299,18 +1332,17 @@ for (const [size, bottom, height, motorBottom] of [
   };
   // The inch Z6 stages share the transverse slots. GNL18-Z6 has only
   // eight of the twelve 4-40 holes in its platform.
-  if (size !== 10)
-    stageMounts['GNL' + size + '-Z6'] = {
-      kind: 'stage',
-      name,
-      origin: [0, 0, 0],
-      pattern: {
-        offsets: grid(both(25.4), [0]),
-        thread: '1/4-20',
-        label: '2 slots · 50.8 mm apart',
-      },
-      sockets: taps(dual ? gnlInch : gnlInch.slice(0, 8), motorHeight, '4-40'),
-    };
+  stageMounts['GNL' + size + '-Z6'] = {
+    kind: 'stage',
+    name,
+    origin: [0, size === 10 ? -5.08 : 0, 0],
+    pattern: {
+      offsets: grid(both(25.4), [0]),
+      thread: '1/4-20',
+      label: '2 slots · 50.8 mm apart',
+    },
+    sockets: taps(size === 18 ? gnlInch.slice(0, 8) : gnlInch, motorHeight, '4-40'),
+  };
   for (const drive of ['', '-Z8', '-Z9']) {
     for (const metric of [true, false]) {
       // GNL10-Z9 lacks the platform in CAD. For GNL20-Z8 use the four

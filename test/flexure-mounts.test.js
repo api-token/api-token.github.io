@@ -17,7 +17,10 @@ test('flexure hardware seats on matching bench parts and rejects incompatible fa
   };
   for (const [code, { pattern, base, clearance }] of Object.entries(flexureMounts)) {
     const type = pattern?.thread ?? base;
-    const [parent, wrong] = clearance ? ['TR30/M', 'RS25/M'] : parents[type];
+    const grids = { M4: ['MSB15/M', 'MSB6'], '8-32': ['MSB6', 'MSB15/M'] };
+    const [parent, wrong] = clearance
+      ? ['TR30/M', 'RS25/M']
+      : (pattern && grids[type]) || parents[type];
     const assembly = attach(part(parent), part(code));
     assert.ok(assembly, code);
     assert.equal(attach(part(wrong), part(code)), null, code);

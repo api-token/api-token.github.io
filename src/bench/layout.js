@@ -206,6 +206,7 @@ function footprint(p) {
   }
   if ((holder?.slot || holder?.captive) && p.cad.face === undefined && !tapAt(p.cad, 0)) {
     const post = holder.sockets[0];
+    if (!post) return [p];
     return [p, worldPoint(p, post.x, post.z)];
   }
   return boardHoles(p);

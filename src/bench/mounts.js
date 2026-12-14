@@ -496,20 +496,28 @@ export function stack(cad) {
     items.push(item);
   }
   let maxDepth = 0;
-  const first = boardPattern(cad)?.[0] ?? [0, 0];
+  const first = boardPattern(cad)?.[0];
   for (const [index, code] of cad.codes.entries()) {
     let part = definition(cad, index);
     const used = new Map();
     if (!index) {
       // An odd number of grid intervals puts the center between two taps.
       const offset = (n) => (Math.abs(n % pitch) === pitch / 2 ? pitch / 2 : 0);
+      const spansDeck =
+        part?.kind === 'breadboard' &&
+        (part.width === 2 * deckBounds.x || part.length === 2 * deckBounds.y);
+      const [x, z] = first
+        ? first.map(offset)
+        : spansDeck
+          ? [deckBounds.center, -deckBounds.center]
+          : [0, 0];
       add({
         code,
         part,
         index,
         used,
-        x: offset(first[0]),
-        z: offset(first[1]),
+        x,
+        z,
         y: part?.rest ?? 0,
         angle: 0,
         rotation: new Quaternion(),

@@ -316,3 +316,66 @@ for (const [code, thread, length, diameter, origin, rotationXYZ, male = false] o
     sockets: [end(thread, (male ? -length : length) / 2, 0, male)],
   };
 }
+
+for (const [code, yaw, shoulder, projection] of [
+  ['SM05FC', 90, [0, 0, -0.5715], 5.08],
+  ['SM1FC', 90, [0, 0, -0.5715], 5.08],
+  ['SM05FC2', 90, [8.48403, 1.97761, -6.68919], 5.08],
+  ['SM1FC2', 90, [7.19531, 1.97761, -6.00915], 5.08],
+  ['SM1FCV', 90, [9.77078, 13.59873, 18.68304], 5.715],
+  ['SM05FCZ', 90, [0, 0, -2.0193], 5.6982],
+  ['SM1FCZ', 90, [0, 0, -2.0193], 5.6982],
+  ['SM05SC', 90, [-25.27135, 15.16281, -4.5], 13.8],
+  ['SM1SC1', 90, [-25.27135, 15.16281, -4.6], 13.9],
+  ['SM05ST', 0, [0, 0, 0], 12.2344],
+  ['SM1ST', 180, [-2.54, 0, 0], 12.2344],
+]) {
+  const thread = code.startsWith('SM05') ? 'SM05' : 'SM1';
+  const diameter = thread === 'SM05' ? 13.59 : 26.289;
+  const origin = [...shoulder];
+  origin[yaw === 90 ? 2 : 0] += ((yaw === 180 ? -1 : 1) * projection) / 2;
+  axialParts[code] = {
+    kind: 'tube',
+    name: 'Threaded fiber adapter',
+    thread,
+    origin,
+    rotationXYZ: [0, yaw, 0],
+    length: projection,
+    sleeved: true,
+    diameter,
+    rest: diameter / 2,
+    sockets: [end(thread, -projection / 2, 0, true)],
+  };
+}
+
+axialParts.SHC1 = {
+  kind: 'tube',
+  name: 'Shutter adapter enclosure',
+  thread: 'SM2',
+  sleeved: true,
+  origin: [-69.50666, 43.1486, 1.1751],
+  rotationXYZ: [0, 0, -90],
+  diameter: 66.04,
+  rest: 33.02,
+  length: 18.828,
+  sockets: [end('SM2', -9.414, 0, true), end('SM2', 9.414, 0, true)],
+};
+for (const suffix of ['', '/M']) {
+  for (const [code, z, diameter] of [
+    ['VFA338B', 7.62, 115.92012],
+    ['VFA450B', 0.635, 151.20468],
+  ]) {
+    axialParts[code + suffix] = {
+      kind: 'tube',
+      name: 'Vacuum flange cage adapter',
+      thread: 'SM2',
+      sleeved: true,
+      origin: [0, 0, z],
+      rotationXYZ: [0, 90, 0],
+      length: 15.24,
+      diameter,
+      rest: diameter / 2,
+      sockets: [end('SM2', 7.62, 0)],
+    };
+  }
+}
