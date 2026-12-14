@@ -30,13 +30,27 @@ function hardwareMesh(model) {
   return mesh;
 }
 
+const eye = new THREE.OrthographicCamera();
+eye.position.set(2.6, 1.9, 4.4);
+eye.lookAt(0, 0, 0);
+eye.updateMatrixWorld();
+
+// Fit what the camera sees, so tall, thin assemblies fill the frame's height.
 function assemblyObject(part, models) {
   const group = assemblyGroup(part, models);
   group.rotation.y = assemblyYaw;
-  const bounds = new THREE.Box3().setFromObject(group);
-  const size = bounds.getSize(new THREE.Vector3());
-  group.scale.setScalar(1 / (Math.max(size.x, size.y, size.z) || 1));
-  group.position.copy(bounds.getCenter(new THREE.Vector3())).multiplyScalar(-group.scale.x);
+  group.updateMatrixWorld();
+  const seen = new THREE.Box3();
+  const toEye = new THREE.Matrix4();
+  for (const mesh of group.children) {
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    toEye.multiplyMatrices(eye.matrixWorldInverse, mesh.matrixWorld);
+    seen.union(mesh.geometry.boundingBox.clone().applyMatrix4(toEye));
+  }
+  const size = seen.getSize(new THREE.Vector3());
+  group.scale.setScalar(1.3 / (Math.max(size.x, size.y) || 1));
+  const center = seen.getCenter(new THREE.Vector3()).applyMatrix4(eye.matrixWorld);
+  group.position.copy(center).multiplyScalar(-group.scale.x);
   return group;
 }
 
@@ -105,13 +119,13 @@ function createRenderer(canvas) {
     if (current) draw(canvas, current, camera);
   }
   function fit() {
-    camera.position.set(2.6, 1.9, 4.4);
+    camera.position.copy(eye.position);
     camera.zoom = 1;
     controls.update();
     redraw();
   }
   const thumbCamera = camera.clone();
-  thumbCamera.position.set(2.6, 1.9, 4.4);
+  thumbCamera.position.copy(eye.position);
   thumbCamera.lookAt(0, 0, 0);
   controls.addEventListener('change', redraw);
   function resize() {
