@@ -158,7 +158,7 @@ for (const [code, length] of [
 
 // Rod datums are at the start of the full-diameter shaft, excluding the
 // removable studs. The pack STEP contains just one of the four rods.
-for (const [code, length, origin] of [
+for (const [code, length, origin, rotationXYZ] of [
   ['ER025', 6.35, [0, 0, -3.175]],
   ['ER05', 12.7, [-1.06592, -3.86406, -1.12644]],
   ['ER05-P4', 12.7, [688.17638, 840.65845, 1268.48527]],
@@ -182,6 +182,10 @@ for (const [code, length, origin] of [
   ['ER6-P4', 152.4, [696.00392, 758.67666, 1272.59695]],
   ['ER8', 203.2, [-1.06592, -99.11406, -1.12644]],
   ['ER8-P4', 203.2, [-1.06592, -99.11406, -1.12644]],
+  // The spacers have straight 6 mm shafts. Stop at the ER90C's flat tab.
+  ['ER90A', 28.72994, [-11.86223, -19.10377, 9.47901]],
+  ['ER90C', 21.844, [0, -14.1986, 0]],
+  ['ER90L', 58.73, [0, 0, 0], [0, 0, 0]],
   ['SR025', 6.35, [0, 0, -3.175]],
   ['SR05', 12.7, [0, 0, -6.35]],
   ['SR05-P4', 12.7, [0, 0, -6.35]],
@@ -211,7 +215,8 @@ for (const [code, length, origin] of [
     length,
     rest: rod === 'ER' ? 3 : 2,
     rotationXYZ:
-      (rod === 'SR' && !code.endsWith('E')) || code === 'ER025' ? [0, 90, 0] : [0, 0, -90],
+      rotationXYZ ??
+      ((rod === 'SR' && !code.endsWith('E')) || code === 'ER025' ? [0, 90, 0] : [0, 0, -90]),
     sockets: [],
   };
 }
@@ -264,6 +269,13 @@ for (const [code, left, right, length, diameter, origin, rotationXYZ] of [
   ['SM2A58', 'SM2', '+SM1.5', 4.318, 55.88, [13.33288, 5.1775, -12.0771]],
   ['SM3A1', 'SM3', '+SM1', 4.318, 81.28, [0, 0, -2.159]],
   ['SM3A2', 'SM3', '+SM2', 4.318, 81.28, [0, 0, -2.159]],
+  // Opposed ports on the same axis. The cube's tapped rod ends cannot
+  // take through rods, and the iris has recessed SM1 seats on both sides.
+  ['C4W', 'SM1', 'SM1', 50.8, 50.8, [0, 0, 0]],
+  ['SC6W', 'SM05', 'SM05', 24.9936, 24.9936, [1.7089, -0.65437, -0.45719]],
+  ['LB2C', 'SM2', 'SM2', 7.62, 76.2, [0, -3.81, 0], [0, 0, -90]],
+  ['SM3A95', 'SM3', 'SM3', 15.7, 100, [5.66249, -11.93598, 5.12111]],
+  ['ELL15', 'SM1', 'SM1', 16.43799, 66, [0.00086, -0.022445, -0.00009], [0, 0, -90]],
 ]) {
   const face = (thread, x) => end(thread.replace('+', ''), x, 0, thread.startsWith('+'));
   axialParts[code] = {
@@ -275,5 +287,32 @@ for (const [code, left, right, length, diameter, origin, rotationXYZ] of [
     origin,
     rotationXYZ: rotationXYZ ?? [0, 90, 0],
     sockets: [face(left, -length / 2), face(right, length / 2)],
+  };
+}
+
+for (const code of ['ELL15K', 'ELL15Z', 'ELL15ZK']) axialParts[code] = axialParts.ELL15;
+
+// Only the exposed SM port is available. The right-angle adapters have
+// blind rod bores. The B2C is too thin for two opposing tube noses.
+for (const [code, thread, length, diameter, origin, rotationXYZ, male = false] of [
+  ['B2C', 'SM1', 5.588, 50.8, [0, 0, 2.794], [0, 90, 0]],
+  ['CP30', 'SM1', 20.574, 50.8, [0, 0, 0.508], [0, 90, 0]],
+  ['CP30Q', 'SM1', 20.46678, 40.64, [-6.25706, 5.72465, -0.58748], [0, 90, 0]],
+  ['LCP60', 'SM2', 21.59, 79.375, [-40.02711, 1.74241, 19.93799], [0, 90, 0]],
+  ['SM2B2', 'SM2', 5.08, 55.88, [-24.77835, 15.35201, 4.37085], [0, 0, -90], true],
+  ['SM2A21', 'SM2', 8, 50.8, [0, 0, -8], [0, -90, 0], true],
+  ['SM2CEFM', 'SM2', 16.179, 65, [0, 0, -8.0895], [0, -90, 0], true],
+]) {
+  axialParts[code] = {
+    kind: 'tube',
+    name: thread + ' adapter',
+    thread,
+    sleeved: true,
+    length,
+    diameter,
+    rest: diameter / 2,
+    origin,
+    rotationXYZ,
+    sockets: [end(thread, (male ? -length : length) / 2, 0, male)],
   };
 }

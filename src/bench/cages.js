@@ -1,9 +1,10 @@
 import { axialParts, end } from './axialParts.js';
+import { opticalPlatforms } from './postMounts.js';
 
 // Add lateral connections without losing a plate's post tap or the datum
 // used by older assemblies. In this frame the cage axis is always +X.
 export function cageProfiles(mounts) {
-  const parts = { ...axialParts };
+  const parts = { ...axialParts, ...opticalPlatforms };
   const add = (code, overrides, sockets) => {
     const profile = parts[code] ?? mounts[code];
     parts[code] = { ...profile, ...overrides, sockets: [...(profile?.sockets ?? []), ...sockets] };
@@ -76,6 +77,7 @@ export function cageProfiles(mounts) {
     ['LCP36', [-9.45921, -32.96567, 3.22895]],
   ])
     add(code, { kind: 'mount', name: 'Cage tube clamp', origin }, []);
+  add('SMR2C', {}, [clamp('SM2', 36.83, 10.16)]);
   for (const [code, origin, rotationXYZ] of [
     ['SP01', [0, -12.4968, 3.175]],
     ['SP02', [-12.4968, 0, 3.175], [0, 90, 180]],
@@ -225,6 +227,61 @@ export function cageProfiles(mounts) {
     [end('SM2', -11.43, 36.195), end('SM2', 11.43, 36.195, true)],
   );
   plate('LCP11', 60, 36.195, 22.86);
+
+  // Through-rod assemblies. Reserve the carriage and release plate as well
+  // as the fixed plate. A moving lens cell is not a second fixed tube seat.
+  const fromZ = [0, -90, 0];
+  const fromY = [0, 0, 90];
+  for (const [code, spacing, y, depth, origin, thread, rotationXYZ] of [
+    ['ARV1', 30, 22.493, 19.05, [0.0013, -11.303, 0]],
+    ['ARV1F', 30, 23.509, 19.05, [0.0013, -6.1595, 0]],
+    ['CBR1', 30, 30.24, 19.05, [7.80356, 35.98271, -37.66667], null, [0, 0, 0]],
+    ['C6W', 30, 19.812, 50.8, [25.4, -19.812, -25.4], 'SM1'],
+    ['C6WR', 30, 19.812, 50.8, [25.4, -19.812, -25.4], 'SM1'],
+    ['LC6W', 60, 38.1, 76.2, [0, -38.1, 0], 'SM2'],
+    ['LC6WR', 60, 38.1, 76.2, [0, -38.1, 0], 'SM2'],
+    ['CPVM', 30, 45.73854, 11.43, [0, -45.73854, -5.715], 'SM1'],
+    ['CPVMP', 30, 45.72, 11.43, [-35.46612, -2.60212, -3.643], 'SM1', fromY],
+    ['CPVMP2', 16, 33.401, 11.43, [-33.401, 5.715, 0], 'SM05', fromY],
+    ['CXY1', 30, 24.765, 18.542, [0, -24.765, 2.921]],
+    ['CXY1A', 30, 27.305, 18.542, [0, -27.305, 2.921]],
+    ['CXY1Q', 30, 24.765, 28.0704, [0, -24.765, 7.6852]],
+    ['CXY1QA', 30, 27.305, 28.045, [0, -27.305, 7.6725]],
+    ['CXY2', 60, 46.99, 24.13, [8.636, -46.99, -8.763]],
+    ['CXY2A', 60, 46.99, 24.13, [8.636, -46.99, -8.763]],
+    ['HCA3-CP', 16, 26.68271, 15.24, [48.43425, -53.34371, -4.92506]],
+    ['LCP30', 30, 36.83, 12.7, [0, -36.83, 0], 'SM1'],
+    ['SCP05', 16, 13.97, 13.2334, [-0.17282, -13.35371, -3.04545]],
+    ['SCP05T', 16, 13.97, 12.7, [0, -13.97, -6.35]],
+    ['SM1Z', 30, 42.7736, 48.508, [0, -42.7736, 24.254]],
+    ['SM1ZA', 30, 42.7736, 48.508, [0, -42.7736, 24.254]],
+    ['SP30', 16, 21.3995, 11.303, [3.70158, -18.17288, -4.14539], null, fromZ],
+    ['SRM05', 16, 12.4968, 11.0236, [0, -12.4968, -2.3368], null, fromZ],
+    ['SSP05', 16, 15.875, 11.43, [0, -15.875, 5.715]],
+  ]) {
+    add(code, { kind: 'mount', name: spacing + ' mm cage assembly', origin, rotationXYZ }, []);
+    plate(code, spacing, y, depth, thread);
+  }
+  plate('CPVM', 60, 45.73854, 11.43);
+  plate('CPVMP', 60, 45.72, 11.43);
+  plate('CPVMP2', 30, 33.401, 11.43);
+  plate('VA100C/M', 30, 20.32, 9.652, 'SM05');
+
+  // The post clamp and thumbscrew extend behind the SM1-threaded plate.
+  for (const [code, depth, origin] of [
+    ['CPTR10', 41.46612, [0, -41.529, -20.73306]],
+    ['CPTR10/M', 41.46612, [0, -41.529, -20.73306]],
+    ['CPTR20', 51.46612, [0, -41.529, -25.73306]],
+    ['CPTR20/M', 51.46612, [0, -41.529, -25.73306]],
+    ['CPTS10/M', 41.46611, [-6.7817, 26.35047, -41.331795]],
+    ['CPTS20/M', 51.46611, [-6.7817, 26.35047, -46.331795]],
+  ]) {
+    add(code, { kind: 'mount', name: 'Offset cage plate', origin, rotationXYZ: fromZ }, [
+      end('SM1', -depth / 2, 41.529),
+    ]);
+    plate(code, 30, 41.529, depth);
+  }
+
   for (const code of Object.keys({ ...mounts, ...parts })) {
     const sku = code.replace('/M', '');
     if (/^LCP(02|33)$/.test(sku)) {
