@@ -78,7 +78,9 @@
           <button id="theory" aria-label="How the physics works">?</button>
         </div>
         <div id="stage">
-          <div id="surface" aria-label="Mounting grid" tabindex="0"></div>
+          <div id="surface" aria-label="Mounting grid" tabindex="0">
+            <div id="adjustments"></div>
+          </div>
           <div id="labels"></div>
           <div id="partTip" hidden></div>
           <div id="view">
@@ -147,8 +149,8 @@
             or use the numbered selector in the inspector.
           </p>
           <p>
-            Drag empty space to orbit, scroll to zoom and right-drag to pan. Drag any part to move
-            the whole assembly. Press R to rotate it 45° or 90° for four-bolt bases.
+            Drag empty space to orbit, scroll to zoom and right-drag to pan. Drag a fixed body to move
+            the whole assembly. Drag the labeled controls to adjust the selected part. Press R to rotate it 45° or 90° for four-bolt bases.
             Use the arrow keys to move one hole, Delete to remove the assembly, and Esc to
             cancel placement or return to the room. Your layout saves in this browser.
           </p>
@@ -209,7 +211,7 @@
             Different lasers and successive feedback trips add in power.
           </p>
           <p>
-            Polarization angles run from horizontal P to vertical S. A polarizing splitter
+            Polarization angles run from horizontal P to vertical S. An unrotated polarizing splitter
             transmits P and reflects S. Wave plates add a quarter or half cycle of relative phase.
             The detector is ideal across the mount opening. The illustrated sensor and
             electronics have no effect on the reading.
@@ -218,8 +220,8 @@
             Use small beam angles about each path and align lenses and detectors nearly
             perpendicular to the beam. Finite sampling limits fine detail and weak signals.
             The model omits aberrations, coating losses, finite coherence, cavity resonances
-            and sensor noise. Red lines and the separate ray budget show a horizontal slice
-            for alignment. They can differ from the wave readings.
+            and sensor noise. Red lines and the separate ray budget sample one line across
+            the laser aperture for alignment. They can differ from the wave readings.
           </p>
         </dialog>
       </section>

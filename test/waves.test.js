@@ -195,3 +195,32 @@ test('warn on unresolved near-field structure and cap a closed mirror loop', () 
   ];
   assert.equal(simulateWaves(loop, deckBounds, 64).limited, true);
 });
+
+test('stage pitch steers the wave off the detector and roll rotates polarization', () => {
+  const cad = { codes: ['TTR001/M', 'LMR1/M'] };
+  const laser = makePart(1, 'laser', -225, 25, { width: 4, cad });
+  const detector = makePart(2, 'detector', 225, -25, { cad });
+  const power = () => measure(opticalLayout([laser, detector]))[0].power;
+  near(power(), 1, 0.001);
+  laser.cad = { ...cad, travel: [{ pitch: 2 }, null] };
+  assert.ok(power() < 0.005);
+  laser.cad = { ...cad, travel: [{ roll: 2 }, null] };
+  const [source, sensor] = opticalLayout([laser, detector]);
+  const analyzer = makePart(3, 'polarizer', 0, 0, { axis: 90, height: source.height });
+  near(measure([source, analyzer, sensor])[0].power, Math.sin((2 * Math.PI) / 180) ** 2, 1e-6);
+});
+
+test('mirror tip moves the detector spot vertically by the reflected angle', () => {
+  const laser = makePart(1, 'laser', -100, 0, { width: 4 });
+  const mirror = makePart(2, 'mirror', 0, 0, { tip: 1 });
+  const detector = makePart(3, 'detector', 0, 200, { angle: -90 });
+  const [image] = measure([laser, mirror, detector]);
+  const theta = Math.PI / 180;
+  const expected = 200 * Math.SQRT2 * Math.tan(theta);
+  let y = 0;
+  for (const [i, p] of image.pixels.entries()) {
+    y += p * ((image.size - 1) / 2 - Math.floor(i / image.size));
+  }
+  near(image.y + (y * (image.span / image.size) ** 3) / image.power, expected, 0.02);
+  near(image.power, 1, 0.001);
+});

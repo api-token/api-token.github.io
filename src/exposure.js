@@ -2,22 +2,24 @@
 // power of each source cell, including when a focus is smaller than a pixel.
 function project(beam, grid) {
   const { size, step, x, y } = grid;
-  const { field, u, v, dn, parity } = beam;
+  const { field, u, v, uu, uv, vu, vv } = beam;
   const { data, size: n, pitch } = field;
-  const width = Math.abs(pitch / (dn * step)),
-    height = Math.abs(pitch / step);
+  const width = Math.abs(pitch / step) * Math.hypot(uu, uv),
+    height = Math.abs(pitch / step) * Math.hypot(vu, vv);
   const energy = new Float64Array(size * size);
   const re = new Float64Array(size * size),
     im = new Float64Array(size * size);
   for (let i = 0, p = 0; i < n; i++) {
-    const cy = size / 2 - (v - y + (i - n / 2) * pitch) / step;
-    const top = cy - height / 2,
-      bottom = cy + height / 2;
+    const sy = (i - n / 2) * pitch;
     for (let j = 0; j < n; j++, p += 2) {
       const a = data[p],
         b = data[p + 1];
       if (a === 0 && b === 0) continue;
-      const cx = size / 2 + (u - x + ((j - n / 2) * pitch * parity) / dn) / step;
+      const sx = (j - n / 2) * pitch;
+      const cx = size / 2 + (u - x + sx * uu + sy * uv) / step;
+      const cy = size / 2 - (v - y + sx * vu + sy * vv) / step;
+      const top = cy - height / 2,
+        bottom = cy + height / 2;
       const left = cx - width / 2,
         right = cx + width / 2;
       for (let row = Math.max(0, Math.floor(top)); row < bottom && row < size; row++) {
@@ -53,12 +55,11 @@ function phase(beam, x, y) {
   const du = x - beam.u,
     dv = y - beam.v;
   const c = beam.field.curvature;
-  const h = beam.tangent / Math.hypot(1, beam.slope);
-  const v = beam.slope / Math.hypot(1, beam.slope);
+  const along = du * beam.du + dv * beam.dv;
   return {
-    path: h * du + v * dv + (c * ((du * beam.dn) ** 2 + dv * dv)) / 2,
-    dx: h + c * du * beam.dn ** 2,
-    dy: v + c * dv,
+    path: along + (c * (du * du + dv * dv - along * along)) / 2,
+    dx: beam.du + c * (du - along * beam.du),
+    dy: beam.dv + c * (dv - along * beam.dv),
   };
 }
 
@@ -72,7 +73,7 @@ function interfere(a, b, grid) {
   const im = q * t - p * u + s * v - r * w;
   if (!re && !im) return;
   const k = (2 * Math.PI) / a.field.wavelength;
-  if (Math.hypot(a.tangent - b.tangent, a.slope - b.slope) * step * 2 > a.field.wavelength) {
+  if (Math.hypot(a.du - b.du, a.dv - b.dv) * step * 2 > a.field.wavelength) {
     grid.undersampled = true;
   }
   for (let i = 0; i < pixels.length; i++) {
@@ -107,8 +108,10 @@ export function expose(beams, radius, resolution) {
     step = Math.max(
       ...beams.map((b) =>
         Math.max(
-          Math.abs(b.field.pitch / b.dn) + (2 * Math.abs(b.u - x)) / resolution,
-          Math.abs(b.field.pitch) + (2 * Math.abs(b.v - y)) / resolution,
+          Math.abs(b.field.pitch) * (Math.abs(b.uu) + Math.abs(b.uv)) +
+            (2 * Math.abs(b.u - x)) / resolution,
+          Math.abs(b.field.pitch) * (Math.abs(b.vu) + Math.abs(b.vv)) +
+            (2 * Math.abs(b.v - y)) / resolution,
         ),
       ),
     );

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { Raycaster, Vector3 } from 'three';
+import { DoubleSide, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { deckBounds } from '../src/bench/mounts.js';
 
@@ -35,6 +35,31 @@ test('the chair and sofa cushions clear the frame and each other', () => {
   }
 });
 
+test('sofa and armchair pillows clear each other, the cushions and the frame', () => {
+  const upholstery = scene.getObjectByName('Furnishings').clone();
+  upholstery.material = upholstery.material.clone();
+  upholstery.material.side = DoubleSide;
+
+  // Each ray must exit one cushion before entering another or reaching the wood.
+  function check(origin, direction, count) {
+    const ray = new Raycaster(new Vector3(...origin), new Vector3(...direction), 0, 1.4);
+    const hits = ray.intersectObject(upholstery);
+    assert.equal(hits.length, 2 * count, `cushions at ${origin}`);
+    hits.forEach(({ face }, i) => {
+      assert.equal(face.normal.dot(ray.ray.direction) < 0, i % 2 === 0, `overlap at ${origin}`);
+    });
+    assert.ok(hits.at(-1).distance <= ray.intersectObject(shell)[0].distance, `frame at ${origin}`);
+  }
+
+  // Cross both throws, then probe each end pillow toward the back, seat and arm.
+  check([4.32, 0.814, 4.45], [1, 0, 0], 3);
+  for (const [z, side] of [[4.68, 1], [2.62, -1], [-0.42, -1]]) {
+    check([4.32, 0.814, z], [1, 0, 0], 2);
+    check([4.92, 1.4, z], [0, -1, 0], 2);
+    check([4.91, 0.69, z - side * 0.4], [0, 0, side], 1);
+  }
+});
+
 test('all four curtains gather inside their brass rings', () => {
   const brass = scene.getObjectByName('Brass');
   const cloth = shell.geometry.attributes.position;
@@ -53,6 +78,40 @@ test('all four curtains gather inside their brass rings', () => {
       }
       assert.ok(extent > 0 && extent < opening, `curtain at ${x}, ${height}, ${z}`);
     }
+  }
+});
+
+test('each library cupboard has two vertical brass pulls beside the center seam', () => {
+  const brass = scene.getObjectByName('Brass');
+  for (let bay = 0; bay < 5; bay++) {
+    const seam = 2.68 - bay * 1.5;
+    for (const side of [-1, 1]) {
+      // Probe near both ends of the grip, clear of the mounting posts.
+      for (const height of [0.6, 0.75]) {
+        const origin = new Vector3(-4.9, height, seam + side * 0.049);
+        const ray = new Raycaster(origin, new Vector3(-1, 0, 0), 0, 0.13);
+        assert.ok(ray.intersectObject(brass).length, `missing pull at ${origin.toArray()}`);
+      }
+    }
+  }
+});
+
+test('the armillary cabinet has two paneled doors flanking three drawers', () => {
+  const brass = scene.getObjectByName('Brass');
+  function front(object, x, height) {
+    const ray = new Raycaster(new Vector3(x, height, 4.7), new Vector3(0, 0, 1), 0, 0.35);
+    return ray.intersectObject(object)[0]?.point.z;
+  }
+  for (const side of [-1, 1]) {
+    // The raised panel should sit just ahead of the frame across the door.
+    const door = 3.4 + side * 0.586;
+    const frame = front(shell, door, 0.83);
+    for (const offset of [-0.18, 0, 0.18]) {
+      const relief = frame - front(shell, door + offset, 0.47);
+      assert.ok(relief > 0 && relief < 0.02);
+    }
+    for (const height of [0.58, 0.73]) assert.ok(front(brass, 3.4 + side * 0.341, height));
+    for (const height of [0.199, 0.47, 0.741]) assert.ok(front(brass, 3.4 + side * 0.075, height));
   }
 });
 
@@ -108,6 +167,8 @@ test('the wall trim has a single exposed surface along the paneling and at corne
     for (const side of [-1, 1]) probe([side * 5.7, height, 4], [side, 0, 0]);
   }
   for (const side of [-1, 1]) probe([side * 5.83, 1, 5.85], [0, -1, 0]);
+  // Follow the ceiling trim above the California map from the corner to the window post.
+  for (const x of [-5.78, -4.41, -3.08]) probe([x, 4.16, -5.7], [0, 0, -1]);
 });
 
 test('both ends of the optical table have bronze and brass rails and brass studs', () => {

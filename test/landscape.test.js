@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Line3, Matrix4, PerspectiveCamera, Raycaster, Scene, Texture, Vector3 } from 'three';
+import { firVariants, plantFirs } from '../src/firs.js';
 import { installLandscape } from '../src/landscape.js';
 
 function fixture() {
@@ -54,9 +55,26 @@ test('terrain clears the floor and the far forest uses a single instanced mesh',
       assert.ok(position.getY(i) < 0);
     }
   }
-  const woods = scene.getObjectByName('Far forest');
+  const batches = scene.getObjectsByProperty('name', 'Far forest');
+  assert.equal(batches.length, 1);
+  const [woods] = batches;
   assert.ok(woods.isInstancedMesh && woods.count > 1000);
   assert.equal(woods.geometry.index.count, 6);
+});
+
+test('the far shore scatters individual firs from across the atlas', () => {
+  const woods = scene.getObjectByName('Far forest');
+  const matrix = new Matrix4();
+  const scale = new Vector3();
+  const tiles = new Set();
+  for (let i = 0; i < woods.count; i++) {
+    woods.getMatrixAt(i, matrix);
+    scale.setFromMatrixScale(matrix);
+    assert.ok(scale.x < scale.y);
+    tiles.add(woods.geometry.attributes.firTile.getX(i));
+  }
+  assert.ok(tiles.size > 1);
+  assert.deepEqual(tiles, new Set(Array.from({ length: firVariants }, (_, i) => i)));
 });
 
 test('the shallow water follows the terrain on both sides of the lake', () => {
@@ -109,7 +127,7 @@ test('the two window views have a gentle beach and no abrupt shoulder', () => {
   }
 });
 
-test('near pines and far grove centers clear the nearest waterline by five metres', () => {
+test('every near and far trunk clears the nearest waterline by five metres', () => {
   const shore = scene.getObjectByName('Shore').geometry;
   const level = scene.getObjectByName('Lake').position.y;
   const edges = [];
@@ -142,6 +160,33 @@ test('near pines and far grove centers clear the nearest waterline by five metre
       );
     }
   }
+});
+
+test('equal-height firs have distinct crowns wrapping all the way around their trunks', () => {
+  const grove = new Scene();
+  const trees = [-10, 10].map((x) => ({ x, y: 0, z: 0, h: 6 }));
+  let seed = 19;
+  plantFirs(grove, trees, new Texture(), () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  });
+
+  // Measure the permanent silhouette in twelve directions, without the close-up shoots.
+  const profiles = trees.map(({ x }) => {
+    const radius = Array(12).fill(0);
+    for (const mesh of grove.getObjectsByProperty('name', 'Fir boughs')) {
+      const { position } = mesh.geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        const dx = position.getX(i) - x, dz = position.getZ(i);
+        if (Math.abs(dx) > 4) continue;
+        const sector = Math.floor((Math.atan2(dz, dx) / Math.PI + 1) * 6) % 12;
+        radius[sector] = Math.max(radius[sector], Math.hypot(dx, dz));
+      }
+    }
+    assert.ok(radius.every((r) => r > 0.6));
+    return radius;
+  });
+  assert.notDeepEqual(profiles[0], profiles[1]);
 });
 
 test('a walk from the entrance to the window adds detail to the nearest trees', () => {

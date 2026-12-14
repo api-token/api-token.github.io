@@ -251,6 +251,29 @@
 #surface:active {
   cursor: grabbing;
 }
+#adjustments {
+  position: absolute;
+  bottom: 52px;
+  inset-inline: 8px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+#editor #adjustments button {
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  background: #14161df2;
+  color: #ffbc91;
+  font-size: 13px;
+  padding: 6px 9px;
+}
+#editor #adjustments button:hover {
+  border-color: var(--accent);
+}
 #partTip {
   position: absolute;
   pointer-events: none;

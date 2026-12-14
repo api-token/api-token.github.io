@@ -1,10 +1,23 @@
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { firVariants, plantFirs } from './firs.js';
 
 const lakeLevel = -3.2;
 const nearSetback = 5.5;
+const gravel = new THREE.Color(0x586b83);
+const contactSpan = 56;
+const rockStretch = 1.42;
+const rockYaw = (x) => x * 3;
 const noise = new ImprovedNoise();
 const { sin, cos, hypot, PI } = Math;
+
+function randomSequence(seed) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+}
 
 // Keep the same equirectangular orientation as the room bake. Drawing the sky
 // last avoids both shading the room and converting the image to six 2K faces.
@@ -101,10 +114,10 @@ function terrain(soil, detail, random) {
   const rings = [];
   const yAt = (index) => vertices[index * 3 + 1];
   const snow = new THREE.Color(0x9faed0);
-  const gravel = new THREE.Color(0x586b83);
   const amber = new THREE.Color(0xffb779);
   const color = new THREE.Color();
-  for (let r = 5.7, step; r < 102; r += step) {
+  const outerLimit = 102;
+  for (let r = 5.7, step; r < outerLimit; r += step) {
     step = r < 29 ? 0.5 : r < 41 ? 4 : r < 84 ? 1.6 : 3;
     const area = (2 * PI * r * step) / segments;
     const near = r < 32;
@@ -134,7 +147,7 @@ function terrain(soil, detail, random) {
           if (Math.max(Math.abs(x), Math.abs(z)) > 6 + size * 1.5) stones.push({ x, y, z, size });
         }
       } else if (inland > 7 && random() < area * 0.105) {
-        trees.push({ x, y, z, h: 2.1 + random() ** 2 * 4.3 });
+        trees.push({ x, y, z, h: 2.1 + random() ** 2 * 4.3, outer: r + step >= outerLimit });
       }
 
       const cover = THREE.MathUtils.clamp(
@@ -168,11 +181,11 @@ function terrain(soil, detail, random) {
     }
   }
   const cobbles = scatterCobbles(vertices, random);
-  // Bake soft contact shadows into the foreground once, without a shadow map.
-  for (const { x, z, h, size } of [...trees, ...stones, ...cobbles]) {
+  // The terrain vertices are close enough for the broad shadows under the firs.
+  for (const { x, z, h } of trees) {
     const center = hypot(x, z);
     if (center > 25) continue;
-    const radius = size ? Math.max(0.36, size * 1.8) : h * 0.48;
+    const radius = h * 0.48;
     for (const { r, row } of rings) {
       if (Math.abs(r - center) > radius) continue;
       for (let i = row * 3; i < (row + segments) * 3; i += 3) {
@@ -193,16 +206,53 @@ function terrain(soil, detail, random) {
   const water = new THREE.BufferGeometry();
   water.setAttribute('position', geometry.attributes.position);
   water.setIndex(submerged);
-  const ground = new THREE.Mesh(geometry, groundMaterial(soil, detail));
+  const contact = rockContacts([...stones, ...cobbles]);
+  const ground = new THREE.Mesh(geometry, groundMaterial(soil, detail, contact));
   return { ground, water, trees, stones, cobbles };
 }
 
-function groundMaterial(soil, detail) {
+function rockContacts(stones) {
+  const width = 1024;
+  const pixels = new Uint8Array(width * width);
+  const scale = width / contactSpan;
+  for (const { x, z, size } of stones) {
+    if (hypot(x, z) >= contactSpan / 2) continue;
+    const cx = x * scale + width / 2 - 0.5;
+    const cz = z * scale + width / 2 - 0.5;
+    const radius = size * scale;
+    const extent = radius * rockStretch * 1.55;
+    const c = cos(rockYaw(x)), s = sin(rockYaw(x));
+    // Rotate texel centers back into the rock's elliptical footprint.
+    for (let j = Math.max(0, Math.ceil(cz - extent)); j <= Math.min(width - 1, cz + extent); j++) {
+      for (let i = Math.max(0, Math.ceil(cx - extent)); i <= Math.min(width - 1, cx + extent); i++) {
+        const u = (i - cx) * c - (j - cz) * s;
+        const v = (i - cx) * s + (j - cz) * c;
+        const distance = hypot(u, v / rockStretch) / radius;
+        const shade = 1 - THREE.MathUtils.smoothstep(distance, 0.65, 1.55);
+        const index = j * width + i;
+        pixels[index] = Math.max(pixels[index], 255 * shade);
+      }
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, width, width, THREE.RedFormat);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function groundMaterial(soil, detail, contact) {
   // Restrict the pine litter to the high ground beside the lab. The entire
   // shoreline uses neutral stone grain, including the shadows under trees.
   return new THREE.ShaderMaterial({
     vertexColors: true,
-    uniforms: { soil: { value: soil }, detail: { value: detail }, level: { value: lakeLevel } },
+    uniforms: {
+      soil: { value: soil },
+      detail: { value: detail },
+      level: { value: lakeLevel },
+      contact: { value: contact },
+    },
     vertexShader: `
       varying vec3 point;
       varying vec3 tint;
@@ -215,6 +265,7 @@ function groundMaterial(soil, detail) {
     fragmentShader: `
       uniform sampler2D soil;
       uniform sampler2D detail;
+      uniform sampler2D contact;
       uniform float level;
       varying vec3 point;
       varying vec3 tint;
@@ -224,7 +275,8 @@ function groundMaterial(soil, detail) {
         float grain = texture2D(detail, point.xz * .58).r;
         vec3 surface = mix(vec3(grain), texture2D(soil, point.xz * .2).rgb, upland);
         float wet = 1. - smoothstep(.01, .13, height + .18 * (grain - .63));
-        gl_FragColor = vec4(tint * surface * (1. - .62 * wet), 1.);
+        float shadow = texture2D(contact, point.xz / ${contactSpan}. + .5).r;
+        gl_FragColor = vec4(tint * surface * (1. - .62 * wet) * (1. - .82 * shadow), 1.);
         #include <colorspace_fragment>
       }
     `,
@@ -235,7 +287,7 @@ function lake(sky, detail, geometry) {
   // Ripple the reflected view direction in world space. Only the distant
   // skyline is sampled, so the water needs no render target or second pass.
   const material = new THREE.ShaderMaterial({
-    uniforms: { sky: { value: sky }, detail: { value: detail } },
+    uniforms: { sky: { value: sky }, detail: { value: detail }, time: { value: 0 } },
     vertexShader: `
       varying vec3 world;
       varying float depth;
@@ -249,13 +301,14 @@ function lake(sky, detail, geometry) {
       #include <common>
       uniform sampler2D sky;
       uniform sampler2D detail;
+      uniform float time;
       varying vec3 world;
       varying float depth;
       void main() {
         vec3 ray = normalize(world - cameraPosition);
         vec2 p = world.xz;
-        float wave = texture2D(detail, p * vec2(.081, .49)).r - .63;
-        float chop = texture2D(detail, p * vec2(.44, .089)).r - .63;
+        float wave = texture2D(detail, p * vec2(.081, .49) + time * vec2(.003, .012)).r - .63;
+        float chop = texture2D(detail, p * vec2(.44, .089) + time * vec2(-.008, .002)).r - .63;
         vec3 reflected = reflect(ray, normalize(vec3(.082 * chop, 1., .096 * wave)));
         vec2 uv = equirectUv(reflected);
         // Bring the panorama's fir silhouettes into the far bank reflection.
@@ -277,36 +330,93 @@ function lake(sky, detail, geometry) {
   return water;
 }
 
-function rocks(stones, detail, shore = false) {
-  const geometry = new THREE.IcosahedronGeometry(1, shore ? 0 : 1);
-  const { position, normal } = geometry.attributes;
-  const colors = [];
-  const shade = new THREE.Color();
-  for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i);
-    const light = 0.65 + normal.getY(i) * 0.35 - normal.getZ(i) * 0.25;
-    position.setY(i, y + 0.16 * sin(5 * position.getX(i) + position.getZ(i)));
-    const stone = y > 0.2 ? 0x8597b6 : 0x263852;
-    shade
-      .set(shore ? stone : y > 0.65 ? 0x98add0 : 0x25324a)
-      .multiplyScalar(light)
-      .toArray(colors, i * 3);
+function lakeBreeze(water) {
+  water.renderOrder = 1;
+  let gl, query;
+  let visible = false; // null while the GPU result is pending
+  water.onBeforeRender = (renderer) => {
+    if (visible) return;
+    gl = renderer.getContext();
+    query ??= gl.createQuery();
+    if (!query) return;
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED, query);
+    visible = null;
+  };
+  water.onAfterRender = () => {
+    if (visible === null) gl.endQuery(gl.ANY_SAMPLES_PASSED);
+  };
+
+  function advance(dt) {
+    if (visible === null && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+      visible = gl.getQueryParameter(query, gl.QUERY_RESULT);
+    }
+    if (visible) water.material.uniforms.time.value += dt;
+    return visible;
   }
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const mesh = new THREE.InstancedMesh(
-    geometry,
-    new THREE.MeshBasicMaterial({ vertexColors: true, map: detail }),
-    stones.length,
-  );
+
+  // Three skips onBeforeRender for culled meshes.
+  return () => {
+    visible = false;
+    return advance;
+  };
+}
+
+function rocks(stones, detail, shore = false) {
+  // Weld the UV seams before averaging the deformed faces. Project the
+  // grain in world space so it keeps the same scale as the gravel.
+  const shape = new THREE.IcosahedronGeometry(1, shore ? 1 : 2);
+  shape.deleteAttribute('uv');
+  shape.deleteAttribute('normal');
+  const geometry = mergeVertices(shape);
+  const { position } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const ripple = sin(5 * position.getX(i) + position.getZ(i));
+    position.setY(i, position.getY(i) + 0.16 * ripple);
+  }
+  geometry.computeVertexNormals();
+  const material = new THREE.ShaderMaterial({
+    uniforms: { detail: { value: detail } },
+    vertexShader: `
+      varying vec3 world;
+      varying vec3 outward;
+      varying vec3 tint;
+      void main() {
+        mat4 transform = modelMatrix * instanceMatrix;
+        world = (transform * vec4(position, 1.)).xyz;
+        outward = transpose(inverse(mat3(transform))) * normal;
+        tint = instanceColor * (.45 + .55 * smoothstep(-.15, .48, position.y));
+        gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D detail;
+      varying vec3 world;
+      varying vec3 outward;
+      varying vec3 tint;
+      void main() {
+        vec3 n = normalize(outward);
+        vec3 p = world * .58;
+        vec3 grain = vec3(texture2D(detail, p.zy).r, texture2D(detail, p.xz).r, texture2D(detail, p.xy).r);
+        // Moon center in the twilight panorama, pixel (1250, 925) in tools/horizon.py.
+        float moon = max(0., dot(n, vec3(.336, .151, -.931)));
+        float sky = .16 + .92 * smoothstep(-.28, 1., n.y);
+        gl_FragColor = vec4(tint * dot(grain, n * n) * (sky + 1.15 * moon), 1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const mesh = new THREE.InstancedMesh(geometry, material, stones.length);
+  const shade = new THREE.Color();
   const rock = new THREE.Object3D();
   stones.forEach(({ x, y, z, size }, i) => {
     rock.position.set(x, y, z);
     const flatness = shore ? 0.45 + 0.32 * Math.abs(sin(x + z)) : 0.77;
-    rock.scale.set(size, size * flatness, size * 1.42);
-    rock.rotation.y = x * 3;
+    rock.scale.set(size, size * flatness, size * rockStretch);
+    rock.rotation.y = rockYaw(x);
     rock.updateMatrix();
     mesh.setMatrixAt(i, rock.matrix);
-    if (shore) mesh.setColorAt(i, shade.setScalar(0.36 + 0.52 * Math.abs(cos(x * z))));
+    const brightness = shore ? 0.72 + 0.45 * Math.abs(cos(x * z)) : 1.45;
+    mesh.setColorAt(i, shade.copy(gravel).multiplyScalar(brightness));
   });
   return mesh;
 }
@@ -334,85 +444,66 @@ function scatterCobbles(vertices, random) {
   return stones;
 }
 
-function forest(group, map, grove, trees, random) {
+function forest(group, bough, grove, trees, random) {
   const material = new THREE.MeshBasicMaterial({
-    map,
+    map: grove,
     alphaTest: 0.21,
     alphaToCoverage: true,
     side: THREE.DoubleSide,
   });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'attribute float firTile;\n' + shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+       vMapUv.x = (vMapUv.x + firTile) / ${firVariants}.0;`,
+    );
+  };
   const plane = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const crossed = plane
-    .clone()
-    .rotateY(PI / 2)
-    .scale(1, 1, 0.8);
-  const stands = Array.from({ length: 8 }, () => []);
-  const farMaterial = material.clone();
-  farMaterial.map = grove;
   const near = trees.filter((t) => hypot(t.x, t.z) < 32);
   const far = trees.filter((t) => hypot(t.x, t.z) >= 32);
-  const pines = new THREE.InstancedMesh(plane, material, near.length);
-  const woods = new THREE.InstancedMesh(plane, farMaterial, far.length);
+  const perGrove = 5;
+  const woods = new THREE.InstancedMesh(plane, material, far.length * perGrove);
+  const tile = new THREE.InstancedBufferAttribute(new Float32Array(woods.count), 1);
+  plane.setAttribute('firTile', tile);
   const tree = new THREE.Object3D();
-  near.forEach(({ x, y, z, h }, i) => {
-    tree.position.set(x, y - 0.11, z);
-    tree.rotation.y = Math.atan2(x, z) + (random() - 0.5) * 0.54;
-    tree.scale.set(h * (0.34 + random() * 0.22), h, h * 0.52);
-    tree.updateMatrix();
-    const bearing = (Math.atan2(z, x) + PI) / (2 * PI);
-    pines.setMatrixAt(i, tree.matrix);
-    if (hypot(x, z) < 20)
-      stands[Math.floor(bearing * stands.length) % stands.length].push(tree.matrix.clone());
-  });
-  // Bury the outer trunks on sloping banks. Alternating the facing and
-  // width breaks up the repeated silhouette of each seven-tree cluster.
   const shade = new THREE.Color();
-  far.forEach(({ x, y, z, h }, i) => {
-    const size = h * 1.14 + 1.12;
-    tree.position.set(x, y - 0.85, z);
-    tree.rotation.y = Math.atan2(x, z) + (i % 2) * PI;
-    tree.scale.set(size * (1.05 + random() * 0.56), size, 1);
-    tree.updateMatrix();
-    woods.setMatrixAt(i, tree.matrix);
-    woods.setColorAt(i, shade.setScalar(0.5 + 0.6 * THREE.MathUtils.smoothstep(hypot(x, z), 48, 96)));
-  });
-  pines.name = 'Near forest';
-  woods.name = 'Far forest';
-  group.add(pines, woods);
-
-  // Keep one silhouette at every distance. Only nearby stands need a second
-  // crossed layer. Hysteresis prevents repeated switches near the threshold.
-  for (const stand of stands) {
-    if (!stand.length) continue;
-    const branches = new THREE.InstancedMesh(crossed, material, stand.length);
-    stand.forEach((matrix, i) => branches.setMatrixAt(i, matrix));
-    branches.computeBoundingSphere();
-    const lod = new THREE.LOD();
-    lod.position.copy(branches.boundingSphere.center);
-    branches.position.copy(lod.position).negate();
-    lod.addLevel(branches, 0);
-    lod.addLevel(new THREE.Group(), 14, 0.1);
-    group.add(lod);
+  const scatter = randomSequence(563);
+  let i = 0;
+  for (const { x, y, z, h, outer } of far) {
+    const maxOffset = 1.3 + random() * 0.7;
+    const light = 0.36 + 0.32 * THREE.MathUtils.smoothstep(hypot(x, z), 48, 96);
+    for (let j = 0; j < perGrove; j++, i++) {
+      const angle = outer ? Math.atan2(-z, -x) + (scatter() - 0.5) * 3 : scatter() * 2 * PI;
+      const offset = maxOffset * Math.sqrt(scatter());
+      const size = (h * 1.14 + 1.12) * (j === 0 ? 1 : 0.48 + scatter() * 0.47);
+      tree.position.set(x + cos(angle) * offset, y - 0.85, z + sin(angle) * offset);
+      tree.rotation.y = Math.atan2(x, z) + (scatter() < 0.5 ? PI : 0);
+      tree.scale.set(size * (0.51 + scatter() * 0.18), size, 1);
+      tree.updateMatrix();
+      woods.setMatrixAt(i, tree.matrix);
+      woods.setColorAt(i, shade.setScalar(light * (0.7 + scatter() * 0.6)));
+      tile.setX(i, Math.floor(scatter() * firVariants));
+    }
   }
+  woods.name = 'Far forest';
+  group.add(woods);
+  plantFirs(group, near, bough, random);
 }
 
-function createLandscape(sky, [fir, detail, grove, soil]) {
+function createLandscape(sky, [bough, detail, grove, soil]) {
   const group = new THREE.Group();
   group.renderOrder = 1;
-  fir.colorSpace = grove.colorSpace = THREE.SRGBColorSpace;
+  bough.colorSpace = grove.colorSpace = THREE.SRGBColorSpace;
   soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
-  let seed = 79;
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
+  const random = randomSequence(79);
   const { ground, water, trees, stones, cobbles } = terrain(soil, detail, random);
   ground.name = 'Shore';
-  group.add(ground, rocks(stones, detail), lake(sky, detail, water));
-  forest(group, fir, grove, trees, random);
+  const surface = lake(sky, detail, water);
+  group.add(ground, rocks(stones, detail), surface);
+  forest(group, bough, grove, trees, random);
   group.add(rocks(cobbles, detail, true));
-  return group;
+  return { group, resetLakeVisibility: lakeBreeze(surface) };
 }
 
 // The only openings in tools/observatory.py are the north and east windows.
@@ -440,20 +531,22 @@ export function installLandscape(scene, sky, textures, invalidate) {
   scene.add(outside);
 
   let started = false;
+  let landscape;
   return (camera) => {
     outside.visible = seesWindows(camera);
     if (!outside.visible) return;
     dome.position.copy(camera.position);
-    if (started) return;
+    if (started) return landscape?.resetLakeVisibility();
     started = true;
     Promise.all([
-      textures.loadAsync('/models/fir.webp'),
+      textures.loadAsync('/models/bough.webp'),
       textures.loadAsync('/models/scree.webp'),
       textures.loadAsync('/models/grove.webp'),
       textures.loadAsync('/models/ground.webp'),
     ])
       .then((maps) => {
-        outside.add(createLandscape(sky, maps));
+        landscape = createLandscape(sky, maps);
+        outside.add(landscape.group);
         invalidate();
       })
       .catch((error) => console.warn('Using the twilight panorama only', error));
