@@ -328,12 +328,18 @@ def bench():
     slab(green, 0.05, 0.05, 0.71, 4.62, 2.25, 0.09)
     slab(walnut, 0.05, 0.05, 0.85, 4.79, 2.39, 0.2)
     block(steel, (0.05, 0.05, 0.966), (4.8, 2.4, 0.078), 0.016)
-    for y in (-1.15, 1.25):
-        block(bronze, (0.05, y, 0.758), (4.79, 0.018, 0.026))
-        block(brass, (0.05, y, 0.916), (4.79, 0.016, 0.009))
+    for side in (-1, 1):
+        x, y = 0.05 + side * 2.4, 0.05 + side * 1.2
+        # Run the long rails through the corners and fit the end rails between them.
+        for mat, z, depth, height in [(bronze, 0.758, 0.018, 0.026), (brass, 0.916, 0.016, 0.009)]:
+            block(mat, (0.05, y, z), (4.8 + depth, depth, height))
+            block(mat, (x, 0.05, z), (depth, 2.4 - depth, height))
         for i in range(15):
-            x = i * 0.33 - 2.26
-            shaft(brass, (x, y - 0.009, 0.84), (x, y + 0.009, 0.84), 0.012, 8)
+            along = 0.05 + (i - 7) * 0.33
+            shaft(brass, (along, y - 0.009, 0.84), (along, y + 0.009, 0.84), 0.012, 8)
+        for i in range(8):
+            along = 0.05 + (i - 3.5) * 0.32
+            shaft(brass, (x - 0.009, along, 0.84), (x + 0.009, along, 0.84), 0.012, 8)
     bm = mesh(rubber)
     for i in range(48):
         for j in range(24):
@@ -453,9 +459,12 @@ def plant(x, y, z, scale=1, pot=clay):
             prev = row
 
 
-def books(x, y, z, count, angle=0):
-    for _ in range(count):
+def books(x, y, z, count, angle=0, *, covers=None):
+    for i in range(count):
+        # Keep the seeded angles and wood grain unchanged for hand-picked covers.
         m = rng.choice([green, rust, gold, velvet, graphite, clay])
+        if covers is not None:
+            m = covers[i]
         a = angle + rng.uniform(-0.19, 0.19)
 
         # Work in the book's frame, with the spine along the near (-Y) edge.
@@ -642,7 +651,7 @@ def lounge():
         post(bronze, 5.42, y, 3.96, 0.32, 0.102)
         post(opal, 5.42, y, 3.955, 0.012, 0.095)
         light((5.3, y, 3.93), (5.83, y, 2.3), 32, honey, 0.36)
-    for x, y in ((3.64, -3.79), (4.66, 1.48)):
+    for x, y, covers in ((3.64, -3.79, (rust, velvet)), (4.66, 1.48, (velvet, gold))):
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
@@ -651,7 +660,7 @@ def lounge():
             shaft(walnut, foot, top, 0.031, 12, 0.047)
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
-        books(x + 0.096, y + 0.155, 0.58, 2, -pi / 2)
+        books(x + 0.096, y + 0.155, 0.58, len(covers), -pi / 2, covers=covers)
         mug(x - 0.13, y - 0.138, 0.58)
 
 
