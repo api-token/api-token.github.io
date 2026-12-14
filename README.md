@@ -10,7 +10,9 @@ Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fi
 
 ### Place Thorlabs hardware
 
-Open **Thorlabs parts** in the breadboard inspector. Search the local catalog by SKU or description, choose a model and click a position on the board. **Inspect in 3D** centers the camera on the selection. Drag to orbit and choose **Fit** to see the whole board again. **Mounted Mach–Zehnder** loads two KM100 mirror mounts and three LMR1/M mounts for plate splitters and a phase shifter. Each sits on a PH40/M holder and TR30/M post. **Undo** restores the previous experiment.
+Open **Thorlabs parts** in the breadboard inspector. Search the local catalog by SKU or description. Select a result to see its 3D model and overall dimensions in millimeters. Drag to rotate, scroll or pinch to zoom, and choose **Fit** to reset the view. Larger models may skip the thumbnail or offer **Load large preview**.
+
+Choose **Place on board** or the **+** beside a result, then click a position on the board. From the search field, use the up and down arrows to preview results and Enter to start placement. **Inspect in 3D** centers the camera on the selection. Drag to orbit and choose **Fit** to see the whole board again. **Mounted Mach–Zehnder** loads two KM100 mirror mounts and three LMR1/M mounts for plate splitters and a phase shifter. Each sits on a PH40/M holder and TR30/M post. **Undo** restores the previous experiment.
 
 - Select an existing mirror and choose **Fit KM100 mount**, or use **Fit LMR1/M mount** on a lens, plate, polarizer or splitter. These shortcuts preserve the optical settings and set the axis to the 76 mm beam height.
 - To build a stack manually, place PH40/M, then use **Attach component** to add TR30/M followed by LMR1/M. Set **Insertion** to 16.098 mm and choose a lens insert. Adjust insertion to see the beam clip as the mount moves off axis. The supported PH, TR, MS1 and LMR combinations use the central connection and a common rotation. A stack moves and copies as one item.

@@ -579,8 +579,8 @@
   font-size: 12px;
 }
 #partsDialog {
-  width: min(540px, 94vw);
-  max-height: 88dvh;
+  width: min(950px, 95vw);
+  max-height: 94dvh;
   box-sizing: border-box;
   background: #11151b;
   color: #edf1f5;
@@ -594,16 +594,20 @@
 #partsDialog form {
   float: right;
 }
+#partsDialog h2 {
+  display: inline-block;
+  margin: 4px 12px 16px 0;
+}
 .sourceRow,
-#quickParts:not([hidden]) {
-  display: flex;
+#quickParts:has(button:not([hidden])) {
+  display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .sourceRow {
   color: var(--soft);
-  margin-bottom: 10px;
+  font-size: 13px;
 }
 #partsDialog #chooseParts {
   font-size: 12px;
@@ -618,7 +622,7 @@
   border-radius: 6px;
   outline-color: var(--accent);
 }
-#quickParts:not([hidden]) {
+#quickParts:has(button:not([hidden])) {
   margin-top: 12px;
 }
 #quickParts button {
@@ -626,42 +630,206 @@
   font-size: 12px;
   padding-inline: 9px;
 }
-#partsDialog button[hidden] {
+#partsDialog button[hidden],
+#partMessage:empty {
   display: none;
 }
-#partMessage {
-  font-size: 13px;
+#partBrowser:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+  height: clamp(340px, 56dvh, 490px);
 }
 #partResults {
-  max-height: 45dvh;
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
-#partResults button {
+.partRow {
   display: flex;
-  width: 100%;
+  align-items: center;
+  padding-right: 6px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--line);
+  border-radius: 6px;
+}
+.partRow:has(.partOption[aria-pressed='true']) {
+  background: #212831;
+  border-color: #576675;
+}
+#partResults button.partOption {
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
+  line-height: 1.4;
   text-align: left;
-  line-height: 1.5;
   white-space: normal;
+  overflow-wrap: anywhere;
+  gap: 12px;
   justify-content: start;
-  align-items: baseline;
-  gap: 10px;
-  border: 0;
-  border-top: 1px solid var(--line);
-  padding: 12px 6px;
+  padding: 9px;
+  border: none;
   background: none;
-  border-radius: 0;
+  color: #d4dbe3;
+  backdrop-filter: none;
+}
+#partResults button:focus-visible {
+  outline-offset: -2px;
+}
+#partResults .partOption:hover {
+  color: white;
+  background: #ffffff08;
 }
 #partResults b {
-  flex: 0 0 26%;
-  font: 13px monospace;
+  font: 14px monospace;
+  display: block;
+  margin-bottom: 4px;
   color: #8df8e1;
+}
+#partResults .addPart {
+  padding: 0;
+  width: 34px;
+  min-height: 34px;
+  font-size: 20px;
+}
+#partResults canvas {
+  position: static;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  background: #0c1118;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+#partPreview {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-width: 0;
+  gap: 12px;
+}
+#previewStage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #263140, #0a1017);
+}
+#partCanvas {
+  position: absolute;
+}
+#previewState,
+#partsDialog #loadPreview {
+  position: relative;
+  grid-area: 1/1;
+}
+#previewState {
+  color: var(--soft);
+  font-size: 13px;
+  padding: 10px;
+  pointer-events: none;
+  text-align: center;
+}
+#previewStage:has(#resetPreview:not([hidden]))::after {
+  content: 'Drag to rotate · Scroll to zoom';
+  position: absolute;
+  bottom: 10px;
+  color: var(--soft);
+  font-size: 12px;
+  pointer-events: none;
+}
+#partsDialog #resetPreview {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 28px;
+}
+#previewInfo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font: 13px monospace;
+  color: var(--soft);
+}
+#previewCode {
+  color: #8df8e1;
+  font-size: 16px;
   overflow-wrap: anywhere;
 }
-#partResults button:hover,
-#partResults button:focus {
-  background: #21262e;
+#partsDialog #placePreview {
+  background: var(--accent);
+  color: #190e0b;
+  font-weight: 600;
+  padding: 10px;
+}
+#partsDialog #placePreview:hover {
+  background: #ff947e;
+}
+@media (any-pointer: coarse) {
+  #previewStage:has(#resetPreview:not([hidden]))::after {
+    content: 'Drag to rotate · Pinch to zoom';
+  }
+}
+@media (max-width: 710px) {
+  #partsDialog {
+    padding: 12px;
+  }
+  #partsDialog h2 {
+    margin-bottom: 6px;
+  }
+  .sourceRow {
+    margin-bottom: 10px;
+  }
+  #quickParts:has(button:not([hidden])) {
+    gap: 4px;
+    margin-top: 8px;
+  }
+  #quickParts button {
+    min-height: 30px;
+    padding: 4px 6px;
+  }
+  #partBrowser:not([hidden]) {
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(140px, 1fr);
+    height: clamp(350px, 94dvh - 235px, 600px);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  #partPreview {
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: clamp(140px, 26dvh, 240px) auto;
+    gap: 8px;
+  }
+  #previewStage {
+    grid-column: 1/-1;
+  }
+  #previewInfo {
+    display: grid;
+    font-size: 11px;
+  }
+  #previewCode {
+    font-size: 14px;
+  }
+  #partsDialog #placePreview {
+    font-size: 13px;
+    padding: 7px;
+  }
+  #partResults button.partOption {
+    font-size: 12px;
+    padding: 6px;
+  }
+  #partResults canvas {
+    width: 48px;
+    height: 48px;
+  }
 }
 #mountPanel:not(:empty) {
   display: grid;

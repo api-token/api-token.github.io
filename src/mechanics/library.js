@@ -3,15 +3,22 @@ import { decodeModel } from './cad.js';
 export const catalog = new Map();
 export const library = new EventTarget();
 
-export async function readModel(code, options) {
+export async function readModel(code, options = {}) {
   const entry = catalog.get(code);
   if (!entry) throw Error('Choose the models folder containing ' + code + '.');
+  const { signal, maxBytes = Infinity } = options;
   let file = entry.file;
   if (!file) {
-    const response = await fetch('/__optomech/model?code=' + encodeURIComponent(code));
+    const response = await fetch('/__optomech/model?code=' + encodeURIComponent(code), { signal });
     if (!response.ok) throw Error('Could not load ' + code + '.');
+    if (Number(response.headers.get('content-length')) > maxBytes) {
+      await response.body?.cancel();
+      return null;
+    }
     file = await response.blob();
   }
+  if (file.size > maxBytes) return null;
+  signal?.throwIfAborted();
   const model = await decodeModel(file, options);
   if (model.info.code !== code) throw Error('Mismatched part number for ' + code + '.');
   return model;

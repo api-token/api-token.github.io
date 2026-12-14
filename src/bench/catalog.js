@@ -2,6 +2,7 @@ import { catalog, library, readModel } from '../mechanics/library.js';
 import { datum, faceBores } from '../mechanics/cad.js';
 import { mounts, kit, inserts, faces, connection, stack, beamHeight } from './mounts.js';
 import { makePart, parts, mountedInterferometer } from './layout.js';
+import { createPreview } from './preview.js';
 
 const $ = (id) => document.getElementById(id);
 const featured = [
@@ -22,6 +23,29 @@ const available = (cad) => cad.codes.every((c) => catalog.has(c));
 export function createCatalog(models, refresh, place, replace, demo) {
   const dialog = $('partsDialog');
   const field = $('partQuery');
+  const preview = createPreview(models);
+  const rows = $('partResults');
+  dialog.addEventListener('close', preview.clear);
+
+  function addPart(code) {
+    dialog.close();
+    place('hardware', { codes: [code] });
+  }
+  $('placePreview').onclick = () => addPart($('previewCode').textContent);
+  field.onkeydown = (event) => {
+    const current = rows.querySelector('[aria-pressed="true"]');
+    if (!current || event.isComposing) return;
+    if (event.key === 'Enter') return addPart(current.dataset.code);
+    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const row = current.parentElement;
+    const next = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+    const button = next?.querySelector('.partOption');
+    if (button) {
+      preview.select(button);
+      button.scrollIntoView({ block: 'nearest' });
+    }
+  };
   const pending = new Map();
   const errors = new Map();
   function sync(layout) {
@@ -33,7 +57,7 @@ export function createCatalog(models, refresh, place, replace, demo) {
     }
     for (const code of needed) {
       if (!catalog.has(code) || models.has(code) || errors.has(code) || pending.has(code)) continue;
-      const job = readModel(code, { flat: true });
+      const job = Promise.resolve(preview.take(code) ?? readModel(code, { flat: true }));
       pending.set(code, job);
       job
         .then((model) => {
@@ -63,7 +87,7 @@ export function createCatalog(models, refresh, place, replace, demo) {
 
   function search() {
     const query = field.value.trim().toUpperCase();
-    const rows = $('partResults');
+    preview.clear();
     const codes = [...catalog.keys()];
     const matches = query
       ? codes.filter(
@@ -74,22 +98,38 @@ export function createCatalog(models, refresh, place, replace, demo) {
       ? matches.filter((c) => c.toUpperCase().startsWith(query))
       : featured.filter((c) => catalog.has(c));
     const ordered = new Set([...first, ...matches]);
-    $('partCount').textContent = matches.length.toLocaleString('en-US') + ' models';
+    $('partCount').textContent =
+      matches.length.toLocaleString('en-US') + (matches.length === 1 ? ' model' : ' models');
     rows.replaceChildren();
     const list = [...ordered];
     let offset = 0;
     function more() {
       for (const code of list.slice(offset, offset + 40)) {
+        const row = document.createElement('div');
+        row.className = 'partRow';
         const b = document.createElement('button');
-        b.type = 'button';
+        b.className = 'partOption';
+        b.dataset.code = code;
+        b.setAttribute('aria-pressed', 'false');
+        const image = document.createElement('canvas');
+        image.width = image.height = 112;
+        image.dataset.code = code;
+        image.setAttribute('aria-hidden', 'true');
+        const text = document.createElement('span');
         const sku = document.createElement('b');
         sku.textContent = code;
-        b.append(sku, name(code));
-        b.onclick = () => {
-          dialog.close();
-          place('hardware', { codes: [code] });
-        };
-        rows.append(b);
+        text.append(sku, name(code));
+        b.append(image, text);
+        b.onclick = () => preview.select(b);
+        const add = document.createElement('button');
+        add.className = 'addPart';
+        add.textContent = '+';
+        add.title = 'Place ' + code + ' on board';
+        add.setAttribute('aria-label', add.title);
+        add.onclick = () => addPart(code);
+        row.append(b, add);
+        rows.append(row);
+        preview.watch(image);
       }
       offset += 40;
       if (offset < list.length) {
@@ -102,13 +142,15 @@ export function createCatalog(models, refresh, place, replace, demo) {
         rows.append(b);
       }
     }
+    $('partBrowser').hidden = !list.length;
     more();
     rows.scrollTop = 0;
+    if (list.length) preview.select(rows.querySelector('.partOption'));
     $('partMessage').textContent = !catalog.size
       ? 'Choose a folder of converted .optomech models. Files stay on this device.'
       : !matches.length
         ? 'No models found. Try another part number.'
-        : 'Select a model to place its hardware on the board.';
+        : '';
     for (const button of $('quickParts').children)
       button.hidden =
         !button.dataset.code.startsWith(query) ||

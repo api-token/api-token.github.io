@@ -95,7 +95,22 @@
             <button data-code="KM100" data-type="example">Mounted Mach–Zehnder</button>
           </div>
           <p id="partMessage"></p>
-          <div id="partResults"></div>
+          <div id="partBrowser" hidden>
+            <div id="partResults" aria-label="Matching parts"></div>
+            <section id="partPreview" aria-label="Part preview">
+              <div id="previewStage">
+                <canvas id="partCanvas" aria-label="3D model. Drag to rotate and scroll to zoom."></canvas>
+                <span id="previewState" role="status"></span>
+                <button id="loadPreview" hidden>Load large preview</button>
+                <button id="resetPreview" hidden>Fit</button>
+              </div>
+              <div id="previewInfo">
+                <strong id="previewCode"></strong>
+                <span id="previewSize"></span>
+              </div>
+              <button id="placePreview">Place on board</button>
+            </section>
+          </div>
         </dialog>
         <dialog id="guide">
           <form method="dialog"><button aria-label="Close guide">×</button></form>
