@@ -729,12 +729,9 @@ def plant(x, y, z, scale=1, pot=clay):
             prev = row
 
 
-def books(x, y, z, count, angle=0, *, covers=None):
-    for i in range(count):
-        # Keep the seeded angles and wood grain unchanged for hand-picked covers.
+def books(x, y, z, count, angle=0):
+    for _ in range(count):
         m = rng.choice([green, rust, gold, velvet, graphite, clay])
-        if covers is not None:
-            m = covers[i]
         a = angle + rng.uniform(-0.19, 0.19)
 
         # Work in the book's frame, with the spine along the near (-Y) edge.
@@ -934,7 +931,6 @@ def desk_details():
     light((-4.41, 5.32, 3.68), (-4.41, 5.69, 2.4), 30, honey, 1.22, 0.12)
     plant(-4.53, desk_y + 0.07, 0.925, 0.55)
     shade(-3.07, desk_y + 0.03, 0.925, 0.188)
-    books(-4.02, desk_y - 0.25, 0.925, 3)
     for x, y, s, pot in ((-5.2, -4.46, 1.3, clay), (4.01, 5.11, 0.94, green), (1.33, 5.04, 1.02, clay)):
         obstacle(x, y, 0.76 * s, 0.76 * s)
         plant(x, y, 0, s, pot)
@@ -1015,7 +1011,7 @@ def lounge():
         post(opal, 5.42, y, 3.955, 0.012, 0.095)
         light((5.3, y, 3.93), (5.83, y, 2.3), 32, honey, 0.36)
     coffee_table = (3.64, -3.79)
-    for (x, y), covers in ((coffee_table, (rust, velvet)), ((4.66, 1.48), (velvet, gold))):
+    for x, y in (coffee_table, (4.66, 1.48)):
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
@@ -1024,9 +1020,8 @@ def lounge():
             shaft(walnut, foot, top, 0.031, 12, 0.047)
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
-        books(x + 0.096, y + 0.155, 0.58, len(covers), -pi / 2, covers=covers)
-        if (x, y) == coffee_table:
-            mug(x - 0.13, y - 0.138, 0.58)
+    x, y = coffee_table
+    mug(x - 0.13, y - 0.138, 0.58)
 
 
 def door_pull(x, face):
@@ -1111,7 +1106,6 @@ def entrance():
             shaft(bronze, (mount, face, z), (mount, grip, z), 0.012, 10)
         shaft(brass, (x - 0.13, grip, z), (x + 0.13, grip, z), 0.016, 10)
     plant(4.09, y, 0.981, 0.446, linen)
-    books(2.76, y, 0.981, 5, pi)
     post(bronze, x, y, 0.978, 0.064, 0.232, 24)
     post(brass, x, y, 1.04, 0.204, 0.049)
     center = Vector((x, y, 1.645))

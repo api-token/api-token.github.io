@@ -145,11 +145,11 @@ test('the armillary cabinet has two paneled doors flanking three drawers', () =>
 
 test('stacked books show their spines toward the room and pages on the opposite edge', () => {
   // Cast through each book at mid-height, clear of its top and bottom covers.
-  function stack(x, z, base, count, dx, dz) {
+  function stack(x, z, base, count) {
     for (let i = 0; i < count; i++) {
       const center = new Vector3(x, base + 0.029 + i * 0.057, z);
       function edge(side) {
-        const out = new Vector3(dx * side, 0, dz * side);
+        const out = new Vector3(side, 0, 0);
         const origin = center.clone().addScaledVector(out, 0.2);
         const ray = new Raycaster(origin, out.negate(), 0, 0.2);
         return ray.intersectObject(scene)[0]?.object.name;
@@ -160,14 +160,35 @@ test('stacked books show their spines toward the room and pages on the opposite 
     }
   }
 
-  for (const z of [2.68, -3.32]) stack(-5.28, z, 1.025, 4, 1, 0);
+  for (const z of [2.68, -3.32]) stack(-5.28, z, 1.025, 4);
   for (const [z, base] of [[2.41, 2.978], [0.91, 2.388], [-0.59, 1.798], [-3.59, 2.978]]) {
-    stack(-5.48, z, base, 5, 1, 0);
+    stack(-5.48, z, base, 5);
   }
-  stack(-4.02, -4.79, 0.925, 3, 0, 1);
-  stack(3.736, 3.635, 0.58, 2, -1, 0);
-  stack(4.756, -1.635, 0.58, 2, -1, 0);
-  stack(2.76, 5.406, 0.981, 5, 0, -1);
+});
+
+test('the desk, lounge tables and armillary cabinet are clear where loose books stood', () => {
+  for (const [name, x, z, height, surface] of [
+    ['desk', -4.02, -4.79, 0.925, 'Architecture'],
+    ['coffee table', 3.736, 3.635, 0.579, 'Teak'],
+    ['side table', 4.756, -1.635, 0.579, 'Teak'],
+    ['armillary cabinet', 2.76, 5.406, 0.9785, 'Architecture'],
+  ]) {
+    const ray = new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0));
+    const [hit] = ray.intersectObject(scene);
+    assert.equal(hit?.object.name, surface, name);
+    assert.ok(Math.abs(hit.point.y - height) < 1e-5, name);
+  }
+});
+
+test('the mug rests on its bronze coaster on the coffee table', () => {
+  const ray = new Raycaster(new Vector3(3.51, 1, 3.928), new Vector3(0, -1, 0), 0, 0.45);
+  const hits = ray.intersectObject(scene);
+  const [cupTop, cupBase] = hits.filter(hit => hit.object.name === 'Furnishings');
+  const [coasterTop, coasterBase] = hits.filter(hit => hit.object.name === 'Bronze');
+  const table = hits.find(hit => hit.object.name === 'Teak');
+  assert.ok(cupTop && cupBase && cupTop.point.y - cupBase.point.y > 0.15);
+  assert.ok(coasterTop && Math.abs(cupBase.point.y - coasterTop.point.y) < 1e-5);
+  assert.ok(coasterBase && table && Math.abs(coasterBase.point.y - table.point.y) < 0.0011);
 });
 
 function doorDepth(x, height) {
