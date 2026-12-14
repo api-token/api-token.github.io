@@ -1,6 +1,6 @@
 """Surface details for the lab. The light bake stays separate so fine patterns survive denoising."""
 
-from math import cos, pi, sin
+from math import cos, pi, sin, sqrt
 from pathlib import Path
 
 import numpy as np
@@ -150,66 +150,117 @@ def california():
 
 
 def plates():
-    # The three pure modes on the wavefront monitor (src/optics.js). Show signed
-    # wavefront height before the cosine that turns it into bright and dark fringes.
     paper, ink, rust = "#ffefd0", "#102f3d", "#93381f"
-    colors = [
-        "#102e44", "#11526b", "#118384", "#63b7a8", "#b2dac1", "#ffebbb",
-        "#ffca61", "#f79136", "#ed5933", "#c63824", "#842034",
-    ]
-    palette = np.array([ImageColor.getrgb(c) for c in colors], dtype="uint8")
-    # Draw at three times the atlas resolution for smooth contours and lettering.
+    aqua, gold, cream = "#65d6ce", "#ffb640", "#fff4d1"
+    # Supersample the three 624 × 544 prints above the sofa.
     scale = 3
-    radius = 155 * scale
-    axis = np.linspace(-1, 1, 2 * radius + 1, dtype="f")
-    x, y = np.meshgrid(axis, axis)
-    r2 = x * x + y * y
-    aperture = Image.fromarray(r2 <= 1)
-    modes = [
-        ("Defocus", 2, 0, "2ρ² − 1", 2 * r2 - 1),
-        ("Astigmatism", 2, 2, "ρ² cos 2θ", x * x - y * y),
-        ("Coma", 3, 1, "(3ρ³ − 2ρ) cos θ", (3 * r2 - 2) * x),
-    ]
     title = ImageFont.truetype("P052-Bold.otf", 54 * scale)
     formula = ImageFont.truetype("P052-Italic.otf", 32 * scale)
-    symbol = ImageFont.truetype("P052-Italic.otf", 45 * scale)
-    label = ImageFont.truetype("P052-Roman.otf", 24 * scale)
+    label = ImageFont.truetype("P052-Roman.otf", 34 * scale)
     image = Image.new("RGB", (1904, 544), paper)
-    for i, (name, n, m, equation, wave) in enumerate(modes):
+
+    def line(points, color, width=3):
+        draw.line([(x * scale, y * scale) for x, y in points], color, round(width * scale), joint="curve")
+
+    def disc(x, y, r, color, outline=None, width=2):
+        draw.circle((x * scale, y * scale), r * scale, fill=color, outline=outline, width=width * scale)
+
+    def text(x, y, s, color, font=label):
+        draw.text((x * scale, y * scale), s, font=font, anchor="mm", fill=color)
+
+    def interference():
+        # Equal-amplitude, in-phase sources separated by 190 px. A path
+        # difference of one wavelength (55 px) restores full brightness.
+        y, x = np.mgrid[-169 * scale : 169 * scale, -270 * scale : 270 * scale].astype("f") / scale
+        r1, r2 = np.hypot(x + 95, y), np.hypot(x - 95, y)
+        phase = 2 * pi * (r1 - r2) / 55
+        power = np.cos(phase / 2) ** 2
+        colors = ["#0a2136", "#0e354a", "#125268", "#13757c", "#3eaaa1", "#a8d6b4", "#ffdb81", "#ffac38"]
+        palette = np.array([ImageColor.getrgb(c) for c in colors], dtype="uint8")
+        bands = (power * len(colors)).clip(0, len(colors) - 1).astype("uint8")
+        art = Image.fromarray(palette[bands])
+        plate.paste(art, (42 * scale, 43 * scale))
+        for x in (312 - 95, 312 + 95):
+            disc(x, 212, 15, ink, cream, 3)
+            disc(x, 212, 6, cream)
+
+    def polarizer(x, degree, light):
+        text(x, 90, f"{degree}°", cream)
+        disc(x, 210, 77, light, aqua, 3)
+        a = degree * pi / 180
+        c, s = cos(a), sin(a)
+
+        def rotate(d, h):
+            return (x + d * c + h * s, 210 - d * s + h * c)
+
+        hatch = "#914124" if degree != 90 else "#21616e"
+        for h in range(-60, 61, 15):
+            r = sqrt(70**2 - h * h)
+            line([rotate(-r, h), rotate(r, h)], hatch, 2)
+        arrow = ink if degree == 0 else cream
+        line([rotate(-60, 0), rotate(60, 0)], arrow, 7)
+        for k in (-1, 1):
+            line([rotate(k * 46, -12), rotate(k * 60, 0), rotate(k * 46, 12)], arrow, 6)
+        text(x, 338, f"{round(100 * c * c)}%", gold)
+
+    def polarization():
+        # Rotate the transmission axis relative to horizontal input polarization.
+        polarizer(139, 0, "#ffb632")
+        polarizer(312, 45, "#bd792e")
+        polarizer(485, 90, "#071e30")
+
+    def focus():
+        # Plano-asphere. From the flat entrance to F every ray has the same
+        # optical path length n*t + hypot(F - x, h).
+        vertex, cy, f, n = 267, 195, 192, 1.52
+        fx = vertex + f
+
+        def surface(h):
+            a = (n - 1) * f
+            return vertex - h * h / (a + sqrt(a * a + (n * n - 1) * h * h))
+
+        outline = [(188, cy - 129)] + [(surface(h), cy + h) for h in range(-129, 130)] + [(188, cy + 129)]
+        draw.polygon(
+            [(x * scale, y * scale) for x, y in outline], "#156371", outline=aqua, width=3 * scale
+        )
+        line([(surface(h) - 7, cy + h) for h in range(-122, 123)], "#2d959b", 5)
+        for h in range(-111, 112, 37):
+            x = surface(h)
+            line([(65, cy + h), (x, cy + h), (557, cy - h * (557 - fx) / (fx - x))], gold, 5)
+            line([(106, cy + h - 8), (119, cy + h), (106, cy + h + 8)], gold, 4)
+        disc(fx, cy, 9, cream)
+        text(fx, cy - 40, "F", cream, formula)
+        # Focal length dimension, measured from the rear vertex.
+        for x in (vertex, fx):
+            for yy in range(205, 331, 14):
+                line([(x, yy), (x, yy + 6)], aqua, 2)
+            line([(x, 335), (x, 357)], aqua, 2)
+        line([(vertex, 346), (fx, 346)], aqua, 2)
+        text(vertex + f / 2, 315, "f", cream, formula)
+
+    prints = [
+        ("Interference", "I ∝ cos²(Δφ / 2)", interference),
+        ("Polarization", "T = cos² θ", polarization),
+        ("Focusing", "f = 350 mm", focus),
+    ]
+    for i, (name, equation, draw_art) in enumerate(prints):
         plate = Image.new("RGB", (624 * scale, 544 * scale), paper)
         draw = ImageDraw.Draw(plate)
         for inset, width, color in [(14, 4, ink), (23, 1, rust)]:
             d = inset * scale
             draw.rectangle((d, d, plate.width - d, plate.height - d), outline=color, width=width * scale)
-
-        cx, cy = 312 * scale, 218 * scale
-        bands = ((wave + 1) * len(colors) / 2).clip(0, len(colors) - 1).astype("uint8")
-        plate.paste(Image.fromarray(palette[bands]), (cx - radius, cy - radius), aperture)
-        draw.circle((cx, cy), radius, outline=ink, width=3 * scale)
-        draw.circle((cx, cy), radius + 6 * scale, outline=ink, width=2 * scale)
-        for deg in range(0, 360, 5):
-            a = deg * pi / 180
-            length = 16 if deg % 45 == 0 else 9 if deg % 15 == 0 else 4
-            ticks = [(cx + r * scale * cos(a), cy + r * scale * sin(a)) for r in (164, 164 + length)]
-            draw.line(ticks, ink, (3 if deg % 45 == 0 else 2) * scale)
-
-        # Zernike indices and a common scale for the unit-peak polynomials.
-        draw.text((63 * scale, cy + 13 * scale), "Z", font=symbol, fill=ink, anchor="ls")
-        for digit, dy in [(m, -9), (n, 20)]:
-            draw.text((94 * scale, cy + dy * scale), str(digit), font=label, fill=ink, anchor="ls")
-        for h in (160, 276):
-            draw.line((59 * scale, h * scale, 108 * scale, h * scale), rust, 2 * scale)
-        for k, color in enumerate(colors):
-            h = cy + (5 - k) * 15 * scale
-            draw.rectangle((528 * scale, h - 7 * scale, 555 * scale, h + 7 * scale), fill=color)
-        for value, dy in [("+1", -98), ("−1", 116)]:
-            draw.text((542 * scale, cy + dy * scale), value, font=label, anchor="ms", fill=ink)
-
-        draw.text((cx, 454 * scale), name, font=title, anchor="ms", fill=ink)
-        draw.text((cx, 501 * scale), equation, font=formula, anchor="ms", fill=rust)
+        draw.rectangle((42 * scale, 43 * scale, 582 * scale, 381 * scale), fill=ink)
+        draw_art()
+        draw.rectangle((41 * scale, 42 * scale, 583 * scale, 382 * scale), outline=ink, width=3 * scale)
+        draw.text((312 * scale, 449 * scale), name, font=title, anchor="ms", fill=ink)
+        draw.text((312 * scale, 501 * scale), equation, font=formula, anchor="ms", fill=rust)
         gap = draw.textlength(equation, font=formula) / 2 + 18 * scale
         for side in (-1, 1):
-            draw.line((cx + side * gap, 491 * scale, cx + side * 196 * scale, 491 * scale), rust, 2 * scale)
+            draw.line(
+                (312 * scale + side * gap, 491 * scale, (312 + side * 200) * scale, 491 * scale),
+                rust,
+                2 * scale,
+            )
         image.paste(plate.resize((624, 544), Image.Resampling.LANCZOS), (640 * i, 0))
     return image
 

@@ -136,7 +136,7 @@ sh tools/denoise.sh
 
 The bake defaults to CPU. Set `OPTIX=1` to use a supported NVIDIA device. The denoising pass uses ImageMagick and Intel Open Image Denoise. To regenerate the mountain panorama or the wood grain, rug and prints, run `python tools/horizon.py` or `python tools/finishes.py` with NumPy and Pillow 10.4 or newer before saving the Blender scene.
 
-The three prints above the sofa map the defocus, astigmatism and coma profiles from `src/optics.js`. Blue marks negative wavefront values and red marks positive values. Regenerating the prints with `tools/finishes.py` requires the P052 OpenType fonts (Roman, Italic and Bold) from [URW Base 35](https://github.com/ArtifexSoftware/urw-base35-fonts).
+The prints above the sofa illustrate two-source interference, transmission through a rotating polarizer and the 350 mm focal length from the **Thin lens** example. Regenerating the prints with `tools/finishes.py` requires the P052 OpenType fonts (Roman, Italic and Bold) from [URW Base 35](https://github.com/ArtifexSoftware/urw-base35-fonts).
 
 The room enlarges the 1,200 × 600 mm breadboard fourfold for visibility and uses the same 48 × 24 hole pattern as the editor. The desk and telescope are scenery. The previous room model and textures remain in `artwork/room` outside the web build.
 
