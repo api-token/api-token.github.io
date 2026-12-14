@@ -14,9 +14,15 @@ Choose a part and tap a hole. Hover over a component to highlight it and pause b
 
 Choose **Duplicate**, use **Copy** and **Paste**, or press Ctrl+C then Ctrl+V (Cmd+C then Cmd+V on Mac) to copy the selected part and everything mounted on it to a free spot nearby. **Delete** removes that same group and frees its mounting points. Select the bottom stage to copy a whole XY stack, or the upper stage to leave the bottom one in place.
 
-Drag the fixed body to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Select the base and press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
+Drag the fixed body to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Select the base and press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. Each design can hold up to 48 assemblies. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
 
 Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. **Top view** looks straight down for alignment. **Fit** restores the original view.
+
+### Manage designs
+
+The bench saves changes in this browser and reopens the last design you used. Your existing layout becomes your first design. Choose **File** to start a new design, open a saved one, rename it, duplicate it or delete it. Switching designs clears **Undo**. **Clear board** empties the current design and can be undone.
+
+Use **Export JSON** to keep a backup or move a layout to another browser. **Import JSON** opens the layout as a new design.
 
 ### Place Thorlabs hardware
 

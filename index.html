@@ -69,14 +69,40 @@
       <section id="editor" hidden aria-label="Optical workbench">
         <div class="bar">
           <strong><img src="/mark.svg" alt="" />Breadboard</strong>
+          <button id="benchFile" popovertarget="fileMenu">
+            File <span aria-hidden="true">▾</span><span id="designName"></span>
+          </button>
           <button id="leave" title="Walk the lab (Esc)">Walk lab ↗</button>
-          <button id="clear" title="Start an empty board">+ Blank board</button>
+          <button id="clear" title="Clear this design">Clear board</button>
           <select aria-label="Load an example" id="examples">
             <option value="">Examples</option>
           </select>
           <button id="undo" disabled>Undo</button>
           <button id="theory" aria-label="How the physics works">?</button>
         </div>
+        <div id="fileMenu" popover>
+          <button id="newDesign">New design</button>
+          <button id="openDesign">Open…</button>
+          <button id="renameDesign">Rename…</button>
+          <button id="duplicateDesign">Duplicate…</button>
+          <button id="deleteDesign">Delete…</button>
+          <hr />
+          <button id="exportDesign">Export JSON</button>
+          <button id="importDesign">Import JSON…</button>
+          <input id="designFile" type="file" accept=".json,application/json" hidden />
+        </div>
+        <dialog id="designDialog" aria-labelledby="designTitle">
+          <form>
+            <h2 id="designTitle"></h2>
+            <input id="designInput" aria-label="Design name" placeholder="Design name" maxlength="80" pattern=".*\S.*" required />
+            <div id="designList"></div>
+            <p id="designNote" role="status"></p>
+            <div class="designActions">
+              <button type="button" id="cancelDesign">Cancel</button>
+              <button id="confirmDesign"></button>
+            </div>
+          </form>
+        </dialog>
         <div id="stage">
           <div id="surface" aria-label="Mounting grid" tabindex="0">
             <div id="adjustments"></div>

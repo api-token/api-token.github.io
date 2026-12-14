@@ -15,7 +15,6 @@ import {
   nearbyCopy,
   parts,
   pitch,
-  restoreBoard,
   validLayout,
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
@@ -37,6 +36,8 @@ import {
   mounts,
 } from './mounts.js';
 import './editor.css';
+import { openDesigns } from './designs.js';
+import { createFileMenu } from './files.js';
 
 const partName = (p) => parts[p.type]?.name ?? p.cad.codes.at(-1);
 const componentName = (p, i) => {
@@ -46,23 +47,9 @@ const componentName = (p, i) => {
   return [name, code, codes.length > 1 && `${i + 1}/${codes.length}`].filter(Boolean).join(' · ');
 };
 const $ = (id) => document.getElementById(id);
-const storageKey = 'observatory:bench:v1';
 const power = (mw) =>
   Math.abs(mw) < 1e-12 ? '0.000 mW' : mw > 0 && mw < 0.0005 ? '<0.001 mW' : mw.toFixed(3) + ' mW';
 const snap = (value, step) => Math.round(value / step) * step;
-
-function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (!Array.isArray(saved)) return [];
-    for (const p of saved) {
-      if (p.type === 'laser' && !('wavelength' in p)) p.wavelength = 632.8;
-      if (p.type === 'mirror' && !('piston' in p)) p.piston = 0;
-    }
-    return restoreBoard(saved);
-  } catch {}
-  return [];
-}
 
 export function createEditor(scene, invalidate, resize) {
   const models = new Map();
@@ -73,7 +60,8 @@ export function createEditor(scene, invalidate, resize) {
   const ray = new THREE.Raycaster();
   const panel = $('properties');
   const history = [];
-  let layout = load();
+  const designs = openDesigns();
+  let layout = designs.initialLayout;
   let result;
   const viewer = createDetectorViewer();
   let worker,
@@ -143,19 +131,23 @@ export function createEditor(scene, invalidate, resize) {
     update,
   );
 
+  const files = createFileMenu(designs, () => layout, (next) => {
+    history.length = 0;
+    viewer([]);
+    $('undo').disabled = true;
+    preview = null;
+    layout = next;
+    simulate();
+    select(null);
+    resetCamera();
+  });
+
   function record(before) {
     if (before === JSON.stringify(layout)) return;
     history.push(before);
     if (history.length > 64) history.shift();
     $('undo').disabled = false;
-    save();
-  }
-  function save() {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(layout));
-    } catch {
-      $('hint').textContent = 'Storage unavailable. Changes last until you reload.';
-    }
+    files.save();
   }
   function replacePart(next, index) {
     replace(
@@ -831,6 +823,7 @@ export function createEditor(scene, invalidate, resize) {
     hoverTimer = setTimeout(() => {
       if (
         document.activeElement.matches('#properties input[type=number]') ||
+        files.active() ||
         $('guide').open ||
         $('partsDialog').open
       )
@@ -1026,7 +1019,7 @@ export function createEditor(scene, invalidate, resize) {
     simulate();
     select(null);
     $('undo').disabled = !history.length;
-    save();
+    files.save();
   }
   $('undo').onclick = undo;
   $('clear').onclick = () => {
@@ -1074,7 +1067,14 @@ export function createEditor(scene, invalidate, resize) {
   $('openBench').onclick = () => toggle(true);
   $('leave').onclick = () => toggle(false);
   window.addEventListener('keydown', (e) => {
-    if (!$('mechanics').hidden || $('guide').open || $('partsDialog').open || e.altKey) return;
+    if (
+      !$('mechanics').hidden ||
+      files.active() ||
+      $('guide').open ||
+      $('partsDialog').open ||
+      e.altKey
+    )
+      return;
     if (!active()) {
       if (e.code === 'KeyB' && !e.metaKey && !e.ctrlKey) toggle(true);
       return;
