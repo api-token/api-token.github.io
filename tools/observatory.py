@@ -655,11 +655,12 @@ def seat(y, count):
     for i in range(count):
         pos = y - w / 2 + (i + 0.5) * pitch
         cushion(velvet, (x - 0.109, pos, 0.445), (0.978, pitch, 0.25), seat_top=True)
-        cushion(velvet, (x + 0.197, pos, 0.931), (0.32, pitch, 0.71), (0, 0.18, 0))
-    cushion(gold, (x - 0.174, y + w / 2 - 0.32, 0.8652), (0.28, 0.55, 0.54), (0.12, 0.32, -0.23))
+        cushion(velvet, (x + 0.221, pos, 0.932), (0.28, pitch, 0.72), (0, 0.15, 0))
+    # The end pillows lean against the backs. The lumbar pillow rests against the russet one.
+    cushion(gold, (x - 0.103, y + w / 2 - 0.283, 0.848), (0.26, 0.53, 0.52), (0.075, 0.29, -0.14))
     if count > 1:
-        cushion(rust, (x - 0.19, y - w / 2 + 0.38, 0.905), (0.25, 0.66, 0.63), (-0.12, 0.38, 0.28))
-        cushion(linen, (x - 0.132, y - w / 2 + 1.035, 0.762), (0.26, 0.58, 0.36), (0.07, 0.26, 0.06))
+        cushion(rust, (x - 0.1, y - w / 2 + 0.325, 0.879), (0.24, 0.62, 0.59), (-0.065, 0.32, 0.12))
+        cushion(linen, (x - 0.338, y - w / 2 + 0.79, 0.755), (0.22, 0.55, 0.35), (0, 0.28, -0.27))
 
 
 def lounge():
