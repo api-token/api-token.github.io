@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Bake distant firs</title>
+<body style="background: #62728a">
+<canvas></canvas>
+<a download="grove.webp">Save grove.webp to public/models/</a>
+<script type="module">
+  import * as THREE from 'three';
+  import { firVariants, plantFirs } from '../src/firs.js';
+
+  const map = await new THREE.TextureLoader().loadAsync('/models/bough.webp');
+  map.colorSpace = THREE.SRGBColorSpace;
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  const width = 64, height = 106;
+  renderer.setSize(width * 4, height * 4);
+  const camera = new THREE.OrthographicCamera(-1.92, 1.92, 6.3, -0.1, 0.1, 12);
+  camera.position.z = 6;
+
+  const atlas = document.querySelector('canvas');
+  atlas.width = width * firVariants;
+  atlas.height = height;
+  const ctx = atlas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  let seed = 34;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < firVariants; i++) {
+    const scene = new THREE.Scene();
+    plantFirs(scene, [{ x: 0, y: 0.11, z: 0, h: 6 }], map, random);
+    // Alpha-to-coverage here would brighten thin tips.
+    scene.traverse((object) => {
+      if (object.isMesh) object.material.alphaToCoverage = false;
+    });
+    renderer.render(scene, camera);
+    ctx.drawImage(renderer.domElement, i * width, 0, width, height);
+  }
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = 'rgba(15, 32, 51, 0.42)';
+  ctx.fillRect(0, 0, atlas.width, atlas.height);
+  document.querySelector('a').href = atlas.toDataURL('image/webp', 0.84);
+</script>

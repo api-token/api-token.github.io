@@ -1,13 +1,13 @@
 import os
 from itertools import pairwise
-from math import cos, pi, sin, sqrt
+from math import cos, pi, radians, sin, sqrt
 from pathlib import Path
 from random import Random
 
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Euler, Vector
+from mathutils import Euler, Matrix, Vector
 
 root = Path(__file__).resolve().parents[1]
 dest = root / "public" / "models"
@@ -217,6 +217,9 @@ def architecture():
         z, h = (bottom + top) / 2, top - bottom
         if bottom >= 4:
             slab(m, 0, -5.86, z, 2 * 5.79, 0.14, h)
+            # Above the California map, fit the trim between the side board and first window post.
+            left, right = -5.79, -3 - 0.15 / 2
+            slab(m, (left + right) / 2, 5.86, z, right - left, 0.14, h)
         else:
             for side in (-1, 1):
                 x = side * (5.79 + casing_edge) / 2
@@ -412,6 +415,16 @@ def monitor():
     bm.faces.new(prev[::-1])
 
 
+def place_on_desk(build, x, y, degrees):
+    existing = {v for bm in geometry.values() for v in bm.verts}
+    build()
+    transform = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(radians(degrees), 4, "Z")
+    for bm in geometry.values():
+        verts = [v for v in bm.verts if v not in existing]
+        if verts:
+            bmesh.ops.transform(bm, matrix=transform, verts=verts)
+
+
 def keyboard():
     ansi_60_rows = (
         [1] * 13 + [2],
@@ -422,11 +435,11 @@ def keyboard():
     )
     pitch = 0.036
     case = ((0.004, 0.947), (0, 0.943), (0, 0.929), (0.003, 0.925))
-    rounded_plate(black, -2, 4.78, 15 * pitch + 0.026, 5 * pitch + 0.026, case)
+    rounded_plate(black, 0, 0, 15 * pitch + 0.026, 5 * pitch + 0.026, case)
     keycap = ((0.006, 0.963), (0.004, 0.961), (0.0015, 0.946))
     for row, widths in enumerate(ansi_60_rows):
-        y = 4.78 + (2 - row) * pitch
-        left = -2 - 7.5 * pitch
+        y = (2 - row) * pitch
+        left = -7.5 * pitch
         for units in widths:
             w = units * pitch
             x = left + w / 2
@@ -436,8 +449,7 @@ def keyboard():
 
 
 def mouse():
-    x, y = -1.59, 4.79
-    rounded_plate(black, x, y, 0.094, 0.160, ((0, 0.941), (0.003, 0.925)), radius=0.043)
+    rounded_plate(black, 0, 0, 0.094, 0.160, ((0, 0.941), (0.003, 0.925)), radius=0.043)
     bm = mesh(paper)
     prev = None
     for w, d, offset, z in (
@@ -447,15 +459,15 @@ def mouse():
         (0.100, 0.168, 0, 0.940),
     ):
         outline = rounded_rect(w, d, w * 0.46, 5)
-        ring = [bm.verts.new((x + dx, y + offset + dy, z)) for dx, dy in outline]
+        ring = [bm.verts.new((dx, offset + dy, z)) for dx, dy in outline]
         if prev is None:
             bm.faces.new(ring).smooth = True
         else:
             join_rings(bm, prev, ring, smooth=True)
         prev = ring
-    shaft(black, (x, y + 0.035, 0.980), (x, y + 0.066, 0.963), 0.0016, 8)
-    shaft(black, (x, y + 0.066, 0.963), (x, y + 0.084, 0.940), 0.0016, 8)
-    shaft(black, (x - 0.006, y + 0.028, 0.977), (x + 0.006, y + 0.028, 0.977), 0.015)
+    shaft(black, (0, 0.035, 0.980), (0, 0.066, 0.963), 0.0016, 8)
+    shaft(black, (0, 0.066, 0.963), (0, 0.084, 0.940), 0.0016, 8)
+    shaft(black, (-0.006, 0.028, 0.977), (0.006, 0.028, 0.977), 0.015)
 
 
 def workstation():
@@ -488,10 +500,9 @@ def workstation():
             slab(green, x, 4.68, z, 0.885, 0.045, 0.174)
             block(brass, (x, 4.64, z + 0.035), (0.31, 0.052, 0.018))
 
-    # Center the monitor and keyboard on the stool.
     monitor()
-    keyboard()
-    mouse()
+    place_on_desk(keyboard, -2.035, 4.78, -5)
+    place_on_desk(mouse, -1.60, 4.83, 12)
     light((-2, 5.04, 1.48), (-2, 4.56, 0.87), 18, (0.26, 0.59, 1), 0.9)
 
     post(black, -2, 3.7, 0.03, 0.44, 0.05)
