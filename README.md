@@ -12,6 +12,8 @@ Place a **Laser** to the left of a **Detector** on the same row to measure a 1 m
 
 Choose a part and tap a hole. Hover over a component to highlight it and pause briefly to open its controls. Click or tap to select it immediately. The selection stays active when you move to the inspector. For a hidden part, Shift-click the stack to cycle through its components or use the numbered selector in the inspector.
 
+Choose **Duplicate** or press Ctrl+C then Ctrl+V (Cmd+C then Cmd+V on Mac) to copy the selected part and everything mounted on it to a free spot nearby. **Delete** removes that same group and frees its mounting points. Select the bottom stage to copy a whole XY stack, or the upper stage to leave the bottom one in place.
+
 Drag the fixed body to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Select the base and press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
 
 Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. **Top view** looks straight down for alignment. **Fit** restores the original view.

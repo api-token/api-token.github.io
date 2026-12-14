@@ -12,6 +12,7 @@ import {
   limits,
   makePart,
   mountedOptic,
+  nearbyCopy,
   parts,
   pitch,
   restoreBoard,
@@ -22,6 +23,7 @@ import { adjustments, dragValue, rotationControl } from './adjustments.js';
 import { createCatalog } from './catalog.js';
 import {
   attach,
+  splitComponent,
   stack,
   seatPosition,
   worldPoint,
@@ -98,6 +100,7 @@ export function createEditor(scene, invalidate, resize) {
   let detectors = [];
   let selected = null;
   let component;
+  let clipboard;
   let hovered;
   let hoverTimer;
   let placing = null;
@@ -189,6 +192,18 @@ export function createEditor(scene, invalidate, resize) {
     simulate();
     select(id, null, index);
     record(before);
+  }
+  function paste({ copy, copyIndex }) {
+    if (layout.length >= 48) {
+      $('hint').textContent = 'Limit reached. Remove a part first.';
+      return;
+    }
+    const next = nearbyCopy(layout, copy, Math.max(nextId(), copy.id + 1));
+    if (!next) {
+      $('hint').textContent = 'No free mounting position for this selection.';
+      return;
+    }
+    replace([...layout, next], next.id, copyIndex);
   }
 
   const experiment = () => (preview ? [...layout, preview] : layout);
@@ -513,14 +528,15 @@ export function createEditor(scene, invalidate, resize) {
     const optical = component === codes.length - 1 && p.type !== 'hardware';
     panel.innerHTML = `<h2>${icon(optical ? p.type : 'hardware')}
       ${codes.length > 1 ? '<select id="benchComponent" aria-label="Component in assembly"></select>' : '<span id="partName"></span>'}</h2>
+      <div class="row"><button id="duplicate">Duplicate</button><button id="remove">Remove</button></div>
+      ${optical ? '<div class="detail">Duplicate includes the optic’s support.</div>' : codes.length > 1 ? '<div class="detail">Includes parts attached to this component.</div>' : ''}
       ${rotation.key === 'joint' ? '<div class="detail">Rotate selected stage</div>' + rotationButtons(rotation) : ''}
       <div id="mountPanel"></div>
       ${optical ? opticalProperties(p) : ''}
       <button id="inspectPart">Inspect in 3D</button>
       <h3>Whole assembly</h3>
       <div class="row">${pos('x')}${pos('y')}</div><div class="detail">Base hole in mm</div>
-      ${property('angle', p)}${rotation.key === 'angle' ? rotationButtons(rotation) : ''}
-      <div class="row"><button id="copy">Copy</button><button id="remove">Remove</button></div>`;
+      ${property('angle', p)}${rotation.key === 'angle' ? rotationButtons(rotation) : ''}`;
     const picker = $('benchComponent');
     if (picker) {
       codes.forEach((_, i) => picker.add(new Option(componentName(p, i), i)));
@@ -643,9 +659,13 @@ export function createEditor(scene, invalidate, resize) {
         properties();
         measurements();
         break;
-      case 'remove':
-        replace(layout.filter((q) => q !== p));
+      case 'remove': {
+        if (drag) return;
+        const { remaining, parentIndex } = splitComponent(p, component);
+        if (remaining) replacePart(remaining, parentIndex);
+        else replace(layout.filter((q) => q !== p));
         break;
+      }
       case 'loose':
         allowLoose = true;
         properties();
@@ -653,8 +673,8 @@ export function createEditor(scene, invalidate, resize) {
       case 'cancel':
         select(null);
         break;
-      case 'copy':
-        select(null, { ...p, id: nextId() });
+      case 'duplicate':
+        if (!drag) paste(splitComponent(p, component));
         break;
     }
   };
@@ -1067,18 +1087,32 @@ export function createEditor(scene, invalidate, resize) {
       return;
     }
     if (e.key === 'Escape') return placing ? select(null) : toggle(false);
-    if (drag?.adjuster || e.target.matches('input,select')) return;
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+    if (drag?.adjuster || e.target.matches('input,select,textarea') || e.target.isContentEditable)
+      return;
+    const command = (e.ctrlKey || e.metaKey) && !e.shiftKey;
+    if (command && e.code === 'KeyZ') {
       e.preventDefault();
       undo();
+      return;
+    }
+    if (command && e.code === 'KeyV' && clipboard && !drag && !placing) {
+      e.preventDefault();
+      if (!e.repeat) paste(clipboard);
       return;
     }
     // Don't apply an assembly shortcut to the previous selection during hover.
     if (hovered && (hovered.id !== selected || hovered.index !== component)) return;
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) return rotate(e.shiftKey ? -1 : 1);
     const p = current();
-    if (!p) return;
-    if (e.key === 'Delete') return $('remove').click();
+    if (!p || drag) return;
+    if (command && e.code === 'KeyC' && getSelection().isCollapsed) {
+      e.preventDefault();
+      const { copy, copyIndex } = splitComponent(p, component);
+      clipboard = { copy, copyIndex };
+      $('hint').textContent = 'Copied ' + componentName(p, component);
+      return;
+    }
+    if (e.key === 'Delete' && !e.repeat) return $('remove').click();
     const dir = {
       ArrowLeft: ['x', -1],
       ArrowRight: ['x', 1],

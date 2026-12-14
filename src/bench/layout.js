@@ -249,6 +249,23 @@ export function fits(layout, p) {
   });
 }
 
+export function nearbyCopy(layout, snapshot, id) {
+  const copy = { ...structuredClone(snapshot), id };
+  if (!validMount(copy)) return null;
+  const holes = [];
+  for (let x = pitch - limits.x; x <= limits.x; x += pitch) {
+    for (let y = pitch - limits.y; y <= limits.y; y += pitch) {
+      holes.push({ x, y, distance: (x - copy.x) ** 2 + (y - copy.y) ** 2 });
+    }
+  }
+  holes.sort((a, b) => a.distance - b.distance);
+  for (const { x, y } of holes) {
+    const candidate = { ...copy, x, y };
+    if (fits(layout, candidate)) return candidate;
+  }
+  return null;
+}
+
 function validParts(layout) {
   if (!Array.isArray(layout) || layout.length > 48) return false;
   const ids = new Set();
