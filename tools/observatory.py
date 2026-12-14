@@ -453,9 +453,12 @@ def plant(x, y, z, scale=1, pot=clay):
             prev = row
 
 
-def books(x, y, z, count, angle=0):
-    for _ in range(count):
+def books(x, y, z, count, angle=0, *, covers=None):
+    for i in range(count):
+        # Keep the seeded angles and wood grain unchanged for hand-picked covers.
         m = rng.choice([green, rust, gold, velvet, graphite, clay])
+        if covers is not None:
+            m = covers[i]
         a = angle + rng.uniform(-0.19, 0.19)
 
         # Work in the book's frame, with the spine along the near (-Y) edge.
@@ -642,7 +645,7 @@ def lounge():
         post(bronze, 5.42, y, 3.96, 0.32, 0.102)
         post(opal, 5.42, y, 3.955, 0.012, 0.095)
         light((5.3, y, 3.93), (5.83, y, 2.3), 32, honey, 0.36)
-    for x, y in ((3.64, -3.79), (4.66, 1.48)):
+    for x, y, covers in ((3.64, -3.79, (rust, velvet)), (4.66, 1.48, (velvet, gold))):
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
@@ -651,7 +654,7 @@ def lounge():
             shaft(walnut, foot, top, 0.031, 12, 0.047)
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
-        books(x + 0.096, y + 0.155, 0.58, 2, -pi / 2)
+        books(x + 0.096, y + 0.155, 0.58, len(covers), -pi / 2, covers=covers)
         mug(x - 0.13, y - 0.138, 0.58)
 
 
