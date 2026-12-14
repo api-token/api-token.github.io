@@ -17,18 +17,29 @@ Open **Thorlabs parts** in the breadboard inspector. Pick a category such as **P
 Choose **Place on board**, **Snap to part** or **+** beside a result. Parts without a matching board interface can be staged with **Set down loose**. From the search field, use the up and down arrows to preview results and Enter to start placement. **Inspect in 3D** centers the camera on the selection.
 
 1. Place **PH40/M** over an M6 hole, then choose **TR30/M** and tap the holder. Green rings show compatible mounting points. You can also drag a loose part onto another part or select an assembly and use **Attach to** in search.
-2. Add **LMR1/M** directly to the post or put an **MS1/M** stage between them. Choose a different M4 hole on the stage in the inspector. The base stays fixed when the upper mount moves. **Detach** removes the top part. **Undo** restores it.
+2. Add **LMR1/M** directly to the post or put an **MS1/M** stage between them. Choose a different M4 hole on the stage in the inspector. The base stays fixed when the upper mount moves. **Detach** removes the most recently attached part. **Undo** restores it.
 3. Choose a **Simulated optical function** at the aperture. For a simple alignment exercise, use one mount as a laser and another as a detector. Turn the detector toward the source. Adjust **Insertion** and **Mount rotation** while watching the measured power.
 
 For a purely mechanical build, try **RSHT2/M → RS75/M → PH40/M → TR30/M → CP02/M**. The two **Insertion** controls adjust the pillar and the smaller post independently. A threaded **KM05/M** takes the M4 post stud. **POLARIS-K1** takes an M4 or #8 cap screw in place of the stud.
 
-With the local CAD library, **UPH40/M** anchors through its slot with the post 25 mm from the board screw. Holders that need a separate fork or table clamp stay loose while accepting a post. A single **KCB1C/M** cube flips to put its M6 tap on the board or its M4 tap on a metric TR post. The opposite tap stays available. Choosing mounting points manually fixes the orientation.
+With the local CAD library, **UPH40/M** anchors through its slot with the post 25 mm from the board screw. For a pedestal holder, anchor a matching fork first. For example, **CF125 → BE1/M → PH40/M** clamps the adapter against the table and seats the holder on its M6 stud. A single **KCB1C/M** cube flips to put its M6 tap on the board or its M4 tap on a metric TR post. The opposite tap stays available. Choosing mounting points manually fixes the orientation.
+
+### Use the remaining holes
+
+The green rings show compatible connections throughout the selected assembly. In the inspector, use **Attach to** to pick an earlier part and **All compatible parts** to add a branch. Changing a mounting hole moves the children of that connection with it. The other branches stay in place.
+
+- **Shared base** — Place **MB1015/M**, add **DTS25/M → RP01/M**, then select **MB1015/M** again and add a post at an unused tap. An imperial **MB4** can be set down loose and takes ¼-20 hardware.
+- **Dovetail rail** — Try **RLA150/M → RC2/M → PH40/M → TR30/M**. Select the rail again to add another carrier. Adjust **Rail position** to slide each carrier along the rail.
+- **Cage** — Try **TR30/M → CP02/M → ER2-P4 → CP33/M**. A pack places four rods together. Four individual rods of equal length also work. Select the rod set to add another plate and adjust **Plate center** to move it. SR rods fit the 16 mm pattern. ER rods fit 30 or 60 mm patterns. **SP05/M** and **LCP33/M** bridge different spacings.
+- **Empty tubes** — Choose a free SM1 face on **CP02/M** for **SM1L10**, or use **SM1A2** to step up to **SM2L10**. **TR30/M → SM1RC/M → SM1L10** holds the barrel in a slip ring with adjustable **Tube offset**. Threaded fits assume that any obstructing retaining rings have been moved.
 
 ### Stack stages
 
 Choose **DTS25/M** from the tray and tap a free area of the board. Choose **RP01/M** and hover over the slide. The green preview aligns the four clearance holes with the M6 taps. Click to attach. Use the rotation selector to turn the upper stage without turning the slide. Add **TR30/M** at the center or **LMR1/M** on a side tap. The mounting-hole selector moves the upper part and everything attached to it.
 
 The [DTS25/M](https://www.thorlabs.com/item/dts25_m) and [DTS50/M](https://www.thorlabs.com/item/dts50_m) slides accept the [RP01/M](https://www.thorlabs.com/item/rp01_m) and [RP005/M](https://www.thorlabs.com/item/rp005_m) platforms. The smaller MS1/M lacks the required M6 pattern. The DTS bases have Ø7.5 mm clearances on a 50.6 mm square. The bench checks the radial offset at each corner against the screw clearance. Four-bolt bases reserve all taps inside their bolt rectangle. The RP005/M sits between four neighboring board holes, with its coordinates referring to one corner.
+
+A stage can also require a pair, a triangle, a cross or a rectangle of bolts. Try **PT101/M → PT1/M**. The inspector selects a compatible quarter turn automatically. During placement, press **R** to turn the part until the bolt pattern lines up.
 
 ### Other CAD parts
 
@@ -38,7 +49,7 @@ New posts seat at their mechanical insertion limit. New optical mounts start wit
 
 The breadboard uses local Thorlabs meshes when available. Light sources, detectors and optics are ideal simulation settings at a supported aperture. Light travels in a horizontal plane at each source’s height. The tracer uses the aperture chord at that height and approximates the housing as a circular rim. Empty mounts have no optical effect.
 
-The bench builds one stack of up to 12 parts per base. It checks board holes, thread types, clamps and supported bolt patterns. Custom joints model a single connection on each of two opposite faces. Stage travel, side branches, complete mesh collisions, fastener length, tool access and support under overhangs are outside this model.
+The bench supports up to 48 parts per assembly. It checks modeled holes, threads, clamps and bolt patterns, including occupied taps and overlap between carriers or plates on the same track. Custom joints model a single connection on each of two opposite faces. Stage travel, full mesh collisions, screw engagement, tool access and support under overhangs remain unchecked. The built-in illustrations simplify housings and actuators. Many less common assemblies require local CAD, and parts without a verified interface may need manual mounting points.
 
 ### Try an interferometer
 

@@ -147,7 +147,12 @@ export function restoreBoard(saved) {
       !Array.isArray(codes) ||
       codes.length !== 1 ||
       Object.keys(p.cad).length !== 1 ||
-      !(mounts[codes[0]]?.pattern || mounts[codes[0]]?.slot)
+      !(
+        mounts[codes[0]]?.pattern ||
+        mounts[codes[0]]?.slot ||
+        mounts[codes[0]]?.captive ||
+        mounts[codes[0]]?.kind === 'breadboard'
+      )
     )
       return p;
     return { ...p, cad: { codes, face: 0 } };
@@ -172,7 +177,20 @@ export function boardHoles(p) {
 
 function footprint(p) {
   const holder = mounts[p.cad.codes[0]];
-  if (holder?.slot && p.cad.face === undefined && !tapAt(p.cad, 0)) {
+  if (
+    ['breadboard', 'rail'].includes(holder?.kind) &&
+    p.cad.face === undefined &&
+    !tapAt(p.cad, 0)
+  ) {
+    const { x, z } = stack(p.cad).items[0];
+    const dx = (holder.width - pitch) / 2,
+      dz = (holder.length - pitch) / 2;
+    const along = holder.kind === 'rail' ? [dz, 0] : [dx, dz];
+    return [-1, 1].flatMap((i) =>
+      [-1, 1].map((j) => worldPoint(p, x + i * along[0], z + j * along[1])),
+    );
+  }
+  if ((holder?.slot || holder?.captive) && p.cad.face === undefined && !tapAt(p.cad, 0)) {
     const post = holder.sockets[0];
     return [p, worldPoint(p, post.x, post.z)];
   }
@@ -189,9 +207,14 @@ export function fits(layout, p) {
   if (p.x % pitch !== 0 || p.y % pitch !== 0 || (boardPattern(p.cad) && p.angle % 90 !== 0))
     return false;
   const holes = footprint(p);
+  const anchors = boardPattern(p.cad) ? boardHoles(p) : holes;
   if (
-    holes.some(
-      ({ x, y }) => x < pitch - limits.x || x > limits.x || y < pitch - limits.y || y > limits.y,
+    anchors.some(
+      ({ x, y }) =>
+        x < pitch - limits.x - 1e-6 ||
+        x > limits.x + 1e-6 ||
+        y < pitch - limits.y - 1e-6 ||
+        y > limits.y + 1e-6,
     )
   )
     return false;

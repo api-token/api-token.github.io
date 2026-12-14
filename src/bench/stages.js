@@ -1,3 +1,5 @@
+import { stageBoltOffsets } from './stageMounts.js';
+
 // Datum at the center of the base, Y up. Pitches and seats are from the
 // DTS25/50, RP01 and RP005 drawings, with origins in the STEP coordinate frame.
 const grid = (xs, zs) => xs.flatMap((x) => zs.map((z) => [x, z]));
@@ -66,8 +68,9 @@ for (const metric of [true, false]) {
   };
 }
 
-// A center tap is a reference for the pattern, never a substitute for the four screws.
-export function boltOffsets(pattern, thread) {
+// A center tap is a reference for the pattern, never a substitute for the fasteners.
+export function boltOffsets(pattern, thread, turn = 0) {
+  if (pattern.offsets) return stageBoltOffsets(pattern, thread, turn);
   if (pattern.thread && pattern.thread !== thread) return null;
   if (thread !== 'M6' && thread !== '1/4-20') return null;
   const pitch = thread === 'M6' ? 25 : 25.4;
@@ -77,16 +80,40 @@ export function boltOffsets(pattern, thread) {
   return square(spacing / 2);
 }
 
-export function boltPattern(parent, center, pattern) {
-  const offsets = boltOffsets(pattern, center.type);
+// Large grids can have over a thousand seats. Index once when finding
+// every valid drop position for a pattern.
+const grids = new WeakMap();
+function socketAt(parent, seat, dx, dz) {
+  const { type, y } = seat;
+  const x = seat.x + dx,
+    z = seat.z + dz;
+  if (parent.kind !== 'breadboard')
+    return parent.sockets.find(
+      (s) => s.type === type && s.y === y && Math.hypot(s.x - x, s.z - z) < 0.001,
+    );
+  const key = (x, z, type) => [Math.round(x * 1000), Math.round(z * 1000), type].join(',');
+  if (!grids.has(parent.sockets))
+    grids.set(parent.sockets, new Map(parent.sockets.map((s) => [key(s.x, s.z, s.type), s])));
+  return grids.get(parent.sockets).get(key(x, z, type));
+}
+
+export function boltPattern(parent, center, pattern, turn = 0) {
+  const offsets = boltOffsets(pattern, center.type, turn);
   if (!offsets) return null;
-  const holes = offsets.map(([x, z]) =>
-    parent.sockets.find(
-      (s) =>
-        s.type === center.type &&
-        s.y === center.y &&
-        Math.hypot(s.x - center.x - x, s.z - center.z - z) < 0.001,
-    ),
+  // A breadboard has no center tap between adjacent holes. Start with the
+  // first fastener there, just as on the main table.
+  const [dx, dz] = parent.kind === 'breadboard' ? offsets[0] : [0, 0];
+  const seat = { ...center, x: center.x - dx, z: center.z - dz };
+  const holes = offsets.map(([x, z]) => socketAt(parent, seat, x, z));
+  if (!holes.every(Boolean)) return null;
+  const xs = holes.map((h) => h.x),
+    zs = holes.map((h) => h.z);
+  const minX = Math.min(...xs),
+    maxX = Math.max(...xs),
+    minZ = Math.min(...zs),
+    maxZ = Math.max(...zs);
+  const claims = parent.sockets.filter(
+    (s) => s.y === center.y && s.x >= minX && s.x <= maxX && s.z >= minZ && s.z <= maxZ,
   );
-  return holes.every(Boolean) ? { holes, depth: 0, screw: '4 × ' + center.type } : null;
+  return { seat, holes, claims, depth: 0, screw: holes.length + ' × ' + center.type };
 }

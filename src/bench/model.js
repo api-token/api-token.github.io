@@ -83,7 +83,19 @@ function imported(part, models, skip = 0) {
     mesh.position.x += item.x;
     mesh.position.y += item.y;
     mesh.position.z += item.z;
-    group.add(mesh);
+    if (item.part?.pack && item.part.cage) {
+      const { holes, y } = item.part.cage;
+      for (const hole of holes) {
+        const copy = mesh.clone();
+        copy.position.add(
+          new THREE.Vector3(0, hole.y - y, hole.z).applyAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            rad(item.angle),
+          ),
+        );
+        group.add(copy);
+      }
+    } else group.add(mesh);
   }
   return group;
 }
@@ -173,16 +185,21 @@ export function createBoard(room, models) {
   }
   const guideRing = new THREE.RingGeometry(2.5, 4, 24);
   function showTargets(targets) {
+    for (const mesh of guides.children) mesh.dispose();
     guides.clear();
+    if (!targets.length) return;
+    // Adjacent valid patterns often share the same holes.
+    const seats = new Map();
     for (const target of targets) {
-      for (const seat of target.holes ?? [target.seat]) {
-        const ring = new THREE.Mesh(guideRing, connected);
-        ring.renderOrder = 4;
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.set(seat.x, seat.height, -seat.y);
-        guides.add(ring);
-      }
+      for (const s of target.holes ?? [target.seat])
+        seats.set([s.x, s.y, s.height].map(Math.round).join(','), s);
     }
+    const rings = new THREE.InstancedMesh(guideRing, connected, seats.size);
+    rings.renderOrder = 4;
+    const matrix = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
+    let i = 0;
+    for (const s of seats.values()) rings.setMatrixAt(i++, matrix.setPosition(s.x, s.height, -s.y));
+    guides.add(rings);
   }
   const mounted = new Map();
 

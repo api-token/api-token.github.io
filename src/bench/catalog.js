@@ -8,7 +8,9 @@ import {
   kit,
   inserts,
   faces,
-  connection,
+  availableJoint,
+  rotatedPort,
+  assemblyLimit,
   stack,
   tapAt,
   boardPattern,
@@ -59,8 +61,20 @@ function describeJoint(profile, tap) {
     return (
       tap.type + ' bottom' + (tap.exit ? ' · ' + tap.exit.type + ' top' : '') + ' · Check drawing'
     );
-  if (profile?.pattern) return '4 clearance holes · ' + profile.pattern.spacing + ' mm square';
-  if (profile?.slot) return 'M6 / ¼-20 slot · post offset 25 mm';
+  if (profile?.kind === 'tube')
+    return profile.sockets.map((s) => s.thread + (s.male ? ' external' : ' internal')).join(' · ');
+  if (profile?.kind === 'rod')
+    return (
+      (profile.rod === 'ER' ? '30 / 60 mm' : '16 mm') +
+      ' cage · ' +
+      (profile.pack ? 'four rods' : 'one rod')
+    );
+  if (profile?.kind === 'carrier') return 'Slides on RLA dovetail rails';
+  if (profile?.kind === 'breadboard')
+    return profile.sockets.length + ' threaded holes · ' + profile.pitch + ' mm grid';
+  if (profile?.pattern)
+    return profile.pattern.label ?? '4 clearance holes · ' + profile.pattern.spacing + ' mm square';
+  if (profile?.slot) return 'M6 / ¼-20 slot · ' + profile.sockets[0].label;
   if (profile?.base) return profile.base + ' bottom';
   if (profile?.postOnly) return 'M4 / #8 clearance · fits a ½″ post';
   if (profile?.clearance) return 'M4 / #8 clearance';
@@ -80,10 +94,21 @@ export function createCatalog(models, refresh, current, place, replace) {
     if (definitions.get(code)) cad.taps = [definitions.get(code)];
     return makePart(0, 'hardware', 0, 0, { cad });
   };
-  function attachCode(base, code) {
+  let selectedParent;
+  // A two-hole stage may need a quarter turn to fit its base. The picker
+  // chooses the first valid clocking. Dragging respects the user's rotation.
+  function suggestedFit(base, child, index) {
+    const direct = attach(base, child, undefined, index);
+    if (direct || !mounts[child.cad.codes[0]]?.pattern?.offsets) return direct;
+    for (const angle of [90, -90, 180]) {
+      const next = attach(base, { ...child, angle }, undefined, index);
+      if (next) return next;
+    }
+  }
+  function attachCode(base, code, index) {
     const child = hardware(code);
     child.cad = looseMount(child.cad);
-    const next = attach(base, child);
+    const next = suggestedFit(base, child, index);
     if (next) replace(next);
   }
   function register(code, model) {
@@ -132,13 +157,16 @@ export function createCatalog(models, refresh, current, place, replace) {
     const tap = definitions.get(code);
     $('previewJoint').textContent = describeJoint(mounts[code], tap);
     if (model && tap) preview.mark([tap, tap.exit]);
-    const canAttach = base && attach(base, child);
+    const candidates = base ? base.cad.codes.map((_, i) => i).reverse() : [];
+    if (base && selectedParent?.cad === base.cad) candidates.unshift(selectedParent.index);
+    const index = candidates.find((i) => suggestedFit(base, child, i));
+    const canAttach = index !== undefined;
     attachButton.hidden = !canAttach;
     if (canAttach) {
-      attachButton.textContent = 'Attach to ' + base.cad.codes.at(-1);
+      attachButton.textContent = 'Attach to ' + base.cad.codes[index];
       attachButton.onclick = () => {
         dialog.close();
-        attachCode(base, code);
+        attachCode(base, code, index);
       };
     }
     const edit = $('setTaps');
@@ -458,20 +486,38 @@ export function createCatalog(models, refresh, current, place, replace) {
     box.append(header);
     note(
       boardPattern(p.cad)
-        ? 'Anchored · 4 × M6 on the 25 mm grid'
+        ? 'Anchored · ' + boardPattern(p.cad).length + ' × M6 on the 25 mm grid'
         : items[0].part?.slot
-          ? 'Anchored · M6 through slot · post offset 25 mm'
+          ? 'Anchored · M6 through slot'
           : onBoard(p.cad)
             ? 'M6 · anchored at board hole'
             : 'Loose on board · no matching M6 base',
     );
     const model = models.get(top.code);
-    const options = !top.part?.sockets.length
-      ? []
-      : [...Object.keys(mounts), ...definitions.keys()].filter(
-          (c) => catalog.has(c) && attach(p, hardware(c)),
-        );
-    if (options.length && codes.length < 12) {
+    const owners =
+      p.type === 'hardware' && codes.length < assemblyLimit
+        ? items.filter((item) => item.part?.sockets.some((s) => !item.used.has(s)))
+        : [];
+    const owner =
+      owners.find((item) => selectedParent?.cad === p.cad && selectedParent.index === item.index) ??
+      owners.at(-1);
+    if (owners.length > 1 || (owner && owner !== top)) {
+      choice(
+        'Attach to',
+        owners.map(({ code, index }) => [index, 'Attach to ' + code + ' · ' + (index + 1)]),
+        owner.index,
+        (v) => {
+          selectedParent = { cad: p.cad, index: +v };
+          inspect(p);
+        },
+      );
+    }
+    const options = owner
+      ? [...Object.keys(mounts), ...definitions.keys()].filter(
+          (c) => catalog.has(c) && suggestedFit(p, hardware(c), owner.index),
+        )
+      : [];
+    if (options.length) {
       const nextCodes = [
         'PH40/M',
         'TR30/M',
@@ -480,30 +526,45 @@ export function createCatalog(models, refresh, current, place, replace) {
         'MS1/M',
         'RP01/M',
         'RP005/M',
+        'ER2-P4',
+        'SM1L10',
+        'CP02/M',
       ].filter((c) => options.includes(c));
-      for (const c of nextCodes) action('+ Attach ' + c, () => attachCode(p, c));
+      for (const c of nextCodes) action('+ Attach ' + c, () => attachCode(p, c, owner.index));
       choice(
         'Attach component',
         [['', 'All compatible parts…'], ...options.map((c) => [c, c + ' · ' + name(c)])],
         '',
-        (code) => attachCode(p, code),
+        (code) => attachCode(p, code, owner.index),
       );
     }
-    for (const [i, item] of items.slice(0, -1).entries()) {
+    for (const [i, upper] of items.slice(1).entries()) {
+      const item = items[upper.parentIndex];
       const child = codes[i + 1];
       const tap = tapAt(p.cad, i + 1);
-      const pair = connection(item.part, child, tap, p.cad.ports?.[i]);
-      const upper = items[i + 1];
-      if (pair.holes || upper.part?.clearance || upper.part?.slot)
+      const pair = upper.pair;
+      if (
+        pair.holes ||
+        pair.locked ||
+        upper.part?.clearance ||
+        upper.part?.slot ||
+        p.cad.parents ||
+        item.part.sockets[upper.port].type === 'fork'
+      )
         note(item.code + ' → ' + child + ' · ' + pair.screw);
       if (
-        upper.part?.kind === 'stage' ||
-        upper.part?.slot ||
-        (upper.part?.kind === 'mount' && upper.part.center == null) ||
-        tap?.point
+        !pair.locked &&
+        (upper.part?.kind === 'stage' ||
+          upper.part?.slot ||
+          (upper.part?.kind === 'mount' && (upper.part.center == null || upper !== top)) ||
+          tap?.point)
       ) {
         const step = pair.holes ? 90 : 45;
-        const angles = Array.from({ length: 360 / step + 1 }, (_, i) => i * step - 180);
+        const angles = Array.from({ length: 360 / step + 1 }, (_, i) => i * step - 180).filter(
+          (v) => rotatedPort(item, upper, v) !== -1,
+        );
+        const current = p.cad.turns?.[i] ?? 0;
+        if (!angles.includes(current)) angles.push(current);
         choice(
           'Joint rotation ' + (i + 1),
           angles.map((angle) => [angle, child + ' · ' + angle + '°']),
@@ -511,15 +572,23 @@ export function createCatalog(models, refresh, current, place, replace) {
           (v) => {
             const turns = p.cad.turns?.slice() ?? Array(codes.length - 1).fill(0);
             turns[i] = +v;
-            apply({ ...p.cad, turns });
+            const port = rotatedPort(item, upper, +v);
+            if (port === upper.port) return apply({ ...p.cad, turns });
+            const ports = p.cad.ports?.slice() ?? Array(codes.length - 1).fill(0);
+            ports[i] = port;
+            apply({ ...p.cad, turns, ports });
           },
         );
       }
+      if (item.part.kind === 'rail') continue;
       const seats = item.part.sockets
-        .map((s, j) => [j, s.label + ' · ' + s.type])
-        .filter(([j]) => connection(item.part, child, tap, j));
+        .map((s, j) => [
+          j,
+          pair.locked ? s.label : s.label + ' · ' + (s.threads?.join(' / ') ?? s.type),
+        ])
+        .filter(([j]) => availableJoint(item, child, tap, j, p.cad.turns?.[i], upper.index));
       if (seats.length <= 1) continue;
-      note(item.code + ' → ' + codes[i + 1] + ' · mounting hole');
+      note(item.code + ' → ' + child + (pair.locked ? ' · connection' : ' · mounting hole'));
       choice('Mounting hole ' + (i + 1), seats, p.cad.ports?.[i] ?? 0, (v) => {
         const ports = p.cad.ports?.slice() ?? Array(codes.length - 1).fill(0);
         ports[i] = +v;
@@ -603,9 +672,13 @@ export function createCatalog(models, refresh, current, place, replace) {
         const depths = items
           .slice(1)
           .map((part) => (part === item ? input.valueAsNumber : (part.insertion?.depth ?? null)));
+        input.value = depth;
         apply({ ...cad, depths });
       };
-      label.append((clamps.length > 1 ? item.code + ' · ' : '') + 'Insertion (mm)', input);
+      label.append(
+        (clamps.length > 1 ? item.code + ' · ' : '') + (item.insertion.label ?? 'Insertion (mm)'),
+        input,
+      );
       box.append(label);
     }
     if (opening) {

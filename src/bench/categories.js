@@ -59,7 +59,7 @@ const skus = [
   ['mounts', /^(SM\d+A[\dBD]|ELL[0-9](\D|$)|RSP|POLARIS-(B|\d)|C\d+(\.\d)?[RT]C)/],
   [
     'stages',
-    /^(F\d{1,2}[A-Z]{2,3}\d|\d{3}-\d{3}|ELL\d\d|XRN?\d+[A-Z]?$|POLARIS-(LN|P\d)|VC1|PR0|RP0|MVS|MDT|T\d{2}[A-Z]|M30|RB\d|LT\d)/,
+    /^(F\d{1,2}[A-Z]{2,3}\d|\d{3}-\d{3}|ELL\d\d|XRN?\d+[A-Z]?$|POLARIS-(LN|P\d)|VC1|PR0|Q?RP0|MVS|MDT|T\d{2}[A-Z]|M30|RB\d|LT\d)/,
   ],
   [
     'cage',
@@ -68,11 +68,11 @@ const skus = [
   ['apertures', /^(P\d+[A-Z]+|S\d+[A-Z]*K|S\d+R|ID\d|SM1D|D\d+S|R\d+CA)/],
   [
     'boards',
-    /^(PB[GHI]|PT[AMQR]|PS[XY]|PF[AHLPR]|PWA|MB\d|AHB|LPC|LFE|PSH|M45B|TF\d|TFL|NBH|B\d{4,}|AV\d)/,
+    /^(PB[GHI]|PT[AMQR]|PS[XY]|PF[AHLPR]|PWA|MS?B\d|AHB|LPC|LFE|PSH|M45B|TF\d|TFL|NBH|B\d{4,}|AV\d)/,
   ],
   [
     'posts',
-    /^(TR|RS|PH|BA|XT|XE|XRN?\d+[A-Z]?-R|PLS|AM\d|UPH|CL\d|C\d{4}|CH\d|DP\d|AB\d|AP\d|RA\d|PS\d|RM\d|APM|MLH|MPH|MSP|BE\d|MK\d|MAB|KBM|KL\d|SB\d|NX\d|CF\d|P\d+(\.5)?(\/M)?$|POLARIS-(CA|MA))/,
+    /^(TR|RS|PH|BA|RLA|RC[124]|PF\d|MSC2|MSL|XT|XE|XRN?\d+[A-Z]?-R|PLS|AM\d|UPH|CL\d|C\d{4}|CH\d|DP\d|AB\d|AP\d|RA\d|PS\d|RM\d|APM|MLH|MPH|MSP|BE\d|MK\d|MAB|KBM|KL\d|SB\d|NX\d|CF\d|P\d+(\.5)?(\/M)?$|POLARIS-(CA|MA))/,
   ],
   [
     'stages',

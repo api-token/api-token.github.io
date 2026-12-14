@@ -25,7 +25,6 @@ import {
   boardPattern,
   onBoard,
   looseOnly,
-  connection,
   tapAt,
   mounts,
 } from './mounts.js';
@@ -294,19 +293,21 @@ export function createEditor(scene, invalidate, resize) {
         : 'Choose Thorlabs hardware · Drag the board to orbit';
   }
   function rotationButtons() {
-    const step = boardPattern((placing || current()).cad) ? 90 : 45;
+    const cad = (placing || current()).cad;
+    const step = boardPattern(cad) || mounts[cad.codes[0]]?.pattern ? 90 : 45;
     return `<div class="row"><button id="rotateBack">↻ ${step}°</button><button id="rotate">↺ ${step}°</button><button id="flip">Flip</button></div>`;
   }
   function rotate(degrees) {
     const p = placing || current();
     if (!p) return;
-    if (boardPattern(p.cad) && Math.abs(degrees) === 45) degrees *= 2;
+    if ((boardPattern(p.cad) || mounts[p.cad.codes[0]]?.pattern) && Math.abs(degrees) === 45)
+      degrees *= 2;
     const angle = ((p.angle + degrees + 540) % 360) - 180;
     if (placing) {
       placing.angle = angle;
       showTargets(placing);
       if (join?.next) {
-        join.next = attach(join.base, placing, join.port);
+        join.next = attach(join.base, placing, join.port, join.parentIndex);
         board.highlight(placing, !!join.next, join.seat);
         if (join.next) board.previewJoint(join, placing.id);
         invalidate();
@@ -339,7 +340,7 @@ export function createEditor(scene, invalidate, resize) {
       const guidance = needsJoint
         ? 'Choose a green mounting point. This part cannot bolt directly to the M6 board.'
         : placing && boardPattern(placing.cad)
-          ? 'Align all four bolts with free M6 holes or a matching stage.'
+          ? 'Align all bolts with free M6 holes or a matching stage.'
           : allowLoose
             ? 'Set down without a fastener, or snap to a green mounting point.'
             : 'Tap a hole or a compatible assembly. Green marks a connection.';
@@ -520,35 +521,31 @@ export function createEditor(scene, invalidate, resize) {
     if (child)
       for (const base of layout) {
         if (base.id === child.id) continue;
-        const { top } = stack(base.cad);
-        for (const [port, socket] of (top.part?.sockets ?? []).entries()) {
-          const next = attach(base, child, port);
-          if (!next) continue;
-          const pair = connection(
-            top.part,
-            child.cad.codes[0],
-            tapAt(next.cad, base.cad.codes.length),
-            port,
-          );
-          const position = (hole) => {
-            const { x, y, z } = seatPosition(top, hole);
-            return { ...worldPoint(base, x, z), height: y };
-          };
-          const seat = position(socket);
-          const holes = pair.holes?.map(position);
-          const point = new THREE.Vector3(
-            seat.x * scale,
-            tableHeight + seat.height * scale,
-            -seat.y * scale,
-          );
-          targets.push({
-            base,
-            port,
-            seat,
-            point,
-            holes,
-            label: (holes ? pair.screw + ' · ' : '') + socket.label,
-          });
+        for (const parent of stack(base.cad).items) {
+          for (const [port, socket] of (parent.part?.sockets ?? []).entries()) {
+            if (parent.used.has(socket)) continue;
+            const next = attach(base, child, port, parent.index);
+            if (!next) continue;
+            const assembly = stack(next.cad).items;
+            const { pair } = assembly[base.cad.codes.length];
+            const position = (hole) => {
+              const { x, y, z } = seatPosition(assembly[parent.index], hole);
+              return { ...worldPoint(next, x, z), height: y };
+            };
+            const seat = position(pair.target ?? pair.seat);
+            const holes = pair.holes?.map(position);
+            const point = (s) =>
+              new THREE.Vector3(s.x * scale, tableHeight + s.height * scale, -s.y * scale);
+            targets.push({
+              base,
+              parentIndex: parent.index,
+              port,
+              seat,
+              points: [point(seat), ...(holes ?? []).map(point)],
+              holes,
+              label: parent.code + ' · ' + (holes ? pair.screw + ' · ' : '') + socket.label,
+            });
+          }
         }
       }
     board.showTargets(targets);
@@ -561,11 +558,11 @@ export function createEditor(scene, invalidate, resize) {
     let best = null;
     for (const target of targets) {
       if (base && base !== target.base) continue;
-      const distance = ray.ray.distanceToPoint(target.point);
-      if (!base && distance > 9 * scale) continue;
+      const distance = Math.min(...target.points.map((pt) => ray.ray.distanceToPoint(pt)));
+      if (distance > (base ? 22 : 9) * scale) continue;
       if (!best || distance < best.distance) best = { ...target, distance };
     }
-    if (best) return { ...best, next: attach(best.base, p, best.port) };
+    if (best) return { ...best, next: attach(best.base, p, best.port, best.parentIndex) };
     if (!base) return null;
     return {
       error:
@@ -688,7 +685,7 @@ export function createEditor(scene, invalidate, resize) {
         : placing && !allowLoose && !onBoard(p.cad)
           ? 'Choose a green connection or set down loose.'
           : boardPattern(p.cad)
-            ? 'All four mounting holes must be free.'
+            ? 'All mounting holes must be free.'
             : 'Choose an unoccupied M6 hole.';
       board.highlight(p, valid);
       if (boardPattern(p.cad)) board.showBolts(boardHoles(p), valid);
