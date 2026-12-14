@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PerspectiveCamera, Scene, Texture } from 'three';
+import { Line3, Matrix4, PerspectiveCamera, Raycaster, Scene, Texture, Vector3 } from 'three';
 import { installLandscape } from '../src/landscape.js';
 
 function fixture() {
@@ -57,6 +57,91 @@ test('terrain clears the floor and the far forest uses a single instanced mesh',
   const woods = scene.getObjectByName('Far forest');
   assert.ok(woods.isInstancedMesh && woods.count > 1000);
   assert.equal(woods.geometry.index.count, 6);
+});
+
+test('the shallow water follows the terrain on both sides of the lake', () => {
+  const lake = scene.getObjectByName('Lake');
+  const shore = scene.getObjectByName('Shore').geometry;
+  const { position } = shore.attributes;
+  assert.equal(lake.geometry.attributes.position, position);
+
+  // Every triangle crossing the waterline needs both its ground and its water surface.
+  const water = new Set();
+  const indices = lake.geometry.index.array;
+  for (let i = 0; i < indices.length; i += 3) {
+    water.add(indices.subarray(i, i + 3).join());
+  }
+  const banks = new Set();
+  for (let i = 0; i < shore.index.count; i += 3) {
+    const face = shore.index.array.subarray(i, i + 3);
+    const heights = Array.from(face, (v) => position.getY(v) - lake.position.y);
+    if (Math.min(...heights) >= 0 || Math.max(...heights) <= 0) continue;
+    assert.ok(water.has(face.join()));
+    const a = face[0];
+    banks.add(Math.hypot(position.getX(a), position.getZ(a)) < 32 ? 'near' : 'far');
+  }
+  assert.equal(banks.size, 2);
+});
+
+test('the two window views have a gentle beach and no abrupt shoulder', () => {
+  const shore = scene.getObjectByName('Shore');
+  const level = scene.getObjectByName('Lake').position.y;
+  const ray = new Raycaster();
+  for (const [x, z, yaw] of [
+    [2.43, -5.1, 0.346],
+    [5.16, -1.08, 1.54],
+  ]) {
+    const origin = new Vector3(x, level, z);
+    const direction = new Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
+    // Cast back from open water to find the actual edge of the rendered mesh.
+    ray.set(origin.clone().addScaledVector(direction, 25), direction.clone().negate());
+    const distance = 25 - ray.intersectObject(shore)[0].distance;
+    assert.ok(distance > 15 && distance < 19);
+    let previous = level;
+    for (let d = 1; d < distance - 1; d++) {
+      ray.ray.origin.copy(origin).addScaledVector(direction, distance - d).y = 1;
+      ray.ray.direction.set(0, -1, 0);
+      const y = ray.intersectObject(shore)[0].point.y;
+      assert.ok(y - previous < 0.35);
+      if (d === 5) assert.ok(y - level > 0.4 && y - level < 0.7);
+      previous = y;
+    }
+  }
+});
+
+test('near pines and far grove centers clear the nearest waterline by five metres', () => {
+  const shore = scene.getObjectByName('Shore').geometry;
+  const level = scene.getObjectByName('Lake').position.y;
+  const edges = [];
+  for (let i = 0; i < shore.index.count; i += 3) {
+    const face = shore.index.array.subarray(i, i + 3);
+    const points = [];
+    for (let j = 0; j < 3; j++) {
+      const a = face[j],
+        b = face[(j + 1) % 3];
+      const p = shore.attributes.position;
+      if (p.getY(a) > level === p.getY(b) > level) continue;
+      const start = new Vector3().fromBufferAttribute(p, a);
+      const end = new Vector3().fromBufferAttribute(p, b);
+      points.push(start.lerp(end, (level - start.y) / (end.y - start.y)));
+    }
+    if (points.length === 2) edges.push(new Line3(...points));
+  }
+  assert.ok(edges.length > 0);
+  const matrix = new Matrix4(),
+    root = new Vector3(),
+    closest = new Vector3();
+  for (const name of ['Near forest', 'Far forest']) {
+    const mesh = scene.getObjectByName(name);
+    assert.ok(mesh.count > 0);
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      root.setFromMatrixPosition(matrix).y = level;
+      assert.ok(
+        edges.every((edge) => edge.closestPointToPoint(root, true, closest).distanceToSquared(root) >= 25),
+      );
+    }
+  }
 });
 
 test('a walk from the entrance to the window adds detail to the nearest trees', () => {

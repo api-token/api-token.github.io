@@ -244,32 +244,8 @@ def forest(hills, size, color, mist):
         view += (color[channel] + fog * mist[channel] - view) * alpha
 
 
-def village(center, level, count):
-    """Distant clusters of windows along the contour, with soft amber bloom."""
-    d = np.arange(-6, 7)
-    r2 = d**2 + d[:, None] ** 2
-    glow = 0.16 * np.exp(-r2 / 12) + np.exp(-r2 / 0.85)
-    for _ in range(count):
-        u = center + int(rng.normal(0, 14))
-        v = int(level[u] - top + rng.normal(10, 2.8))
-        band[v - 6 : v + 7, u - 6 : u + 7] += glow[..., None] * rng.uniform(0.45, 1.1) * [255, 139, 36]
-
-
 valley = 1030 + noise(18) * 10 + noise(40) * 4
 forest(valley, 9, [30, 56, 89], [55, 66, 75])
-for center, count in [
-    (400, 10),
-    (905, 6),
-    (1196, 11),
-    (1250, 5),
-    (1325, 7),
-    (1932, 8),
-    (2080, 12),
-    (2174, 5),
-    (2982, 9),
-    (3690, 8),
-]:
-    village(center, valley, count)
 opening = np.interp(
     x,
     [0, 780, 955, 1220, 1310, 1540, 1710, 2110, 2250, 2500, width],

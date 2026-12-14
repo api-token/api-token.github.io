@@ -5,7 +5,7 @@ from pathlib import Path
 from random import Random
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 dest = Path(__file__).resolve().parents[1] / "public/models"
 
@@ -53,25 +53,6 @@ def fir():
     grove.resize((320, 256), Image.Resampling.LANCZOS).save(dest / "grove.webp", quality=83)
 
 
-def chalet():
-    # A small gabled silhouette with lit windows for the settlement across the lake.
-    image = Image.new("RGBA", (192, 128))
-    draw = ImageDraw.Draw(image)
-    draw.polygon([(12, 128), (12, 56), (58, 16), (104, 56), (104, 128)], "#281e21")
-    draw.rectangle((104, 58, 180, 128), "#111a29")
-    draw.rectangle((125, 4, 137, 40), "#192433")
-    draw.polygon([(0, 64), (57, 9), (133, 9), (191, 64), (109, 64), (57, 22)], "#596e91")
-    draw.line([(0, 65), (57, 17), (109, 65), (191, 65)], "#13192a", 7)
-    light = Image.new("RGBA", image.size)
-    for x, y in [(53, 47), (25, 77), (79, 77), (117, 77), (136, 77), (158, 77)]:
-        ImageDraw.Draw(light).rectangle((x, y, x + 10, y + 14), "#ffb23f")
-        draw.rectangle((x, y, x + 10, y + 14), "#fff5b2")
-        draw.line((x + 5, y, x + 5, y + 14), "#5e3528", 1)
-    glow = light.filter(ImageFilter.GaussianBlur(8))
-    image.paste("#ff8726", (0, 0, *image.size), glow.getchannel("A"))
-    image.save(dest / "chalet.webp", lossless=True)
-
-
 def detail():
     rng = np.random.default_rng(51)
     size = 512
@@ -103,5 +84,4 @@ def detail():
 
 
 fir()
-chalet()
 detail()
