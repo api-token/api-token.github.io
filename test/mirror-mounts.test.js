@@ -13,6 +13,19 @@ test('tapped mirror mounts take only the matching TR stud', () => {
   }
 });
 
+test('mirror mounts reject posts of another series or thread', () => {
+  const posts = ['MS1R', 'MS1R/M', 'TR2', 'TR30/M', 'RS1', 'RS25/M'];
+  for (const [code, accepted] of [
+    ['KM05', ['TR2']],
+    ['KM05/M', ['TR30/M']],
+    ['KS2', ['TR2', 'TR30/M']],
+    ['POLARIS-K1', ['TR2', 'TR30/M']],
+  ]) {
+    for (const post of posts)
+      assert.equal(!!connection(mounts[post], code), accepted.includes(post), code + ' on ' + post);
+  }
+});
+
 test('dual clearance seats use a cap screw on either post, including metric Polaris optics', () => {
   for (const code of [
     'KM100-E03',

@@ -27,6 +27,23 @@ test('TR clamps accept either post series and keep at least 3 mm of post exposed
   }
 });
 
+test('representative holders clamp TR posts at their drawing bore depths', () => {
+  // Socket position and insertion depth for TR20/M and TR2 posts.
+  for (const [code, socket, short, long] of [
+    ['PH20/M', [0, 20, 0], 14, 14],
+    ['PH40/M', [0, 40, 0], 17, 33.9],
+    ['PH2', [0, 50.8, 0], 17, 43.9],
+    ['PH40E/M', [0, 44.699, 0], 17, 44.699],
+    ['UPH40/M', [-25, 40.0028, 0], 17, 40.0028],
+  ]) {
+    const holder = mounts[code];
+    const [clamp] = holder.sockets;
+    assert.deepEqual([clamp.x, clamp.y, clamp.z], socket, code);
+    assert.equal(joint(holder, clamp, parts['TR20/M']).depth, short, code);
+    assert.equal(joint(holder, clamp, parts.TR2).depth, long, code);
+  }
+});
+
 test('the post must reach a recessed thumbscrew even at the shallowest insertion', () => {
   for (const [code, minimum] of [
     ['PH2ET', 12.7],

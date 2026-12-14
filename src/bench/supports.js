@@ -1,6 +1,3 @@
-import { postHolders } from './postHolders.js';
-import { posts } from './posts.js';
-
 export const supports = {};
 
 const large = ['M6', '1/4-20'];
@@ -246,10 +243,9 @@ for (const [code, base, thread, bottom, length] of [
 // These spacers have a through tap. The plain clearance spacers (RS…M
 // without a slash) need one screw through the stack and cannot act as taps.
 for (const [index, size] of ['016', '020', '024', '028', '031', '035', '039'].entries()) {
-  const length = index + 4;
-  for (const [code, base] of [
-    ['RS' + length + '/M', 'M6'],
-    ['RS' + size, '1/4-20'],
+  for (const [code, base, length] of [
+    ['RS' + (index + 4) + '/M', 'M6', index + 4],
+    ['RS' + size, '1/4-20', (size / 100) * 25.4],
   ]) {
     supports[code] = {
       kind: 'riser',
@@ -392,25 +388,11 @@ for (const [size, length] of [
   else part.sockets[0].z = -25;
 }
 
-// Use only known pedestal profiles. A bare shaft of the same diameter
-// has no flange for the fork, and a saved custom tap may change its axis.
-function pedestalFor(code, part) {
-  if (part === supports[code]) return part.pedestal;
-  if (part === postHolders[code]) {
-    if (/^PH[\d.]+E(\/M)?$/.test(code)) return 'CF';
-    if (/^RSH[\d.]+(\/M)?$/.test(code)) return 'PF';
-  }
-  if (part === posts[code]) {
-    if (/^RS[\d.]+P(8E|4M|\/M)?$/.test(code)) return 'CF';
-    if (code.startsWith('TRP')) return 'MSC';
-  }
-}
-
 // undefined delegates to the ordinary thread and clamp rules.
 // null rejects a recognized interface without trying a second joint.
 export function supportJoint(socket, code, part) {
   if (socket.type === 'fork')
-    return socket.pedestal === pedestalFor(code, part)
+    return socket.pedestal === part.pedestal
       ? { depth: 0, screw: 'Pedestal clamping fork' }
       : null;
   if (socket.type === 'counterbore')
@@ -418,7 +400,7 @@ export function supportJoint(socket, code, part) {
       ? { depth: 0, screw: part.base + ' cap screw from below' }
       : null;
   if (socket.type === 'miniClamp') {
-    if (part !== posts[code] || !/^MS[\d.]+R(\/M)?$/.test(code)) return null;
+    if (!part.miniPost) return null;
     const depth = Math.min(socket.depth, part.length - 3);
     return depth >= socket.minimum ? { depth, screw: 'Mini post clamp' } : null;
   }

@@ -11,6 +11,7 @@ function pillar(code, length, base, origin = [0, -length / 2, 0]) {
     shaft: code.startsWith('RS') && !/P(8E|4M|\/M)?$/.test(code) ? 'RS' : undefined,
     sockets: [{ x: 0, y: length, z: 0, type: base, label: 'Center' }],
   };
+  return posts[code];
 }
 function stud(code, length, base, thread, kind = 'riser') {
   posts[code] = {
@@ -20,10 +21,13 @@ function stud(code, length, base, thread, kind = 'riser') {
     base,
     sockets: [{ x: 0, y: length, z: 0, type: 'stud', thread, label: thread + ' stud' }],
   };
+  return posts[code];
 }
+// P-series pillar posts have a Ø37.74 mm body.
 for (const mm of [25, 30, 50, 75, 100, 125, 150, 200, 250, 300, 350])
-  pillar('P' + mm + '/M', mm, 'M6');
-for (const n of [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 14]) pillar('P' + n, n * 25.4, '1/4-20');
+  pillar('P' + mm + '/M', mm, 'M6').footRadius = 18.87;
+for (const n of [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 14])
+  pillar('P' + n, n * 25.4, '1/4-20').footRadius = 18.87;
 
 for (const [size, mm] of [
   ['05', 12.5],
@@ -38,10 +42,10 @@ for (const [size, mm] of [
   [6, 155],
 ]) {
   const inches = size === '05' ? 0.5 : size === '075' ? 0.75 : size;
-  pillar('RS' + size + 'P/M', mm, 'M6');
-  pillar('RS' + size + 'P4M', mm, 'M4');
-  pillar('RS' + size + 'P', inches * 25.4, '1/4-20');
-  pillar('RS' + size + 'P8E', inches * 25.4, '8-32');
+  pillar('RS' + size + 'P/M', mm, 'M6').pedestal = 'CF';
+  pillar('RS' + size + 'P4M', mm, 'M4').pedestal = 'CF';
+  pillar('RS' + size + 'P', inches * 25.4, '1/4-20').pedestal = 'CF';
+  pillar('RS' + size + 'P8E', inches * 25.4, '8-32').pedestal = 'CF';
 }
 pillar('RS1G', 25.4, '1/4-20', [-0.71738, 0, 20.30062]);
 pillar('RS2G', 50.8, '1/4-20', [-23.99989, -50.8, 24.12934]);
@@ -75,7 +79,7 @@ for (const suffix of ['', '/M']) {
       suffix ? length : (size === '05' ? 0.5 : size) * 25.4,
       small,
       small,
-    );
+    ).miniPost = true;
 
   // These irises include a removable TR3 or TR75/M. The assembled post
   // still fits a holder, but its upper stud is already occupied.
@@ -113,7 +117,7 @@ for (const [size, length] of [
   [38, 37.9984],
   [50, 50],
 ])
-  stud('TRP' + size + '/M', length, 'M6', 'M4');
+  stud('TRP' + size + '/M', length, 'M6', 'M4').pedestal = 'MSC';
 for (const [size, length] of [
   ['057', 14.4272],
   ['075', 19.05],
@@ -122,7 +126,7 @@ for (const [size, length] of [
   [1.5, 38.1],
   [2, 50.8],
 ])
-  stud('TRP' + size, length, '1/4-20', '8-32');
+  stud('TRP' + size, length, '1/4-20', '8-32').pedestal = 'MSC';
 for (const length of [20, 30, 40, 50, 75, 100, 150, 200, 250, 300]) {
   const code = 'TR' + length + '/M-JP';
   stud(code, length, 'M6', 'M4');

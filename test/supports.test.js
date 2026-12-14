@@ -158,7 +158,9 @@ test('thread adapters bridge matching taps and fixed studs at the shoulder', () 
   const converted = { codes: ['AS6M25E', 'PH2'] };
   close(stack(converted).top.y, 9.652);
   assert.ok(onBoard(converted));
-  close(stack({ codes: ['RS016', 'PH2'] }).top.y, 4);
+  close(stack({ codes: ['RS016', 'PH2'] }).top.y, 4.064);
+  close(stack({ codes: ['RS039', 'PH2'] }).top.y, 9.906);
+  close(stack({ codes: ['RS4/M', 'PH20/M'] }).top.y, 4);
   assert.equal(onBoard(part('AS25E6M').cad), false);
   assert.equal(fit('AS6M25E', 'PH30/M'), null);
   assert.equal(fit('AS6M4M', 'KM100'), null);

@@ -38,7 +38,10 @@ for (const [code, length, origin, minimum] of [
   ['PH100E/M', 104.699, [-6.77755, -40.38856, -6.34484], 11.1],
   ['PH150E/M', 154.699, [4.16918, -83.52336, 0.19924], 10.3],
 ]) {
-  postHolders[code] = holder('Pedestal post holder', length, origin, length, minimum);
+  postHolders[code] = {
+    ...holder('Pedestal post holder', length, origin, length, minimum),
+    pedestal: 'CF',
+  };
 }
 
 // The open side interrupts the Ø12.8 bore. Use its cylindrical arcs for
@@ -121,6 +124,7 @@ for (const [code, length, origin, minimum, depth] of [
 ]) {
   const profile = holder('Pillar post holder', length, origin, depth);
   if (depth) profile.base = code.endsWith('/M') ? 'M6' : '1/4-20';
+  else profile.pedestal = 'PF';
   profile.sockets[0] = {
     x: 0,
     y: length,

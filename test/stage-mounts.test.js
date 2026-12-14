@@ -37,6 +37,24 @@ test('each stage pattern reserves a complete set of distinct board holes at ever
   }
 });
 
+test('inch stage patterns bolt to an inch breadboard and metric patterns do not', () => {
+  for (const board of ['MB4', 'MB1218']) {
+    for (const [code, count] of [
+      ['PR01', 4],
+      ['XR25C', 4],
+      ['XYR1', 4],
+      ['MT1', 2],
+      ['PT1', 2],
+    ]) {
+      const assembly = attach(part(board), part(code));
+      assert.equal(stack(assembly.cad).top.pair.holes.length, count, board + ' ' + code);
+      assert.equal(attach(part(board), part(code + '/M')), null, board + ' ' + code + '/M');
+    }
+  }
+  assert.ok(attach(part('MB1218'), part('M30X')));
+  assert.equal(attach(part('MB1218'), part('M30X/M')), null);
+});
+
 test('translation stages require both screws on the chosen axis of their base plate', () => {
   for (const suffix of ['/M', '']) {
     const base = part('PT101' + suffix);

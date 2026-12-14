@@ -39,6 +39,20 @@ test('accessories snap onto compatible posts and restore as mechanical parts', (
   }
 });
 
+test('tapped accessories take only their own post thread and clearance seats take TR posts', () => {
+  for (const [code, accepted] of [
+    ['KC1', ['TR2']],
+    ['KC1/M', ['TR30/M']],
+    ['SP06T', ['MS1R']],
+    ['SP06T/M', ['MS1R/M']],
+    ['KCB1PB/M', ['RS25/M']],
+    ['KA05TA', ['TR2', 'TR30/M']],
+  ]) {
+    for (const post of Object.values(posts))
+      assert.equal(!!connection(mounts[post], code), accepted.includes(post), code + ' on ' + post);
+  }
+});
+
 test('drawing callouts distinguish cap screws from post taps and cage locks', () => {
   for (const code of ['KA05TA', 'KA1D', 'KA2', 'K5X1', 'K6XS', 'FH2', 'C127TC', 'CH1A']) {
     for (const post of ['TR2', 'TR30/M'])
@@ -72,7 +86,7 @@ test('the CAD bore axis points up from the post seat even on rotated or recessed
     ['KCB1PB/M', [6.35, -6.35, -19.177], 7.62],
     ['FCM/M', [-25.09531, 6.3286, 3.07868], 0.127],
   ]) {
-    const { origin, rotationXYZ = [0, 90, 0] } = accessoryMounts[code];
+    const { origin, rotationXYZ = [0, 90, 0] } = mounts[code];
     const pointOnPost = new Vector3(...point).sub(new Vector3(...origin));
     pointOnPost.applyEuler(new Euler(...rotationXYZ.map(MathUtils.degToRad)));
     assert.ok(pointOnPost.distanceTo(new Vector3(0, height, 0)) < 1e-5, code);
