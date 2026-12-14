@@ -76,10 +76,11 @@ export function cageProfiles(mounts) {
     ['LCP36', [-9.45921, -32.96567, 3.22895]],
   ])
     add(code, { kind: 'mount', name: 'Cage tube clamp', origin }, []);
-  // SP01 and SP02 have opposite M3 and 4-40 taps. Use M3 underneath.
-  for (const [code, origin] of [
+  // Use the M3 tap underneath and the opposite 4-40 tap on top.
+  for (const [code, origin, rotationXYZ] of [
     ['SP01', [0, -12.4968, 3.175]],
-    ['SP02', [-12.4968, 0, 3.175]],
+    ['SP02', [-12.4968, 0, 3.175], [0, 90, 180]],
+    ['SP03', [0, 12.4968, 0], [0, 90, 180]],
   ])
     add(
       code,
@@ -88,7 +89,7 @@ export function cageProfiles(mounts) {
         name: '16 mm cage plate',
         origin,
         base: 'M3',
-        rotationXYZ: code === 'SP02' ? [0, 90, 180] : undefined,
+        rotationXYZ,
       },
       [{ type: '4-40', x: 0, y: 24.9936, z: 0, label: 'Opposite tap' }],
     );
@@ -125,6 +126,108 @@ export function cageProfiles(mounts) {
     const key = parts[code]?.cage ? 'secondCage' : 'cage';
     add(code, { [key]: { spacing, rod, y, depth, holes } }, sockets);
   }
+  plate('SP03', 16, 12.4968, 6.35);
+  add('SP04/M', { kind: 'mount', name: 'Tall cage plate', origin: [0, 0, 3.175] }, []);
+  plate('SP04/M', 16, 40.00373, 6.35, 'SM05');
+
+  // CPM and CPN differ in their rod locking screws. Neither has a post tap.
+  for (const [size, depth] of [
+    ['05', 5.715],
+    ['06', 6.35],
+    ['08', 7.62],
+    ['09', 7.62],
+    ['15', 8.89],
+    ['18', 10.16],
+    ['20', 10.16],
+  ]) {
+    for (const code of ['CPM' + size, 'CPN' + size]) {
+      add(code, { kind: 'mount', name: '30 mm cage plate', origin: [0, -20.32, 0] }, []);
+      plate(code, 30, 20.32, depth);
+    }
+  }
+  for (const [code, height, depth, centerZ, thread] of [
+    ['CP4S', 20.32, 4, -2, 'SM1'],
+    ['CP6S', 20.32, 6, -3, 'SM1'],
+    ['CP6T', 20.32, 6, -3, 'SM1'],
+    ['CP8S', 20.32, 8, -4, 'SM1'],
+    ['CP8T', 20.32, 8, -4, 'SM1'],
+    ['CP07', 25.4, 8.89, 4.445, 'SM1'],
+    ['CP07T', 25.8445, 8.89, 4.445, 'SM1'],
+    ['CP38', 25.4, 8.89, 4.445, 'SM1'],
+    ['CP38T', 25.8445, 8.89, 4.445, 'SM1'],
+    ['CP1XY', 20.32, 8.89, 4.445, 'SM05'],
+    ['CP44F-B', 20.32, 6.35, 3.175, 'SM1'],
+    ['CP90F-B', 20.32, 6.35, 3.175, 'SM1'],
+  ]) {
+    add(code, { kind: 'mount', name: '30 mm cage plate', origin: [0, -height, centerZ] }, []);
+    plate(code, 30, height, depth, thread);
+  }
+  // The CP16 universal post tap accepts 8-32 or M4. Profiles have a single base.
+  add(
+    'CP16',
+    {
+      kind: 'mount',
+      name: 'RMS cage plate',
+      origin: [18.10655, -22.50581, -8.0696],
+      base: '8-32',
+    },
+    [],
+  );
+  plate('CP16', 30, 20.32, 8.89);
+
+  // Rods pass through the back plate. The removable front carries the other thread.
+  for (const [code, spacing, height, depth, centerZ, front, thread] of [
+    ['CP44F', 30, 20.32, 6.35, 3.175, 15.853, 'SM1'],
+    ['CP90F', 30, 20.32, 6.35, 3.175, 15.85741, 'SM1'],
+    ['LCP44F', 60, 35.56, 7.112, 0, 17.76476, 'SM2'],
+    ['LCP90F', 60, 35.56, 7.112, 0, 17.76426, 'SM2'],
+  ]) {
+    add(code, { kind: 'mount', name: 'Removable cage plate', origin: [0, -height, centerZ] }, [
+      end(thread, front - centerZ, height),
+      end(thread, -depth / 2, height),
+    ]);
+    plate(code, spacing, height, depth);
+  }
+
+  // LCP4S takes cap screws on the inner square. Only LCP6X has eight through bores.
+  for (const [code, height, depth, thread, origin] of [
+    ['LCP4S', 35.306, 4.064, 'SM1', [0, -35.306, 2.032]],
+    ['LCP6X', 35.306, 6, 'SM1', [0, -35.306, 3]],
+    ['LCP6S', 35.56, 6, null, [0, -35.56, 0]],
+    ['LCP8S', 35.56, 8, 'SM2', [0, -35.56, 0]],
+    ['LCP44F-B', 35.56, 7.112, 'SM2', [25.41895, 6.41131, 51.88627]],
+    ['LCP90F-B', 35.56, 7.112, 'SM2', [0, -35.56, 0]],
+  ]) {
+    add(code, { kind: 'mount', name: '60 mm cage plate', origin }, []);
+    plate(code, 60, height, depth, thread);
+  }
+  plate('LCP6X', 30, 35.306, 6);
+  // The rear of LCP6S has an optic retention lip.
+  add('LCP6S', {}, [end('SM2', 3, 35.56)]);
+  add(
+    'LCP04',
+    {
+      kind: 'mount',
+      name: 'Nikon F cage adapter',
+      base: 'M4',
+      origin: [-35.56, 0, -3.302],
+      rotationXYZ: [0, 90, 90],
+    },
+    [{ type: '8-32', x: 0, y: 71.12, z: 0, label: 'Opposite tap' }, end('SM2', -6.35, 35.56)],
+  );
+  plate('LCP04', 60, 35.56, 12.7);
+  add(
+    'LCP11',
+    {
+      kind: 'mount',
+      name: 'SM2 cage plate',
+      base: '8-32',
+      origin: [39.75968, 82.74788, 39.70646],
+      rotationXYZ: [0, 90, 180],
+    },
+    [end('SM2', -11.43, 36.195), end('SM2', 11.43, 36.195, true)],
+  );
+  plate('LCP11', 60, 36.195, 22.86);
   for (const code of Object.keys({ ...mounts, ...parts })) {
     const sku = code.replace('/M', '');
     if (/^LCP(02|33)$/.test(sku)) {
