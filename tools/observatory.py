@@ -7,7 +7,7 @@ from random import Random
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Euler, Vector
+from mathutils import Euler, Matrix, Vector
 
 root = Path(__file__).resolve().parents[1]
 dest = root / "public" / "models"
@@ -123,7 +123,7 @@ def post(mat, x, y, bottom, height, r, sides=16):
     shaft(mat, (x, y, bottom), (x, y, bottom + height), r, sides)
 
 
-def torus(mat, center, radius, tube, vertical=False, count=36):
+def torus(mat, center, radius, tube, vertical=False, count=36, tilt=None):
     bm = mesh(mat)
     loops = []
     for i in range(count):
@@ -132,7 +132,10 @@ def torus(mat, center, radius, tube, vertical=False, count=36):
             a, b = 2 * pi * i / count, 2 * pi * j / 6
             r = radius + tube * cos(b)
             x, y, z = r * cos(a), r * sin(a), tube * sin(b)
-            ring.append(bm.verts.new(Vector(center) + Vector((x, -z, y) if vertical else (x, y, z))))
+            offset = Vector((x, -z, y) if vertical else (x, y, z))
+            if tilt:
+                offset.rotate(tilt)
+            ring.append(bm.verts.new(Vector(center) + offset))
         loops.append(ring)
     for i, row in enumerate(loops):
         prev = loops[i - 1]
@@ -165,10 +168,12 @@ def panel(mat, origin, across, up, print_rect=None):
     surfaces.append((mat, face, print_rect))
 
 
-def globe(mat, center, r, rings=10, sides=20):
+def globe(mat, center, r, rings=10, sides=20, transform=None):
     bm = mesh(mat)
     verts = bmesh.ops.create_uvsphere(bm, u_segments=sides, v_segments=rings, radius=r)["verts"]
     for v in verts:
+        if transform is not None:
+            v.co = transform @ v.co
         v.co += Vector(center)
         for face in v.link_faces:
             face.smooth = True
@@ -537,6 +542,87 @@ def shade(x, y, z, r):
     light((x, y, z + r), (x, y, z + 1), 270 * r * r, amber, r * 0.8)
 
 
+def field_camera(x, y, z):
+    # Turn the lens into the room to show the bellows behind the front standard.
+    angle = 0.5
+    rotation = Euler((0, 0, angle)).to_matrix()
+
+    def point(depth, side, height):
+        return Vector((x, y, z)) + rotation @ Vector((depth, side, height))
+
+    def board(mat, center, size, bevel=0.005):
+        block(mat, point(*center), size, bevel, angle=angle)
+
+    board(walnut, (0, 0, 0.025), (0.49, 0.46, 0.05), 0.012)
+    board(teak, (-0.205, 0, 0.268), (0.08, 0.49, 0.436), 0.012)
+    board(graphite, (-0.248, 0, 0.27), (0.012, 0.42, 0.36))
+    board(rubber, (-0.205, 0, 0.537), (0.045, 0.2, 0.025), 0.01)
+    board(oak, (0.125, 0, 0.27), (0.046, 0.338, 0.306), 0.009)
+    board(walnut, (0.15, 0, 0.27), (0.012, 0.251, 0.251))
+    for s in (-1, 1):
+        board(brass, (-0.205, s * 0.087, 0.51), (0.036, 0.022, 0.048))
+        board(brass, (0.04, s * 0.18, 0.058), (0.404, 0.026, 0.016))
+        board(bronze, (0.125, s * 0.18, 0.237), (0.035, 0.022, 0.342))
+        for height in (0.092, 0.27):
+            shaft(brass, point(0.125, s * 0.191, height), point(0.125, s * 0.219, height), 0.026)
+        for height in (0.14, 0.4):
+            shaft(brass, point(0.148, s * 0.145, height), point(0.155, s * 0.145, height), 0.009)
+
+    # Alternating ridges and valleys taper from the plate holder to the lens board.
+    bm = mesh(rust)
+    for i in range(17):
+        t = i / 16
+        half = 0.16 - 0.053 * t + 0.028 * (i % 2)
+        row = [
+            bm.verts.new(point(-0.165 + 0.267 * t, s * (half + 0.02), 0.27 + h * half))
+            for s, h in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        ]
+        if i:
+            for j in range(4):
+                bm.faces.new((prev[j - 1], prev[j], row[j], row[j - 1]))
+        prev = row
+
+    for mat, start, end, radius in (
+        (brass, 0.156, 0.173, 0.112),
+        (black, 0.173, 0.203, 0.093),
+        (brass, 0.203, 0.296, 0.081),
+        (bronze, 0.25, 0.265, 0.087),
+        (brass, 0.296, 0.318, 0.098),
+        (rubber, 0.318, 0.322, 0.082),
+    ):
+        shaft(mat, point(start, 0, 0.27), point(end, 0, 0.27), radius, 32)
+    # A shallow convex face picks up the room reflections around the edge of the glass.
+    globe(glass, point(0.322, 0, 0.27), 0.067, 14, 32, rotation @ Matrix.Diagonal((0.28, 1, 1)))
+
+
+def orrery(x, y, z):
+    post(walnut, x, y, z, 0.064, 0.236, 40)
+    post(brass, x, y, z + 0.064, 0.009, 0.225, 40)
+    post(green, x, y, z + 0.073, 0.034, 0.204, 40)
+    post(bronze, x, y, z + 0.107, 0.04, 0.094, 32)
+    post(brass, x, y, z + 0.147, 0.33, 0.023)
+    globe(gold, (x, y, z + 0.48), 0.116, 16, 32)
+
+    # Each planet has its own collar and arm on the central spindle.
+    planets = (
+        (0.075, 0.45, 0.39, 0.079, linen),
+        (-0.061, -0.464, 0.313, 0.051, clay),
+        (-0.087, -0.265, 0.459, 0.064, velvet),
+        (0.026, 0.197, 0.36, 0.032, paper),
+    )
+    for i, (dx, dy, height, radius, mat) in enumerate(planets):
+        arm = z + 0.172 + i * 0.044
+        post(bronze, x, y, arm - 0.017, 0.034, 0.043)
+        shaft(brass, (x, y, arm), (x + dx, y + dy, arm), 0.01, 10)
+        post(brass, x + dx, y + dy, arm, z + height - arm, 0.008, 10)
+        center = (x + dx, y + dy, z + height)
+        globe(mat, center, radius)
+        if mat == linen:
+            tilt = Euler((0.38, 0.44, 0))
+            torus(brass, center, 0.112, 0.013, tilt=tilt)
+            torus(bronze, center, 0.136, 0.006, tilt=tilt)
+
+
 def library():
     # Tall bookshelves on the west wall, with a low cabinet and lights under each shelf.
     obstacle(-5.46, 0.32, 0.98, 7.68)
@@ -579,12 +665,10 @@ def library():
                     for height in (0.056, h - 0.067, h - 0.045):
                         block(brass, (-5.347, pos + w / 2, z + height), (0.005, w - 0.017, 0.009))
                     pos += w
-        if bay in (1, 3):
-            for j in range(3):
-                pos = y + 0.34 + 0.38 * j
-                post(black, -5.23, pos, 1.025, 0.04, 0.12)
-                post(black, -5.23, pos, 1.062, 0.15 + j * 0.065, 0.092)
-                post(brass, -5.23, pos, 1.182 + j * 0.065, 0.013, 0.096)
+        if bay == 1:
+            field_camera(-5.34, y + 0.75, 1.025)
+        elif bay == 3:
+            orrery(-5.33, y + 0.75, 1.025)
         elif bay == 2:
             plant(-5.27, y + 0.75, 1.025, 0.53, green)
         else:
