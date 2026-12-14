@@ -680,7 +680,7 @@ def entrance():
             shaft(brass, point(i * pi / 16), point((i + 1) * pi / 16), 0.012, 6)
     light((3.4, -5.05, 3.83), center, 58, amber, 0.6)
     letters("RYAN BROWN", (-3.7, -5.886, 2.38), 0.28, paper, pi)
-    letters("PRECISION OPTICS", (-3.7, -5.886, 2.12), 0.117, paper, pi)
+    letters("ZERNIKE PRECISION OPTICS", (-3.7, -5.886, 2.12), 0.117, paper, pi)
     light((-3.74, -5.13, 3.55), (-3.74, -5.91, 2.27), 34, amber, 2.1, 0.32)
 
 
