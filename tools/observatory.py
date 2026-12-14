@@ -629,22 +629,25 @@ def seat(y, count):
     x, w = 5.03, 0.89 * count
     obstacle(x, y, 1.16, w + 0.33)
     slab(walnut, x, y, 0.25, 1.07, w + 0.29, 0.14)
-    slab(teak, x + 0.45, y, 0.64, 0.14, w + 0.28, 0.81)
+    slab(teak, x + 0.45, y, 0.6825, 0.14, w + 0.28, 0.725)
     for side in (-1, 1):
         end = y + side * (w / 2 + 0.085)
         for dx in (-0.4, 0.4):
             post(bronze, x + dx, end, 0, 0.21, 0.043)
-        cushion(velvet, (x, end, 0.516), (1.09, 0.19, 0.53))
-        slab(teak, x, end, 0.67, 1.16, 0.19, 0.11)
-        slab(walnut, x - 0.47, end, 0.44, 0.1, 0.19, 0.48)
+        # Fit the side panel below the wooden rail and the arm pad above it.
+        slab(walnut, x - 0.47, end, 0.4675, 0.1, 0.168, 0.295)
+        cushion(velvet, (x - 0.02, end, 0.4675), (0.798, 0.168, 0.294))
+        slab(teak, x - 0.1, end, 0.67, 0.96, 0.168, 0.11)
+        cushion(velvet, (x - 0.1, end, 0.77), (0.94, 0.168, 0.09))
     for i in range(count):
         pos = y - w / 2 + 0.445 + i * 0.89
-        cushion(velvet, (x - 0.105, pos, 0.426), (0.986, 0.9, 0.29))
-        cushion(velvet, (x + 0.287, pos, 0.83), (0.32, 0.9, 0.91), (0, 0.18, 0))
-    cushion(gold, (x + 0.01, y + w / 2 - 0.24, 0.79), (0.28, 0.55, 0.54), (0.19, 0.32, -0.23))
+        cushion(velvet, (x - 0.11, pos, 0.445), (0.976, 0.888, 0.25))
+        cushion(velvet, (x + 0.221, pos, 0.932), (0.28, 0.888, 0.72), (0, 0.15, 0))
+    # The end pillows lean against the backs. The lumbar pillow rests against the russet one.
+    cushion(gold, (x - 0.103, y + w / 2 - 0.283, 0.848), (0.26, 0.53, 0.52), (0.075, 0.29, -0.14))
     if count > 1:
-        cushion(rust, (x + 0.017, y - w / 2 + 0.31, 0.77), (0.25, 0.66, 0.63), (-0.22, 0.38, 0.28))
-        cushion(linen, (x - 0.2, y - w / 2 + 0.68, 0.69), (0.26, 0.58, 0.36), (0.15, 0.28, 0.27))
+        cushion(rust, (x - 0.1, y - w / 2 + 0.325, 0.879), (0.24, 0.62, 0.59), (-0.065, 0.32, 0.12))
+        cushion(linen, (x - 0.338, y - w / 2 + 0.79, 0.755), (0.22, 0.55, 0.35), (0, 0.28, -0.27))
 
 
 def lounge():

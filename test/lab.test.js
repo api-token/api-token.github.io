@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { Raycaster, Vector3 } from 'three';
+import { DoubleSide, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { deckBounds } from '../src/bench/mounts.js';
 
@@ -30,6 +30,31 @@ test('all four curtains gather inside their brass rings', () => {
       }
       assert.ok(extent > 0 && extent < opening, `curtain at ${x}, ${height}, ${z}`);
     }
+  }
+});
+
+test('sofa and armchair pillows clear each other, the cushions and the frame', () => {
+  const upholstery = scene.getObjectByName('Furnishings').clone();
+  upholstery.material = upholstery.material.clone();
+  upholstery.material.side = DoubleSide;
+
+  // Each ray must exit one cushion before entering another or reaching the wood.
+  function check(origin, direction, count) {
+    const ray = new Raycaster(new Vector3(...origin), new Vector3(...direction), 0, 1.4);
+    const hits = ray.intersectObject(upholstery);
+    assert.equal(hits.length, 2 * count, `cushions at ${origin}`);
+    hits.forEach(({ face }, i) => {
+      assert.equal(face.normal.dot(ray.ray.direction) < 0, i % 2 === 0, `overlap at ${origin}`);
+    });
+    assert.ok(hits.at(-1).distance <= ray.intersectObject(shell)[0].distance, `frame at ${origin}`);
+  }
+
+  // Cross both throws, then probe each end pillow toward the back, seat and arm.
+  check([4.32, 0.814, 4.45], [1, 0, 0], 3);
+  for (const [z, side] of [[4.68, 1], [2.62, -1], [-0.42, -1]]) {
+    check([4.32, 0.814, z], [1, 0, 0], 2);
+    check([4.92, 1.4, z], [0, -1, 0], 2);
+    check([4.91, 0.69, z - side * 0.4], [0, 0, side], 1);
   }
 });
 
