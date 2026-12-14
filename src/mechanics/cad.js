@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { compactBoard, nexusGrid } from './nexus.js';
+import { gridMaterial } from './gridMaterial.js';
 import { threads } from './joints.js';
 
 const vector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
@@ -9,7 +11,7 @@ export async function decodeModel(blob, { flat = false } = {}) {
   if (blob.size < 18) throw Error('Invalid CAD file.');
   const footer = new DataView(await blob.slice(-4).arrayBuffer());
   const size = footer.getUint32(0, true);
-  const limit = flat ? 288 : 128;
+  const limit = 288;
   if (size > limit * 1024 * 1024) throw Error('This mesh exceeds the ' + limit + ' MiB viewer limit.');
   const bytes = new Uint8Array(size);
   let offset = 0;
@@ -33,12 +35,24 @@ export async function decodeModel(blob, { flat = false } = {}) {
   )
     throw Error('Invalid CAD dimensions.');
   bytes.copyWithin(0, line + 1);
-  const vertices = new Float32Array(bytes.buffer, 0, (size - line - 1) / 4);
+  let vertices = new Float32Array(bytes.buffer, 0, (size - line - 1) / 4);
   if (!vertices.every(Number.isFinite)) throw Error('Invalid CAD coordinates.');
+  const grid = nexusGrid(info);
+  let material;
+  if (grid) {
+    const display = info.proceduralGrid === true ? vertices : compactBoard(vertices, grid);
+    if (display) {
+      vertices = display;
+      material = gridMaterial(grid);
+    }
+  }
+  if (!flat && !material && size > 128 * 1024 * 1024)
+    throw Error('This mesh exceeds the 128 MiB viewer limit.');
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-  if (!flat) geometry.computeVertexNormals();
-  return { info, geometry };
+  if (material) geometry.addEventListener('dispose', () => material.dispose());
+  else if (!flat) geometry.computeVertexNormals();
+  return { info, geometry, material };
 }
 
 export function datum(part, info) {

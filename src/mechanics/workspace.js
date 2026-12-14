@@ -361,7 +361,7 @@ export function createMechanics(invalidate) {
     $('confirmTap').checked = false;
     $('useCad').disabled = true;
     root.clear();
-    const m = new THREE.Mesh(review.geometry, detailMaterial);
+    const m = new THREE.Mesh(review.geometry, review.material ?? detailMaterial);
     root.add(m);
     const selected = [+$('cadEntry').value, +$('cadExit').value];
     const bore = review.options[selected[0]];
@@ -415,7 +415,7 @@ export function createMechanics(invalidate) {
       exit = options[+$('cadExit').value];
     const part = customPart(info, entry, exit);
     definitions[info.code] = part;
-    cad.set(info.code, { geometry, origin: part.origin });
+    cad.set(info.code, { geometry, material: review.material, origin: part.origin });
     back();
     const match = nodes
       .flatMap((n, id) => definitions[n.code].sockets.map((s, i) => ({ s, id, i })))

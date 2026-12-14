@@ -1,8 +1,8 @@
 // Dev-only Vite middleware that serves local Thorlabs .optomech models without bundling them.
 // GET /__optomech/catalog       -> [{ code, title }] for every .optomech file in the models directory
-// GET /__optomech/model?code=X  -> raw (gzip) bytes of that file, sent without Content-Encoding
+// GET /__optomech/model?code=X  -> gzip mesh bytes, preferring a current local display cache
 import { constants } from 'node:fs';
-import { open, readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, open, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
@@ -112,6 +112,9 @@ export function middleware(dir) {
           file = (await index).get(code);
         }
         if (!file) return send(res, 404, { error: 'Not found' });
+        const display = await lstat(file + '.display').catch(() => null);
+        if (display?.isFile() && display.mtimeMs >= (await lstat(file)).mtimeMs)
+          file += '.display';
         const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
         const info = await handle.stat();
         if (!info.isFile()) {

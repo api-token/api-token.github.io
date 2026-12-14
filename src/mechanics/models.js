@@ -79,7 +79,8 @@ export function makePart(part, cad) {
   const root = new THREE.Group();
   const { kind, length: l, depth: d, center: h } = part;
   if (cad) {
-    const m = mesh(root, cad.geometry, kind === 'board' ? silver : kind === 'post' ? steel : black);
+    const material = kind === 'board' ? silver : kind === 'post' ? steel : black;
+    const m = mesh(root, cad.geometry, cad.material ?? material);
     m.position.fromArray(cad.origin).negate();
     if (part.rotation) root.quaternion.copy(part.rotation);
   } else if (kind === 'board') {

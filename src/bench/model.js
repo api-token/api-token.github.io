@@ -101,7 +101,7 @@ function imported(part, models) {
     const kind = item.part?.kind;
     const mesh = new THREE.Mesh(
       geometry,
-      kind === 'board' || kind === 'post' ? cadSteel : cadBlack,
+      model.material ?? (kind === 'board' || kind === 'post' ? cadSteel : cadBlack),
     );
     mesh.castShadow = mesh.receiveShadow = true;
     if (!item.part && part.cad.tap) {
