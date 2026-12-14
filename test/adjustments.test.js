@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BoxGeometry, Group } from 'three';
-import { adjustments, dragValue } from '../src/bench/adjustments.js';
+import { adjustments, dragValue, rotationControl } from '../src/bench/adjustments.js';
 import { makePart, restoreBoard, validLayout } from '../src/bench/layout.js';
 import { createBoard } from '../src/bench/model.js';
 import { prepareArticulation } from '../src/bench/models.js';
@@ -58,6 +58,32 @@ test('stage, joint, post, mount and mirror adjustments compose without moving th
   assert.ok(end.height > start.height);
   assert.equal(end.angle, 210);
   assert.deepEqual(restoreBoard([p]), [p]);
+});
+
+test('rotating the selected upper translation stage gives independent XY travel', () => {
+  let p = assemble('DTS25/M', 'DTS25/M');
+  const control = rotationControl(p, 1);
+  p = { ...p, ...control.change(control.value + control.step) };
+  assert.equal(p.angle, 0);
+  assert.equal(stack(p.cad).top.angle, 90);
+
+  p = drag(p, 0, 'z', 48);
+  p = drag(p, 1, 'z', 96);
+  const { top } = stack(p.cad);
+  assert.deepEqual([top.x, top.y, top.z], [0, 20, 5]);
+  assert.ok(Math.abs(top.carriage.x - 10) < 1e-9);
+  assert.ok(Math.abs(top.carriage.z - 5) < 1e-9);
+  assert.deepEqual(restoreBoard(JSON.parse(JSON.stringify([p]))), [p]);
+});
+
+test('rotation stays on the base for a single slide or a joint without quarter turns', () => {
+  for (const p of [hardware('DTS25/M'), assemble('PT101/M', 'PT1/M')]) {
+    const control = rotationControl(p, p.cad.codes.length - 1);
+    const next = { ...p, ...control.change(control.value + control.step) };
+    assert.equal(next.angle, 90);
+    assert.deepEqual(next.cad, p.cad);
+    assert.ok(validLayout([next]));
+  }
 });
 
 test('dragging rail carriers, cage plates and slip-fit tubes moves their own joint', () => {

@@ -18,7 +18,7 @@ import {
   validLayout,
 } from './layout.js';
 import { createBoard, scale, tableHeight } from './model.js';
-import { adjustments, dragValue } from './adjustments.js';
+import { adjustments, dragValue, rotationControl } from './adjustments.js';
 import { createCatalog } from './catalog.js';
 import {
   attach,
@@ -150,12 +150,7 @@ export function createEditor(scene, invalidate, resize) {
     },
     current,
     (cad) => select(null, makePart(nextId(), 'hardware', 0, 0, { cad })),
-    (next, index) =>
-      replace(
-        layout.map((p) => (p.id === next.id ? next : p)),
-        next.id,
-        index,
-      ),
+    replacePart,
     update,
   );
 
@@ -172,6 +167,13 @@ export function createEditor(scene, invalidate, resize) {
     } catch {
       $('hint').textContent = 'Storage unavailable. Changes last until you reload.';
     }
+  }
+  function replacePart(next, index) {
+    replace(
+      layout.map((p) => (p.id === next.id ? next : p)),
+      next.id,
+      index,
+    );
   }
   function replace(next, id = null, index) {
     if (!validLayout(next)) {
@@ -398,17 +400,16 @@ export function createEditor(scene, invalidate, resize) {
           ? 'Hover or tap a part to edit · Drag the board to orbit'
           : 'Choose a laser or hardware · Drag the board to orbit';
   }
-  function rotationButtons() {
-    const cad = (placing || current()).cad;
-    const step = boardPattern(cad) || mounts[cad.codes[0]]?.pattern ? 90 : 45;
+  function rotationButtons({ step }) {
     return `<div class="row"><button id="rotateBack">↻ ${step}°</button><button id="rotate">↺ ${step}°</button><button id="flip">Flip</button></div>`;
   }
-  function rotate(degrees) {
+  function rotate(direction) {
     const p = placing || current();
     if (!p) return;
-    if ((boardPattern(p.cad) || mounts[p.cad.codes[0]]?.pattern) && Math.abs(degrees) === 45)
-      degrees *= 2;
-    const angle = ((p.angle + degrees + 540) % 360) - 180;
+    const control = rotationControl(p, drag?.moved ? undefined : component);
+    const degrees = direction === 'flip' ? 180 : direction * control.step;
+    const { angle, cad } = control.change(((control.value + degrees + 540) % 360) - 180);
+    if (cad) return replacePart({ ...p, cad }, component);
     if (placing) {
       placing.angle = angle;
       showTargets(placing);
@@ -491,7 +492,7 @@ export function createEditor(scene, invalidate, resize) {
             ? 'Set down without a fastener, or snap to a green mounting point.'
             : 'Tap a hole or a compatible assembly. Green marks a connection.';
       panel.innerHTML = placing
-        ? `<h2>${icon(placing.type)}<span id="placingName"></span></h2><p>${guidance}</p>${needsJoint ? '<button id="loose">Set down loose</button>' : ''}${rotationButtons()}<button id="cancel">Cancel placement</button>`
+        ? `<h2>${icon(placing.type)}<span id="placingName"></span></h2><p>${guidance}</p>${needsJoint ? '<button id="loose">Set down loose</button>' : ''}${rotationButtons(rotationControl(placing))}<button id="cancel">Cancel placement</button>`
         : `<h2>${layout.length ? 'Optical layout' : 'Empty breadboard'}</h2><p>Choose Laser to place a mounted source. Select its barrel to adjust the beam. To match its height, stack PH40/M, TR30/M and LMR1/M for the next optic.</p>
         <p class="detail">${layout.length} / 48 assemblies · M6 holes</p>
         <button id="interferometer">Load reference interferometer</button>`;
@@ -501,15 +502,17 @@ export function createEditor(scene, invalidate, resize) {
     const pos = (key) =>
       `<label>${key.toUpperCase()} <input type="number" data-field="${key}" min="${pitch - limits[key]}" max="${limits[key]}" step="${pitch}" value="${p[key]}"></label>`;
     const { codes } = p.cad;
+    const rotation = rotationControl(p, component);
     const optical = component === codes.length - 1 && p.type !== 'hardware';
     panel.innerHTML = `<h2>${icon(optical ? p.type : 'hardware')}
       ${codes.length > 1 ? '<select id="benchComponent" aria-label="Component in assembly"></select>' : '<span id="partName"></span>'}</h2>
+      ${rotation.key === 'joint' ? '<div class="detail">Rotate selected stage</div>' + rotationButtons(rotation) : ''}
       <div id="mountPanel"></div>
       ${optical ? opticalProperties(p) : ''}
       <button id="inspectPart">Inspect in 3D</button>
       <h3>Whole assembly</h3>
       <div class="row">${pos('x')}${pos('y')}</div><div class="detail">Base hole in mm</div>
-      ${property('angle', p)}${rotationButtons()}
+      ${property('angle', p)}${rotation.key === 'angle' ? rotationButtons(rotation) : ''}
       <div class="row"><button id="copy">Copy</button><button id="remove">Remove</button></div>`;
     const picker = $('benchComponent');
     if (picker) {
@@ -621,11 +624,11 @@ export function createEditor(scene, invalidate, resize) {
         return;
       }
       case 'rotate':
-        return rotate(45);
+        return rotate(1);
       case 'rotateBack':
-        return rotate(-45);
+        return rotate(-1);
       case 'flip':
-        return rotate(180);
+        return rotate('flip');
       case 'interferometer':
         return loadExample('Mach–Zehnder');
       case 'sign':
@@ -1062,7 +1065,7 @@ export function createEditor(scene, invalidate, resize) {
     }
     // Don't apply an assembly shortcut to the previous selection during hover.
     if (hovered && (hovered.id !== selected || hovered.index !== component)) return;
-    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) return rotate(e.shiftKey ? -45 : 45);
+    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) return rotate(e.shiftKey ? -1 : 1);
     const p = current();
     if (!p) return;
     if (e.key === 'Delete') return $('remove').click();

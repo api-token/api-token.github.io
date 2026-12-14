@@ -1,5 +1,5 @@
 import { controls } from './layout.js';
-import { boardPattern, rotatedPort, stack, tapAt } from './mounts.js';
+import { boardPattern, mounts, rotatedPort, stack, tapAt } from './mounts.js';
 import { motions } from './travel.js';
 
 export function stagePosition(original, index, axis, value) {
@@ -18,6 +18,25 @@ export function insertionPosition(original, items, index, value) {
     .slice(1)
     .map((part) => (part.index === index ? value : (part.insertion?.depth ?? null)));
   return { ...cad, depths };
+}
+
+export function rotationControl({ cad, angle }, index) {
+  if (index > 0 && mounts[cad.codes[index]]?.kind === 'stage') {
+    const { items } = stack(cad);
+    const item = items[index];
+    if (item.pair.holes && items[item.parentIndex].part.kind === 'stage') {
+      const joint = jointRotation(cad, items, item);
+      if (joint && [-180, -90, 0, 90].every((v) => joint.angles.includes(v)))
+        return {
+          key: 'joint',
+          value: joint.value,
+          step: 90,
+          change: (v) => ({ cad: joint.turn(v) }),
+        };
+    }
+  }
+  const step = boardPattern(cad) || mounts[cad.codes[0]]?.pattern ? 90 : 45;
+  return { key: 'angle', value: angle, step, change: (v) => ({ angle: v }) };
 }
 
 export function jointRotation(cad, items, item) {
