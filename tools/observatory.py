@@ -240,19 +240,20 @@ def architecture():
         slab(m, 5.83, 2.1, z, d, 7.34, h)
     light((1.4, 6.18, 2.3), (0, 0, 0.5), 1060, night, 8, 3)
     light((6.18, 2.4, 2.4), (0, 2, 0.3), 750, night, 6, 2.7)
+    curtain(-2.92, 5.45, False, above_desk=True)
     # Leave room for the two perpendicular curtains to flare at the corner.
-    for x in (-2.92, 4.9):
-        curtain(x, 5.45, False)
+    curtain(4.9, 5.45, False)
     for y in (-1.51, 4.9):
         curtain(5.46, y, True)
 
 
-def curtain(x, y, side):
+def curtain(x, y, side, *, above_desk=False):
     obstacle(x, y, 0.3 if side else 0.76, 0.76 if side else 0.3)
     tie, radius, tube = 1.46, 0.156, 0.024
     waist = radius - tube - 0.002  # Clear the flat facets of the brass ring.
+    hem = [(0.95, 0.30), (1.12, 0.255)] if above_desk else [(0.09, 0.46), (0.62, 0.39)]
     rows = [
-        (0.09, 0.46), (0.62, 0.39),
+        *hem,
         (tie - tube, waist), (tie + tube, waist),
         (2.9, 0.4), (4.09, 0.5),
     ]
