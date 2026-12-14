@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.16)
+project(bore_extractor LANGUAGES CXX)
+find_package(OpenCASCADE REQUIRED)
+find_package(nlohmann_json REQUIRED)
+add_executable(extract extract.cpp)
+target_compile_features(extract PRIVATE cxx_std_17)
+target_include_directories(extract PRIVATE ${OpenCASCADE_INCLUDE_DIR})
+target_link_libraries(extract PRIVATE TKDESTEP TKXSBase TKMesh TKTopAlgo TKBRep TKGeomBase TKG3d TKMath TKernel nlohmann_json::nlohmann_json)

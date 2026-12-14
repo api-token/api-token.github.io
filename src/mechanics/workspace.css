@@ -1,0 +1,266 @@
+#mechanics {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  color-scheme: dark;
+  font-size: 13px;
+  --accent: #ff765d;
+  --rule: #2b3139;
+  --dim: #a7b2bf;
+}
+#mechanics:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(316px, 26vw, 398px);
+  grid-template-rows: 56px minmax(0, 1fr);
+}
+#mechanics * {
+  box-sizing: border-box;
+}
+#mechanics [hidden] {
+  display: none;
+}
+#mechanics nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1/-1;
+  background: #0e1115;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--rule);
+}
+#mechanics nav strong {
+  margin-left: 10px;
+  font-weight: 550;
+}
+#mechanics button,
+#mechanics select,
+#mechanics input:not([type='checkbox']) {
+  background: #171b21;
+  border: 1px solid #363d47;
+  border-radius: 5px;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  padding: 0 10px;
+  height: 35px;
+  backdrop-filter: none;
+}
+#mechanics button:hover:not(:disabled),
+#mechanics button[aria-pressed='true'] {
+  background: #262c34;
+  border-color: #616c79;
+}
+#mechanics button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#unboltUndo {
+  margin-left: auto;
+}
+#fixture {
+  position: relative;
+  overflow: hidden;
+}
+#rigView {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+#rigView:active {
+  cursor: grabbing;
+}
+.rig-tools {
+  display: flex;
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  gap: 7px;
+}
+#rigCaption {
+  position: absolute;
+  left: 18px;
+  bottom: 16px;
+  font: 12px/1.55 monospace;
+  white-space: pre-line;
+  color: #d7dfe6;
+  text-shadow: 0 1px 3px black;
+  pointer-events: none;
+}
+#mechanic {
+  overflow: auto;
+  border-left: 1px solid var(--rule);
+  background: #101318;
+  padding: 5px 20px 24px;
+}
+#mechanic h2 {
+  font-size: 11px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--dim);
+  margin: 17px 0 8px;
+}
+#mechanic label,
+#mechanic p,
+#fastener {
+  font-size: 12px;
+  color: var(--dim);
+  line-height: 1.5;
+}
+#mechanic label {
+  display: block;
+}
+#mechanic select,
+#mechanic input:not([type='checkbox']),
+#mechanic button {
+  width: 100%;
+  margin: 4px 0;
+}
+#fastener {
+  min-height: 19px;
+  margin: 5px 0 10px;
+  color: #ffb79e;
+}
+.rig-row {
+  display: flex;
+  gap: 12px;
+}
+.rig-row label {
+  flex: 1;
+}
+#mechanic #bolt,
+#mechanic #useCad {
+  margin-top: 10px;
+  background: var(--accent);
+  color: #1b0c07;
+  border: 0;
+  font-weight: 600;
+}
+#mechanic #bolt:hover:not(:disabled),
+#mechanic #useCad:hover:not(:disabled) {
+  background: #ff907b;
+}
+#jointError {
+  color: #ffaf92;
+  display: block;
+  font-size: 12px;
+}
+#library {
+  border-block: 1px solid var(--rule);
+  margin: 14px 0;
+  padding: 12px 0;
+}
+#library summary {
+  cursor: pointer;
+  color: #e1e6eb;
+}
+#bill .rig-line {
+  display: flex;
+  gap: 5px;
+}
+#bill .rig-line button {
+  height: auto;
+  padding: 7px 9px;
+  display: block;
+  text-align: left;
+  font: 12px monospace;
+  margin: 3px 0;
+}
+#bill .rig-line button:last-child:not(:first-child) {
+  width: 35px;
+  text-align: center;
+  font-size: 16px;
+}
+#bill .rig-line small {
+  font:
+    11px system-ui,
+    sans-serif;
+  color: #aab2bc;
+  display: block;
+  margin-top: 3px;
+}
+#bill .rig-line [aria-pressed='true'] {
+  border-color: var(--accent);
+}
+#mechanic a {
+  color: var(--accent);
+}
+#mechanic #backRig {
+  margin-top: 14px;
+}
+#mechanic #cadCode {
+  font: 18px monospace;
+  color: white;
+}
+@media (max-width: 830px) {
+  #mechanics:not([hidden]) {
+    grid-template-columns: 100%;
+    grid-template-rows: 48px minmax(0, 1fr) 45%;
+  }
+  #mechanics nav {
+    padding: 0 8px;
+    gap: 5px;
+  }
+  #mechanics nav strong {
+    display: none;
+  }
+  #mechanics button {
+    font-size: 12px;
+    padding: 0 7px;
+    height: 31px;
+  }
+  #mechanic {
+    padding: 0 14px 20px;
+    border-top: 1px solid var(--rule);
+  }
+  #mechanic h2 {
+    margin: 10px 0 3px;
+  }
+  .rig-tools {
+    top: 8px;
+    right: 8px;
+  }
+  #rigCaption {
+    bottom: 7px;
+    left: 10px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 470px) {
+  #studio .identity {
+    display: none;
+  }
+  #studio .workspace {
+    gap: 1px;
+  }
+  #studio .studio-nav {
+    gap: 1px;
+    padding: 0 4px;
+  }
+  #studio .files {
+    gap: 0;
+  }
+}
+@media (max-width: 355px) {
+  #studio #toLab span {
+    display: none;
+  }
+  #studio .studio-nav button {
+    padding: 0 3px;
+  }
+}
+#bodyList {
+  max-height: 170px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font: 11px/1.65 monospace;
+  padding-left: 30px;
+}
+#modelReview details {
+  margin: 14px 0;
+  cursor: pointer;
+}
+#tapInfo {
+  overflow-wrap: anywhere;
+}

@@ -1,219 +1,244 @@
 import * as THREE from 'three';
-import './style.scss'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { createLimitPan } from './util/OrbitControlsUtil';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { createInput } from './input.js';
+import { installOptics } from './optics.js';
+import './style.css';
+import { createStudio } from './design/studio.js';
+import { connectLibrary } from './mechanics/library.js';
+import { createMechanics } from './mechanics/workspace.js';
+import { createEditor } from './bench/editor.js';
 
-const canvas = document.querySelector('#experience-canvas')
+const canvas = document.querySelector('#world');
+const status = document.querySelector('#status');
+const help = document.querySelector('#help');
+const helpButton = document.querySelector('#helpButton');
 
-const sizes = {
-  width: window.innerWidth,
-  height: window.innerHeight
+function lightRoom(scene, renderer) {
+  const ceiling = new THREE.DirectionalLight(0xffe6cb, 1.5);
+  ceiling.position.set(-3, 6, 1);
+  scene.add(ceiling, new THREE.HemisphereLight(0xb5d5ff, 0x827571, 1.1));
+  const reflection = new THREE.WebGLCubeRenderTarget(128);
+  const probe = new THREE.CubeCamera(0.08, 30, reflection);
+  probe.position.set(-0.4, 1.85, 0.6);
+  probe.update(renderer, scene);
+  scene.environment = reflection.texture;
+  scene.environmentIntensity = 0.72;
 }
 
-const scene = new THREE.Scene();
-
-// Loaders
-
-const textureLoader = new THREE.TextureLoader();
-
-const dracoLoader = new DRACOLoader();
-dracoLoader.setDecoderPath('/draco/');
-
-const loader = new GLTFLoader();
-loader.setDRACOLoader(dracoLoader);
-
-const textureMap = {
-  First: {
-    day: "/textures/First.webp",
-    // night: "/textures/"
-  },
-  Second: {
-    day: "/textures/Second.webp",
-    // night: "/textures/"
-  },
-  Third: {
-    day: "/textures/Third.webp",
-    // night: "/textures/"
-  },
-  Fourth: {
-    day: "/textures/Fourth.webp",
-    // night: "/textures/"
-  },
-
-}
-
-const loadedTextures = {
-  day: {},
-  night: {}
-}
-
-Object.entries(textureMap).forEach(([key, paths]) => {
-  const dayTexture = textureLoader.load(paths.day);
-  dayTexture.flipY = false;
-  loadedTextures.day[key] = dayTexture;
-});
-
-loader.load("/models/room.glb", (glb) => {
-  glb.scene.traverse((child) => {
-    if (child.isMesh) {
-      console.log(child.name);
-      Object.keys(textureMap).forEach(key => {
-        if (child.name.includes(key)) {
-          const material = new THREE.MeshBasicMaterial({
-            map: loadedTextures.day[key]
-          });
-          child.material = material;
-        }
-      });
-    }
-  });;
-
-  scene.add(glb.scene);
-
-});
-
-// ---------- SETUP LIGHTING ----------
-// For now using lighting from https://threejs.org/examples/#webgl_lights_hemisphere
-scene.background = new THREE.Color().setHSL( 0.6, 0, 1 );
-scene.fog = new THREE.Fog( scene.background, 1, 5000 );
-
-const hemiLight = new THREE.HemisphereLight( 0xffffff, 0xffffff, 2 );
-hemiLight.color.setHSL( 0.6, 1, 0.6 );
-hemiLight.groundColor.setHSL( 0.095, 1, 0.75 );
-hemiLight.position.set( 0, 50, 0 );
-scene.add( hemiLight );
-
-const dirLight = new THREE.DirectionalLight( 0xffffff, 3 );
-dirLight.color.setHSL( 0.1, 1, 0.95 );
-dirLight.position.set( - 1, 1.75, 1 );
-dirLight.position.multiplyScalar( 30 );
-scene.add( dirLight );
-
-dirLight.castShadow = true;
-
-dirLight.shadow.mapSize.width = 2048;
-dirLight.shadow.mapSize.height = 2048;
-
-const d = 50;
-
-dirLight.shadow.camera.left = - d;
-dirLight.shadow.camera.right = d;
-dirLight.shadow.camera.top = d;
-dirLight.shadow.camera.bottom = - d;
-
-dirLight.shadow.camera.far = 3500;
-dirLight.shadow.bias = - 0.0001;
-
-// GROUND
-
-const groundGeo = new THREE.PlaneGeometry( 10000, 10000 );
-const groundMat = new THREE.MeshLambertMaterial( { color: 0xffffff } );
-groundMat.color.setHSL( 0.095, 1, 0.75 );
-
-const ground = new THREE.Mesh( groundGeo, groundMat );
-ground.position.y = - 33;
-ground.rotation.x = - Math.PI / 2;
-ground.receiveShadow = true;
-scene.add( ground );
-
-// SKYDOME
-
-const vertexShader = document.getElementById( 'vertexShader' ).textContent;
-const fragmentShader = document.getElementById( 'fragmentShader' ).textContent;
-const uniforms = {
-  'topColor': { value: new THREE.Color( 0x0077ff ) },
-  'bottomColor': { value: new THREE.Color( 0xffffff ) },
-  'offset': { value: 33 },
-  'exponent': { value: 0.6 }
-};
-uniforms[ 'topColor' ].value.copy( hemiLight.color );
-
-scene.fog.color.copy( uniforms[ 'bottomColor' ].value );
-
-const skyGeo = new THREE.SphereGeometry( 1000, 32, 15 );
-const skyMat = new THREE.ShaderMaterial( {
-  uniforms: uniforms,
-  vertexShader: vertexShader,
-  fragmentShader: fragmentShader,
-  side: THREE.BackSide
-} );
-
-const sky = new THREE.Mesh( skyGeo, skyMat );
-scene.add( sky );
-
-// ---------- END SETUP LIGHTING ----------
-
-const camera = new THREE.PerspectiveCamera( 75, sizes.width / sizes.height , 0.1, 1000 );
-
-const renderer = new THREE.WebGLRenderer({canvas: canvas, antialias: true});
-renderer.setSize( sizes.width, sizes.height );
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-
-document.body.appendChild( renderer.domElement );
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.15;
-
-// Set starting positions based on screen size
-if (window.innerWidth < 768) {
-  camera.position.set(5.011558695227119, 2.990081239112556, 4.80380085188688);
-  controls.target.set(-0.13228971485785346, 0.4686035244663677, -0.11783050532381764);
-} else {
-  camera.position.set(3.3734282795950787, 1.7620280304294986, 3.2200717379937034);
-  controls.target.set(-0.13228971485785346, 0.4686035244663677, -0.11783050532381764);
-
-}
-
-// Control ranges
-controls.minDistance = 1;
-controls.maxDistance = 10;
-controls.minPolarAngle = 0;
-controls.maxPolarAngle = Math.PI / 2;
-controls.minAzimuthAngle = 0;
-controls.maxAzimuthAngle = Math.PI / 2;
-
-// Pan limits
-const panRange = 1.5;
-const panLimit = createLimitPan({ camera, controls, THREE });
-controls.addEventListener('change', () => {
-  panLimit({
-    minX: -panRange,
-    maxX: panRange,
-    minY: 0,
-    maxY: 2,
-    minZ: -panRange,
-    maxZ: panRange
+function addFloorReflection(scene) {
+  const floor = new Reflector(new THREE.PlaneGeometry(12, 12), {
+    textureWidth: 384,
+    textureHeight: 256,
+    multisample: 0,
+    shader: {
+      ...Reflector.ReflectorShader,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        varying vec4 vUv;
+        void main() {
+          vec2 uv = vUv.xy / vUv.w;
+          vec3 tint = vec3(0.);
+          for (int i = -3; i <= 3; i++) {
+            tint += texture2D(tDiffuse, uv + vec2(0., float(i) * .005)).rgb;
+          }
+          gl_FragColor = vec4(tint / 7., .155);
+          #include <colorspace_fragment>
+        }`,
+    },
   });
-});
-
-
-controls.update();
-
-// Event listeners
-window.addEventListener('resize', () => {
-  sizes.width = window.innerWidth;
-  sizes.height = window.innerHeight;
-
-  camera.aspect = sizes.width / sizes.height;
-  camera.updateProjectionMatrix();
-
-  renderer.setSize(sizes.width, sizes.height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-})
-
-const render = () => {
-  controls.update();
-  // console.log('Camera position:', camera.position);
-  // console.log('Orbit controls:', controls.target);
-  // console.log('Orbit controls:', controls.getPolarAngle() * (180 / Math.PI), controls.getAzimuthalAngle() * (180 / Math.PI));
-
-	renderer.render( scene, camera );
-
-  window.requestAnimationFrame(render);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.001;
+  floor.material.transparent = true;
+  floor.material.depthWrite = false;
+  scene.add(floor);
+  return floor;
 }
 
-render();
+async function start() {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const textures = new THREE.TextureLoader();
+  const [{ scene: room }, light, sky] = await Promise.all([
+    new GLTFLoader().loadAsync('/models/observatory.glb'),
+    textures.loadAsync('/models/architecture.webp'),
+    textures.loadAsync('/models/twilight.webp'),
+  ]);
+  const scene = new THREE.Scene();
+  sky.mapping = THREE.EquirectangularReflectionMapping;
+  sky.colorSpace = light.colorSpace = THREE.SRGBColorSpace;
+  scene.background = sky;
+  light.flipY = false;
+  light.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const shell = room.getObjectByName('Architecture');
+  shell.material = new THREE.MeshBasicMaterial({ map: light });
+  scene.add(room);
+  let dirty = true;
+  const invalidate = () => {
+    dirty = true;
+  };
+  const tap = installOptics(room, document.querySelector('#mode'), invalidate);
+  lightRoom(scene, renderer);
+  const mirror =
+    renderer.extensions.has('EXT_color_buffer_float') && !matchMedia('(pointer: coarse)').matches
+      ? addFloorReflection(scene)
+      : null;
+
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.03, 80);
+  camera.rotation.order = 'YXZ';
+  const studio = createStudio(invalidate);
+  const mechanics = createMechanics(invalidate);
+  const fixture = document.getElementById('fixture');
+  const viewport = document.querySelector('#viewport');
+  const editor = createEditor(scene, invalidate, resize);
+  const stage = document.querySelector('#stage');
+  function resize() {
+    invalidate();
+    const editing = editor.active();
+    const designing = studio.active();
+    renderer.shadowMap.enabled = designing || editing || mechanics.active();
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const { left, top, width, height } = mechanics.active()
+      ? fixture.getBoundingClientRect()
+      : designing
+        ? viewport.getBoundingClientRect()
+        : editing
+          ? stage.getBoundingClientRect()
+          : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    Object.assign(canvas.style, { left: left + 'px', top: top + 'px' });
+    if (mirror) mirror.visible = !editing;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    renderer.setSize(width, height);
+    if (mechanics.active()) return mechanics.resize(width, height);
+    if (designing) return studio.resize(width, height);
+    if (editing) return editor.fitCamera(width, height);
+    camera.aspect = width / height;
+    camera.fov = camera.aspect < 1 ? 78 : 58;
+    camera.updateProjectionMatrix();
+  }
+  function reset() {
+    invalidate();
+    camera.position.set(1.52, 1.73, 4.48);
+    camera.lookAt(-0.07, 1.46, 0);
+  }
+  function design(open) {
+    if (editor.active()) document.querySelector('#leave').click();
+    document.querySelector('#studio').hidden = !open;
+    document.querySelector('#hud').hidden = open;
+    document.body.classList.toggle('editing', open);
+    resize();
+  }
+  function hardware(open) {
+    document.getElementById('studio').hidden = open;
+    document.getElementById('mechanics').hidden = !open;
+    resize();
+  }
+  document.getElementById('benchHardware').onclick = () => {
+    design(true);
+    hardware(true);
+  };
+  document.getElementById('toMounts').onclick = () => hardware(true);
+  document.getElementById('closeMounts').onclick = () => hardware(false);
+  new ResizeObserver(() => {
+    if (mechanics.active()) resize();
+  }).observe(fixture);
+  document.querySelector('#toLab').onclick = () => design(false);
+  function breadboard() {
+    if (mechanics.active()) hardware(false);
+    design(false);
+    editor.enter();
+  }
+  document.getElementById('toBench').onclick = breadboard;
+  document.getElementById('rigBench').onclick = breadboard;
+  for (const id of ['labDesign', 'benchDesign'])
+    document.getElementById(id).onclick = () => design(true);
+  new ResizeObserver(() => {
+    if (studio.active()) resize();
+  }).observe(viewport);
+  reset();
+  window.addEventListener('resize', resize);
+  new ResizeObserver(() => {
+    if (editor.active()) resize();
+  }).observe(stage);
+  document.querySelector('#reset').onclick = reset;
+  helpButton.onclick = () => {
+    help.hidden = !help.hidden;
+    helpButton.setAttribute('aria-expanded', !help.hidden);
+  };
+  window.addEventListener('keydown', (e) => {
+    if (editor.active() || studio.active() || mechanics.active()) return;
+    if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) reset();
+    if (e.key === 'Escape' && !help.hidden) helpButton.click();
+  });
+
+  const ray = new THREE.Raycaster();
+  const input = createInput(canvas, document.querySelector('#stick'), (clientX, clientY) => {
+    if (!help.hidden) return helpButton.click();
+    ray.setFromCamera({ x: (clientX / innerWidth) * 2 - 1, y: 1 - (clientY / innerHeight) * 2 }, camera);
+    const hit = ray.intersectObjects([room, editor.group]).find((hit) => hit.object.isMesh);
+    if (!hit) return;
+    const { x, y, z } = hit.point;
+    if (Math.abs(x) <= 2.17 && Math.abs(z) <= 1.03 && y >= 0.75 && y <= 1.55) editor.enter();
+    else tap(hit.object);
+  });
+  const bounds = shell.userData.obstacles;
+  function blocked(x, z) {
+    const radius = 0.25;
+    for (let i = 0; i < bounds.length; i += 4) {
+      if (
+        x > bounds[i] - radius &&
+        x < bounds[i + 2] + radius &&
+        z > bounds[i + 1] - radius &&
+        z < bounds[i + 3] + radius
+      )
+        return true;
+    }
+    return false;
+  }
+  let previous = 0;
+  renderer.setAnimationLoop((now) => {
+    const dt = Math.min(0.06, (now - previous) / 1000);
+    previous = now;
+    const { forward, right, dx, dy, turn } = input();
+    if (mechanics.active()) {
+      if (dirty) renderer.render(mechanics.scene, mechanics.camera);
+      dirty = false;
+      return;
+    }
+    if (studio.active()) {
+      if (dirty) renderer.render(studio.scene, studio.camera);
+      dirty = false;
+      return;
+    }
+    if (editor.active()) {
+      if (dirty) renderer.render(editor.scene, editor.camera);
+      dirty = false;
+      return;
+    }
+    if (!dirty && !forward && !right && !dx && !dy && !turn) return;
+    dirty = false;
+    const rotation = camera.rotation;
+    rotation.y -= dx * 0.004 + turn * dt * 1.8;
+    rotation.x = THREE.MathUtils.clamp(rotation.x - dy * 0.004, -1.45, 1.45);
+    const speed = dt * 2.65;
+    const cos = Math.cos(rotation.y),
+      sin = Math.sin(rotation.y);
+    const p = camera.position;
+    const x = p.x + speed * (right * cos - forward * sin);
+    const z = p.z - speed * (forward * cos + right * sin);
+    if (!blocked(x, p.z)) p.x = x;
+    if (!blocked(p.x, z)) p.z = z;
+    renderer.render(scene, camera);
+  });
+  connectLibrary();
+  status.hidden = true;
+  if (location.hash === '#hardware' || document.getElementById('local-models')) {
+    design(true);
+    hardware(true);
+  } else if (location.hash === '#design') design(true);
+  else editor.enter();
+}
+
+start().catch((error) => {
+  console.error(error);
+  status.textContent = 'The lab couldn’t load. Check your connection and enable WebGL 2, then reload.';
+});
