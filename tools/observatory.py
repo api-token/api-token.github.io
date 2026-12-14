@@ -1,6 +1,7 @@
 import os
+import sys
 from itertools import pairwise
-from math import cos, pi, radians, sin, sqrt, tau
+from math import cos, pi, radians, sin, tau
 from pathlib import Path
 from random import Random
 
@@ -8,6 +9,9 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from curtains import TIE_BOTTOM, TIE_HEIGHT, TIE_TUBE, drape
 
 root = Path(__file__).resolve().parents[1]
 dest = root / "public" / "models"
@@ -50,8 +54,7 @@ velvet = material("Velvet", "266664", rough=0.93)
 linen = material("Flax", "ebc891", rough=0.9)
 clay = material("Terracotta", "b45739")
 rust = material("Russet", "a93f26", rough=0.88)
-curtain_cloth = rust.copy()
-curtain_cloth.name = "Curtain"
+curtain_cloth = material("Curtain", "923e2a", rough=0.92)
 gold = material("Saffron", "eda341")
 canvas = material("Cotton", "fff9ef")
 relief = material("California relief", "fff9ef", rough=0.8)
@@ -256,48 +259,31 @@ def architecture():
         slab(m, 5.83, 2.1, z, d, 7.34, h)
     light((1.4, 6.18, 2.3), (0, 0, 0.5), 1060, night, 8, 3)
     light((6.18, 2.4, 2.4), (0, 2, 0.3), 750, night, 6, 2.7)
-    curtain(-2.92, 5.45, False, behind_desk=True)
+    cloth = drape()
+    curtain(cloth, -2.92, 5.45, False, behind_desk=True)
     # Leave room for the two perpendicular curtains to flare at the corner.
-    curtain(4.9, 5.45, False)
+    curtain(cloth, 4.9, 5.45, False)
     for y in (-1.51, 4.9):
-        curtain(5.46, y, True)
+        curtain(cloth, 5.46, y, True)
 
 
-def curtain(x, y, side, *, behind_desk=False):
+def curtain(cloth, x, y, side, *, behind_desk=False):
     obstacle(x, y, 0.3 if side else 0.76, 0.76 if side else 0.3)
-    tie, radius, tube = 1.46, 0.156, 0.024
-    waist = radius - tube - 0.002  # Clear the flat facets of the brass ring.
-    rows = [
-        (0.09, 0.46), (0.94, 0.29) if behind_desk else (0.62, 0.39),
-        (tie - tube, waist), (tie + tube, waist),
-        (2.9, 0.4), (4.09, 0.5),
-    ]
-
-    def point(i, z, spread):
-        u = i / 16 - 1
-        fold = sin(i * pi * 0.375)
-        # Fit each pleat to the circular opening throughout the ring's height.
-        if spread == waist:
-            v = fold * waist * sqrt(1 - u * u)
-        elif behind_desk and z < tie:
-            # Lay the cloth flat between the desk back and the projecting sill.
-            v = desk_y + 0.52 - y
-        else:
-            v = fold * 0.079 + u * u * 0.052
-        return Vector((x + v, y + u * spread, z) if side else (x + u * spread, y + v, z))
-
-    for (z, w), (top, wt) in pairwise(rows):
-        # The flat section behind the desk only needs one continuous light map.
-        edges = (0, 32) if behind_desk and top < tie - tube else range(33)
-        for left, right in pairwise(edges):
-            a, b = point(left, z, w), point(right, z, w)
-            c, d = point(right, top, wt), point(left, top, wt)
-            bm = mesh(curtain_cloth)
-            f = bm.faces.new([bm.verts.new(p) for p in (a, b, c, d)])
-            if side:
-                f.normal_flip()
-            surfaces.append((curtain_cloth, f, None))
-    torus(brass, (x, y, tie), radius, tube)
+    points, faces = cloth
+    bm = mesh(curtain_cloth)
+    verts = []
+    for u, v, z in points:
+        if behind_desk and z < TIE_BOTTOM:
+            t = min(1, (TIE_BOTTOM - z) / (TIE_BOTTOM - 1.1))
+            v += (desk_y + 0.52 - y - v) * t * t * (3 - 2 * t)
+        point = (x + v, y + u, z) if side else (x + u, y + v, z)
+        verts.append(bm.verts.new(point))
+    for indices in faces:
+        face = bm.faces.new([verts[i] for i in indices])
+        if side:
+            face.normal_flip()
+        face.smooth = True
+    torus(brass, (x, y, TIE_HEIGHT), 0.156, TIE_TUBE)
 
 
 def chandelier():
@@ -1397,7 +1383,6 @@ def sculpt_map(atlas, panel, layers):
 
 
 def smooth_lighting(img, panels):
-    """Filter each wall and curtain fold in linear light before tone mapping."""
     pixels = np.empty((img.size[1], img.size[0], 4), dtype=np.float32)
     img.pixels.foreach_get(pixels.ravel())
     # A soft falloff over four texels (about 6 cm) keeps the lamp gradients intact.
@@ -1429,9 +1414,6 @@ def bake():
             coords = [(x, y + dy), (x + dx, y + dy), (x + dx, y), (x, y)]
         else:
             coords = [(1970, 1770)] * 4  # Unprinted white patch
-        if mat == curtain_cloth:
-            # Size tapered pleats by the wider edge, even when the lower end is gathered.
-            w = max(w, (pts[2] - pts[3]).length, 0.08)
         if mat == relief:
             # Keep north up and allocate extra texels for the shadows between ridges.
             w, h = w * 4, h * 4
@@ -1465,7 +1447,7 @@ def bake():
     print(f"Packing {len(rects)} surfaces at {size} px/m", flush=True)
     panels = []
     for (width, _, mat, pts, coords), (x, y, w, h) in zip(rects, packed):
-        if mat == curtain_cloth or (mat == plaster and width > 1):  # The small book covers share the plaster color.
+        if mat == plaster and width > 1:  # The small book covers share the plaster color.
             panels.append((x, y, w, h))
         face = atlas.faces.new([atlas.verts.new(p) for p in pts])
         face.material_index = colors.index(mat)
@@ -1480,7 +1462,7 @@ def bake():
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         if bm.faces:
             obj = make_object(mat.name, bm, [mat])
-            if mat in (green, velvet, clay, linen, gold, rust, *leaves):
+            if mat in (green, velvet, clay, linen, gold, rust, curtain_cloth, *leaves):
                 props.append(obj)
     room = make_object("Architecture", atlas, colors)
     room.data.uv_layers.active_index = 0
