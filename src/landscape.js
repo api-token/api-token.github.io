@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
+import { plantFirs } from './firs.js';
 
 const lakeLevel = -3.2;
 const nearSetback = 5.5;
@@ -334,36 +335,18 @@ function scatterCobbles(vertices, random) {
   return stones;
 }
 
-function forest(group, map, grove, trees, random) {
+function forest(group, bough, grove, trees, random) {
   const material = new THREE.MeshBasicMaterial({
-    map,
+    map: grove,
     alphaTest: 0.21,
     alphaToCoverage: true,
     side: THREE.DoubleSide,
   });
   const plane = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const crossed = plane
-    .clone()
-    .rotateY(PI / 2)
-    .scale(1, 1, 0.8);
-  const stands = Array.from({ length: 8 }, () => []);
-  const farMaterial = material.clone();
-  farMaterial.map = grove;
   const near = trees.filter((t) => hypot(t.x, t.z) < 32);
   const far = trees.filter((t) => hypot(t.x, t.z) >= 32);
-  const pines = new THREE.InstancedMesh(plane, material, near.length);
-  const woods = new THREE.InstancedMesh(plane, farMaterial, far.length);
+  const woods = new THREE.InstancedMesh(plane, material, far.length);
   const tree = new THREE.Object3D();
-  near.forEach(({ x, y, z, h }, i) => {
-    tree.position.set(x, y - 0.11, z);
-    tree.rotation.y = Math.atan2(x, z) + (random() - 0.5) * 0.54;
-    tree.scale.set(h * (0.34 + random() * 0.22), h, h * 0.52);
-    tree.updateMatrix();
-    const bearing = (Math.atan2(z, x) + PI) / (2 * PI);
-    pines.setMatrixAt(i, tree.matrix);
-    if (hypot(x, z) < 20)
-      stands[Math.floor(bearing * stands.length) % stands.length].push(tree.matrix.clone());
-  });
   // Bury the outer trunks on sloping banks. Alternating the facing and
   // width breaks up the repeated silhouette of each seven-tree cluster.
   const shade = new THREE.Color();
@@ -376,30 +359,15 @@ function forest(group, map, grove, trees, random) {
     woods.setMatrixAt(i, tree.matrix);
     woods.setColorAt(i, shade.setScalar(0.5 + 0.6 * THREE.MathUtils.smoothstep(hypot(x, z), 48, 96)));
   });
-  pines.name = 'Near forest';
   woods.name = 'Far forest';
-  group.add(pines, woods);
-
-  // Keep one silhouette at every distance. Only nearby stands need a second
-  // crossed layer. Hysteresis prevents repeated switches near the threshold.
-  for (const stand of stands) {
-    if (!stand.length) continue;
-    const branches = new THREE.InstancedMesh(crossed, material, stand.length);
-    stand.forEach((matrix, i) => branches.setMatrixAt(i, matrix));
-    branches.computeBoundingSphere();
-    const lod = new THREE.LOD();
-    lod.position.copy(branches.boundingSphere.center);
-    branches.position.copy(lod.position).negate();
-    lod.addLevel(branches, 0);
-    lod.addLevel(new THREE.Group(), 14, 0.1);
-    group.add(lod);
-  }
+  group.add(woods);
+  plantFirs(group, near, bough, random);
 }
 
-function createLandscape(sky, [fir, detail, grove, soil]) {
+function createLandscape(sky, [bough, detail, grove, soil]) {
   const group = new THREE.Group();
   group.renderOrder = 1;
-  fir.colorSpace = grove.colorSpace = THREE.SRGBColorSpace;
+  bough.colorSpace = grove.colorSpace = THREE.SRGBColorSpace;
   soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
   let seed = 79;
@@ -410,7 +378,7 @@ function createLandscape(sky, [fir, detail, grove, soil]) {
   const { ground, water, trees, stones, cobbles } = terrain(soil, detail, random);
   ground.name = 'Shore';
   group.add(ground, rocks(stones, detail), lake(sky, detail, water));
-  forest(group, fir, grove, trees, random);
+  forest(group, bough, grove, trees, random);
   group.add(rocks(cobbles, detail, true));
   return group;
 }
@@ -447,7 +415,7 @@ export function installLandscape(scene, sky, textures, invalidate) {
     if (started) return;
     started = true;
     Promise.all([
-      textures.loadAsync('/models/fir.webp'),
+      textures.loadAsync('/models/bough.webp'),
       textures.loadAsync('/models/scree.webp'),
       textures.loadAsync('/models/grove.webp'),
       textures.loadAsync('/models/ground.webp'),
