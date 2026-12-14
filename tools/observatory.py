@@ -328,12 +328,18 @@ def bench():
     slab(green, 0.05, 0.05, 0.71, 4.62, 2.25, 0.09)
     slab(walnut, 0.05, 0.05, 0.85, 4.79, 2.39, 0.2)
     block(steel, (0.05, 0.05, 0.966), (4.8, 2.4, 0.078), 0.016)
-    for y in (-1.15, 1.25):
-        block(bronze, (0.05, y, 0.758), (4.79, 0.018, 0.026))
-        block(brass, (0.05, y, 0.916), (4.79, 0.016, 0.009))
+    for side in (-1, 1):
+        x, y = 0.05 + side * 2.4, 0.05 + side * 1.2
+        # Run the long rails through the corners and fit the end rails between them.
+        for mat, z, depth, height in [(bronze, 0.758, 0.018, 0.026), (brass, 0.916, 0.016, 0.009)]:
+            block(mat, (0.05, y, z), (4.8 + depth, depth, height))
+            block(mat, (x, 0.05, z), (depth, 2.4 - depth, height))
         for i in range(15):
-            x = i * 0.33 - 2.26
-            shaft(brass, (x, y - 0.009, 0.84), (x, y + 0.009, 0.84), 0.012, 8)
+            along = 0.05 + (i - 7) * 0.33
+            shaft(brass, (along, y - 0.009, 0.84), (along, y + 0.009, 0.84), 0.012, 8)
+        for i in range(8):
+            along = 0.05 + (i - 3.5) * 0.32
+            shaft(brass, (x - 0.009, along, 0.84), (x + 0.009, along, 0.84), 0.012, 8)
     bm = mesh(rubber)
     for i in range(48):
         for j in range(24):
