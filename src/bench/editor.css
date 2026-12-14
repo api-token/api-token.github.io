@@ -768,27 +768,14 @@
   color: #8df8e1;
   border-color: #3a4f4d;
 }
-#partResults canvas,
-.partIcon {
+#partResults canvas {
   position: static;
   flex-shrink: 0;
   width: 56px;
   height: 56px;
   background: #0c1118;
   border-radius: 6px;
-}
-#partResults canvas {
   touch-action: pan-y;
-}
-.partIcon,
-#previewIcon:not([hidden]) {
-  display: grid;
-  place-items: center;
-  color: #ff987e;
-}
-.partIcon svg {
-  width: 36px;
-  height: 27px;
 }
 #partResults .showMore {
   margin: 12px auto;
@@ -811,14 +798,6 @@
 }
 #partCanvas {
   position: absolute;
-}
-#previewIcon {
-  position: relative;
-  grid-area: 1/1;
-}
-#previewIcon svg {
-  width: 112px;
-  height: 84px;
 }
 #previewState,
 #partsDialog #loadPreview {
@@ -921,8 +900,7 @@
   #partResults button.partOption {
     padding: 10px 6px;
   }
-  #partResults canvas,
-  .partIcon {
+  #partResults canvas {
     width: 48px;
     height: 48px;
   }
@@ -963,10 +941,6 @@
     right: 4px;
     min-height: 24px;
     padding: 2px 6px;
-  }
-  #previewIcon svg {
-    width: 64px;
-    height: 48px;
   }
   #partActions {
     grid-column: 2;

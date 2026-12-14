@@ -48,7 +48,7 @@ function focusedFinish(material) {
   return focused.get(material);
 }
 
-function imported(part, models, skip = 0) {
+export function assemblyGroup(part, models, skip = 0) {
   const group = new THREE.Group();
   group.userData.part = part.id;
   const assembly = stack(part.cad);
@@ -201,7 +201,7 @@ export function createBoard(room, models) {
     side: THREE.DoubleSide,
   });
   function previewJoint({ base, next }, moving) {
-    const mesh = imported(next, models, base.cad.codes.length);
+    const mesh = assemblyGroup(next, models, base.cad.codes.length);
     mesh.position.set(next.x, 0, -next.y);
     mesh.rotation.y = rad(next.angle);
     for (const child of mesh.children) child.material = ghost;
@@ -277,7 +277,7 @@ export function createBoard(room, models) {
     }
     for (const p of layout) {
       if (!mounted.has(p.id)) {
-        const mesh = imported(p, models);
+        const mesh = assemblyGroup(p, models);
         mesh.userData.shape = shapeKey(p);
         group.add(mesh);
         mounted.set(p.id, mesh);
