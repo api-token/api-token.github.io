@@ -48,43 +48,55 @@ function nextSurface(ray, elements, board) {
   return hit;
 }
 
-function aperture(ray, { element, u, v, uu, uv, vu, vv }) {
+function aperture(ray, { element, u, v, uu, uv, vu, vv }, bypassFloor) {
   const { size, pitch, data } = ray.field;
   const outer = element.radius ** 2;
   const clear = element.clear ** 2;
+  const radius2 = (i, j) => {
+    const row = (i - size / 2) * pitch;
+    const col = (j - size / 2) * pitch;
+    const x = u + col * uu + row * uv;
+    const y = v + col * vu + row * vv;
+    return x * x + y * y;
+  };
   let through = 0,
     outside = 0,
     edge = 0,
     bypass;
   for (let i = 0, p = 0; i < size; i++) {
-    const row = (i - size / 2) * pitch;
     const border = i < size / 32 || i >= size - size / 32;
     for (let j = 0; j < size; j++, p += 2) {
-      const col = (j - size / 2) * pitch;
-      const x = u + col * uu + row * uv;
-      const y = v + col * vu + row * vv;
-      const r2 = x * x + y * y;
+      const r2 = radius2(i, j);
       const power = data[p] ** 2 + data[p + 1] ** 2;
       if (border || j < size / 32 || j >= size - size / 32) edge += power;
-      if (r2 > outer) {
-        outside += power;
-        bypass ??= new Float64Array(data.length);
-        bypass[p] = data[p];
-        bypass[p + 1] = data[p + 1];
-      } else if (clear && r2 <= clear) {
-        through += power;
-        continue;
-      }
-      data[p] = data[p + 1] = 0;
+      if (r2 > outer) outside += power;
+      else if (clear && r2 <= clear) through += power;
+      else data[p] = data[p + 1] = 0;
     }
   }
-  return { through, outside, bypass, edge };
+  if (outside > 0) {
+    if (outside > bypassFloor) bypass = new Float64Array(data.length);
+    for (let i = 0, p = 0; i < size; i++) {
+      for (let j = 0; j < size; j++, p += 2) {
+        if (radius2(i, j) <= outer) continue;
+        if (bypass) {
+          bypass[p] = data[p];
+          bypass[p + 1] = data[p + 1];
+        }
+        data[p] = data[p + 1] = 0;
+      }
+    }
+  }
+  return { through, bypass, edge };
 }
 
-function launch(laser, size) {
+export const cpuFields = { disk, propagate, aperture, copy: (data) => data.slice() };
+
+function launch(laser, size, fields) {
   const { part, nx, ny } = laser;
   const a = seenAxis(part);
   const r = Math.sqrt(part.power);
+  const diameter = Math.min(part.width, laser.clear * 2);
   return {
     x: part.x,
     y: part.y,
@@ -95,7 +107,7 @@ function launch(laser, size) {
     fieldU: laser.horizontal,
     fieldV: laser.vertical,
     jones: [r * Math.cos(a), 0, r * Math.sin(a), 0],
-    field: disk(size, Math.min(part.width, laser.clear * 2), (part.wavelength ?? 632.8) * 1e-6),
+    field: fields.disk(size, diameter, (part.wavelength ?? 632.8) * 1e-6),
     path: 0,
     splitters: [],
     round: 0,
@@ -103,8 +115,8 @@ function launch(laser, size) {
   };
 }
 
-function follow(laser, elements, board, size, result) {
-  const pending = [launch(laser, size)];
+function follow(laser, elements, board, size, result, fields) {
+  const pending = [launch(laser, size, fields)];
   const floor = laser.part.power * 1e-7;
   let steps = 0;
   while (pending.length) {
@@ -122,9 +134,9 @@ function follow(laser, elements, board, size, result) {
     ray.y += distance * ray.dy;
     ray.z += distance * ray.dz;
     ray.path += distance;
-    propagate(ray.field, distance);
-    const { through, outside, bypass, edge } = aperture(ray, hit);
+    fields.propagate(ray.field, distance);
     const strength = intensity(ray.jones);
+    const { through, bypass, edge } = fields.aperture(ray, hit, floor / strength);
     // A periodic FFT can wrap light from one edge to the opposite side.
     // Flag appreciable power in the guard band or a poorly sampled pupil.
     const pitch = Math.abs(ray.field.pitch);
@@ -134,9 +146,7 @@ function follow(laser, elements, board, size, result) {
     ) {
       result.undersampled = true;
     }
-    if (outside * strength > floor) {
-      pending.push({ ...ray, field: { ...ray.field, data: bypass } });
-    }
+    if (bypass) pending.push({ ...ray, field: { ...ray.field, data: bypass } });
     if (!through || ((type === 'mirror' || type === 'detector') && dn > 0)) continue;
     if (type === 'detector') {
       // The phase slope at the rim of a collimated disk can exceed
@@ -173,7 +183,7 @@ function follow(laser, elements, board, size, result) {
       const reflected = type === 'mirror' || index === 1;
       const field =
         index === 0 && outputs.length > 1
-          ? { ...ray.field, data: ray.field.data.slice() }
+          ? { ...ray.field, data: fields.copy(ray.field.data) }
           : ray.field;
       let { fieldU, fieldV } = ray;
       if (reflected) {
@@ -189,7 +199,9 @@ function follow(laser, elements, board, size, result) {
   }
 }
 
-export function simulateWaves(parts, board = { x: 540, y: 255 }, size = 512) {
+// Follow every laser to the detectors. Return each detector element with the
+// beams that reach it, before exposure.
+export function traceWaves(parts, board = { x: 540, y: 255 }, size = 512, fields = cpuFields) {
   const elements = parts.map(place);
   for (const e of elements) {
     e.normal = new Vector3(e.nx, e.ny, e.nz);
@@ -201,14 +213,18 @@ export function simulateWaves(parts, board = { x: 540, y: 255 }, size = 512) {
   const result = { limited: false, undersampled: false, arrivals: 0, images: new Map() };
   for (const laser of elements) {
     if (laser.part.type === 'laser' && laser.part.power > 0 && laser.clear > 0) {
-      follow(laser, elements, board, size, result);
+      follow(laser, elements, board, size, result, fields);
     }
   }
+  return { result, detectors };
+}
+
+export function simulateWaves(parts, board, size = 512) {
+  const { result, detectors } = traceWaves(parts, board, size);
   for (const d of detectors) {
     const image = expose(d.beams, d.clear, d.beams.length ? size : 128);
     result.undersampled ||= image.undersampled;
     result.images.set(d.part.id, image);
-    d.beams = [];
   }
   return result;
 }
