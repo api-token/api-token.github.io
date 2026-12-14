@@ -10,7 +10,15 @@ import {
   restoreBoard,
   validLayout,
 } from '../src/bench/layout.js';
-import { attach, deckBounds, detachTop, opticalLayout, stack } from '../src/bench/mounts.js';
+import {
+  attach,
+  deckBounds,
+  detachTop,
+  opticalLayout,
+  splitComponent,
+  stack,
+  validMount,
+} from '../src/bench/mounts.js';
 import { createBoard, scale, tableHeight } from '../src/bench/model.js';
 import { readBenchModel } from '../src/bench/models.js';
 import { trace } from '../src/physics.js';
@@ -23,7 +31,7 @@ function render(board, layout) {
 
 test('each example has a selectable laser and goes dark without it', async (t) => {
   const models = new Map();
-  for (const code of ['PH40/M', 'TR30/M']) {
+  for (const code of ['PH40/M', 'TR30/M', 'CPS635R']) {
     const model = await readBenchModel(code);
     models.set(code, model);
     t.after(() => model.geometry.dispose());
@@ -39,7 +47,8 @@ test('each example has a selectable laser and goes dark without it', async (t) =
       new Vector3((laser.x - 40) * scale, tableHeight + 1, -laser.y * scale),
       new Vector3(0, -1, 0),
     );
-    assert.deepEqual(board.pick(ray), { id: laser.id, index: laser.cad.codes.length - 1 }, name);
+    const { id, index } = board.pick(ray);
+    assert.deepEqual([id, index], [laser.id, laser.cad.codes.length - 1], name);
     const rest = layout.filter((p) => p !== laser);
     const dark = render(board, rest);
     assert.deepEqual(dark.segments, [], name);
@@ -105,20 +114,32 @@ test('a lone CPS635R snaps into an AD11F on a post and becomes the laser', () =>
   assert.equal(validLayout([{ ...laser, cad: { ...laser.cad, yaw: 1 } }]), false);
 });
 
-test('detaching a laser head removes the barrel and its beam', () => {
+test('removing the CPS635R keeps its post and mount, and turns off the beam', () => {
   const board = createBoard(new Group(), new Map());
   const laser = mountedOptic(makePart(1, 'laser', 0, 0));
-  const empty = makePart(1, 'hardware', 0, 0, { cad: detachTop(laser.cad) });
-  const bounds = () => board.bounds(1, 2);
-  render(board, [empty]);
+  const top = laser.cad.codes.length - 1;
+  const { remaining, parentIndex } = splitComponent(laser, top);
+  assert.equal(remaining.type, 'hardware');
+  assert.deepEqual(remaining.cad, detachTop(laser.cad));
+  assert.deepEqual(remaining.cad.codes, ['PH40/M', 'TR30/M', 'LMR1/M', 'AD11F']);
+  assert.equal(parentIndex, 3);
+  assert.ok(validLayout([remaining]));
+  const adapter = splitComponent(laser, 3).remaining;
+  assert.deepEqual(adapter.cad.codes, ['PH40/M', 'TR30/M', 'LMR1/M']);
+  assert.ok(validLayout([adapter]));
+  // The emptied mount takes the laser back.
+  assert.deepEqual(attach(remaining, part(0, 'CPS635R')).cad, laser.cad);
+
+  const bounds = () => board.bounds(1, top);
+  render(board, [remaining]);
   assert.ok(bounds().isEmpty());
   assert.ok(render(board, [laser]).segments.length);
-  const body = bounds();
-  assert.ok(!body.isEmpty());
+  const window = bounds();
+  assert.ok(!window.isEmpty());
   laser.power = 0;
   assert.deepEqual(render(board, [laser]).segments, []);
-  assert.deepEqual(bounds(), body);
-  render(board, [empty]);
+  assert.deepEqual(bounds(), window);
+  render(board, [remaining]);
   assert.ok(bounds().isEmpty());
 });
 
@@ -128,8 +149,10 @@ test('the beam starts at the output window after stage travel and rotation, even
   const base = attach(stage('DTS25/M'), stage('RP01/M'));
   const source = attach(base, mountedOptic(makePart(2, 'laser', 0, 0)));
   source.angle = -45;
-  source.cad.yaw = 15;
-  source.cad.travel = [{ z: 5 }, { yaw: 90 }, null, null, null];
+  // Clock the LMR1/M on its post.
+  source.cad.turns = [0, 0, 0, 15, 0, 0];
+  source.cad.travel = [{ z: 5 }, { yaw: 90 }, null, null, null, null, null];
+  assert.ok(validMount(source));
   const { segments } = render(board, [source]);
   const center = segments[Math.floor(segments.length / 2)];
   const origin = new Vector3(
@@ -140,6 +163,6 @@ test('the beam starts at the output window after stage travel and rotation, even
   const direction = new Vector3(center.x2 - center.x1, 0, center.y1 - center.y2).normalize();
   const ray = new Raycaster(origin.clone().addScaledVector(direction, 1), direction.negate());
   const hit = ray.intersectObject(board.group).find((h) => h.object.isMesh);
-  assert.equal(hit.object.userData.index, 4);
+  assert.equal(hit.object.userData.index, 6);
   assert.ok(hit.point.distanceTo(origin) < 1e-7);
 });

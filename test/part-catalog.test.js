@@ -44,7 +44,10 @@ test('a bare mount, an empty kit and a mounted optic read differently', () => {
   assert.match(empty.description, /^Empty mount/);
   assert.equal(mirror.sku, 'BB1-E02 · KM100');
   assert.match(mirror.description, /Includes a mount, post and holder/);
-  assert.equal(byId.get('optic:laser').sku, 'LDM635');
+  assert.equal(byId.get('optic:laser').sku, 'CPS635R · AD11F · LMR1/M');
+  assert.equal(byId.get('optic:splitter').sku, 'BS013 · BSH1/M');
+  assert.equal(byId.get('optic:pbs').sku, 'PBS251 · BSH1/M');
+  assert.equal(byId.get('optic:detector').sku, 'DET36A2');
   for (const code of ['CPS635R', 'AD11F']) assert.equal(byId.get(code).kind, 'hardware', code);
 });
 

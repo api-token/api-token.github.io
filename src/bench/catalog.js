@@ -22,7 +22,7 @@ import {
   looseOnly,
   synthetic,
 } from './mounts.js';
-import { catalogPart, makePart, parts } from './layout.js';
+import { catalogPart, makePart, mountedOptic, parts } from './layout.js';
 import { createPreview } from './preview.js';
 import { categories } from './categories.js';
 import { findParts, partEntries, plainTitle } from './partCatalog.js';
@@ -630,12 +630,11 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           opening.toFixed(2) +
           ' mm clear',
       );
-      if (codes.length === 1 && !top.part.head && available(kit(top.code)))
-        action('Add holder & post', () => {
-          const cad = { ...kit(top.code), yaw: p.cad.yaw ?? 0 };
-          if (top.travel) cad.travel = [null, null, top.travel];
-          apply(cad);
-        });
+      if (codes.length === 1) {
+        const cad = top.part.head ? mountedOptic(p).cad : { ...kit(top.code), yaw: p.cad.yaw ?? 0 };
+        if (top.travel) cad.travel = [null, null, top.travel];
+        if (available(cad)) action('Add holder & post', () => apply(cad));
+      }
       // A clamped source turns with its mount, not on its own.
       if (codes.length > 1 && !top.pair.locked) {
         const label = document.createElement('label');

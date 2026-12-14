@@ -260,8 +260,7 @@ Object.assign(mounts, cageProfiles(mounts));
 // Self-contained heads sit directly on the post. Their illustrations use
 // the original reference beam height and aperture, without a hidden lens cell.
 export const cellOptics = ['lens', 'polarizer', 'quarter', 'half'];
-for (const type of inserts) {
-  if (cellOptics.includes(type)) continue;
+for (const type of ['detector', 'mirror', 'phase', 'iris', 'stop']) {
   const code = 'head:' + type;
   const { center, diameter } = mounts['LMR1/M'];
   mounts[code] = { kind: 'mount', head: type, base: 'M4', center, diameter, sockets: [] };

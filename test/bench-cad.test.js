@@ -22,6 +22,7 @@ import {
   deckBounds,
 } from '../src/bench/mounts.js';
 import { trace } from '../src/physics.js';
+import { simulateWaves } from '../src/waves.js';
 
 function check(actual, expected, tolerance = 1e-8) {
   assert.ok(Math.abs(actual - expected) < tolerance, actual + ' ≠ ' + expected);
@@ -66,6 +67,39 @@ test('tray optics share a beam height and reopen with their own hardware', () =>
   const result = trace(opticalLayout([source, mirror]));
   check(result.readings.get(mirror.id).incident, 1);
   check(result.readings.get(source.id).incident, 1);
+});
+
+test('the catalog laser and cubes stay on the 65.098 mm row and feed both arms', () => {
+  const mounted = (id, type, x, y, angle = 0) =>
+    mountedOptic(makePart(id, type, x, y, { angle }), true);
+  assert.deepEqual(mounted(1, 'laser', 0, 0).cad.codes, [
+    'PH40/M',
+    'TR30/M',
+    'LMR1/M',
+    'AD11F',
+    'CPS635R',
+  ]);
+  for (const type of ['laser', 'splitter', 'pbs'])
+    check(stack(mounted(1, type, 0, 0).cad).center, 65.098);
+  for (const type of ['splitter', 'pbs']) {
+    const cube = mounted(2, type, 0, 0, -45);
+    assert.deepEqual(cube.cad.codes, ['PH40/M', 'TR30/M', 'BSH1/M']);
+    assert.deepEqual(mountOptics(stack(cube.cad)), ['splitter', 'pbs']);
+    const layout = [
+      { ...mounted(1, 'laser', -200, 0), axis: 45 },
+      cube,
+      mounted(3, 'detector', 200, 0, 180),
+      mounted(4, 'detector', 0, 200, -90),
+    ];
+    assert.ok(validLayout(layout), type);
+    const optics = opticalLayout(layout);
+    const rays = trace(optics, deckBounds);
+    const waves = simulateWaves(optics, deckBounds, 256);
+    for (const id of [3, 4]) {
+      check(rays.readings.get(id).detected, 0.5);
+      check(waves.images.get(id).power, 0.5, 1e-4);
+    }
+  }
 });
 
 test('an empty beamsplitter platform takes either cube and nothing else', () => {

@@ -75,11 +75,13 @@ When building by hand, posts seat at their mechanical insertion limit. Empty opt
 
 ### Recognize simulated optics
 
-Each optic has its own 3D illustration. Hover to identify the optic and its mount, or choose **Inspect in 3D** to see the optical face. The inspector names the Thorlabs drawing used as a visual reference. A detector has a square sensor and a BNC connector. A beam splitter uses a coated plate, while a polarizing splitter uses a cube with a diagonal interface.
+Each optic has its own 3D illustration. Hover to identify the optic and its mount, or choose **Inspect in 3D** to see the optical face. The inspector names the Thorlabs drawing used as a visual reference. A detector has a square sensor and a BNC connector. Both beam splitters are 1″ cubes with a diagonal interface on a **BSH1/M** platform, the BS013 non-polarizing and the PBS251 polarizing cube. Remove the cube to leave an empty platform, or install either one on it.
 
 Turn the pass or fast axis to move the white index marks. The violet band identifies a quarter-wave plate and amber identifies a half-wave plate. Adjust the iris to move the blades and lever. Switching the focal length sign changes the lens curvature.
 
-Self-contained heads such as detectors attach directly to their posts. Previously saved layouts retain their original mounts and optical positions. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
+The laser is a **CPS635R** module, a Ø11 mm collimated diode housing, clamped in an **AD11F** threaded into an **LMR1/M**. Select the CPS635R to remove it or slide it in the clamp. A lone CPS635R from **Add part** snaps into any free AD11F.
+
+Self-contained heads such as detectors attach directly to their posts. Previously saved layouts retain their original mounts and optical positions. Saved lasers and splitters reopen on these catalog parts at the same beam height. The assembly, mounting points and optical settings remain idealized. Colors, apertures and sizes are adapted for visibility and do not imply that the referenced product fits the assembly or has the simulated specifications.
 
 Drag the upper knob on the L-shaped mirror mount to adjust pitch and the lower knob to adjust yaw. Each turns the mirror up to 3° in either direction. Set both angles to zero in the inspector to restore alignment.
 
