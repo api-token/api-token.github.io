@@ -124,6 +124,21 @@
 }
 #properties svg {
   color: var(--accent);
+  flex: none;
+}
+#partName {
+  overflow-wrap: anywhere;
+}
+#editor #benchComponent {
+  width: 100%;
+  color: #ffb987;
+  min-width: 0;
+  font: 600 16px monospace;
+}
+#properties h3 {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
 }
 #properties .row,
 #balance .row,
@@ -235,6 +250,19 @@
 }
 #surface:active {
   cursor: grabbing;
+}
+#partTip {
+  position: absolute;
+  pointer-events: none;
+  width: max-content;
+  max-width: 45%;
+  overflow-wrap: anywhere;
+  padding: 5px 8px;
+  border: 1px solid #794c33;
+  border-radius: 5px;
+  background: #120f0df5;
+  color: #ffbc91;
+  font: 13px monospace;
 }
 #labels {
   container-type: size;
@@ -836,11 +864,6 @@
   gap: 8px;
   margin: 10px 0;
   font-size: 13px;
-}
-#mountPanel strong {
-  font: 13px/1.6 monospace;
-  color: #8df8e1;
-  overflow-wrap: anywhere;
 }
 #mountPanel select {
   max-width: 100%;

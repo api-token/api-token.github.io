@@ -102,7 +102,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     if (definitions.get(code)) cad.taps = [definitions.get(code)];
     return makePart(0, 'hardware', 0, 0, { cad });
   };
-  let selectedParent;
+  let selectedIndex;
   // A two-hole stage may need a quarter turn to fit its base. The picker
   // chooses the first valid clocking. Dragging respects the user's rotation.
   function suggestedFit(base, child, index) {
@@ -129,9 +129,9 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     $('partActions').hidden = rows.hidden = false;
     preview.mark([]);
   }
-  function configure(model, existing) {
+  function configure(model, existing, index) {
     const { code } = model.info;
-    const selected = existing && tapAt(existing.cad, existing.cad.codes.length - 1);
+    const selected = existing && tapAt(existing.cad, index);
     const initial = selected ?? definitions.get(code);
     const form = mountingPoints(
       model,
@@ -145,9 +145,9 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           delete cad.face;
           delete cad.tap;
           const taps = cad.taps?.slice() ?? Array(codes.length).fill(null);
-          taps[taps.length - 1] = tap;
+          taps[index] = tap;
           dialog.close();
-          replace({ ...existing, cad: { ...cad, codes, taps } });
+          replace({ ...existing, cad: { ...cad, codes, taps } }, index);
         } else {
           showActions(code, model);
         }
@@ -166,12 +166,14 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     $('previewJoint').textContent = describeJoint(mounts[code], tap);
     if (model && tap) preview.mark([tap, tap.exit]);
     const candidates = base ? base.cad.codes.map((_, i) => i).reverse() : [];
-    if (base && selectedParent?.cad === base.cad) candidates.unshift(selectedParent.index);
+    if (base) candidates.unshift(selectedIndex);
     const index = candidates.find((i) => suggestedFit(base, child, i));
     const canAttach = index !== undefined;
     attachButton.hidden = !canAttach;
     if (canAttach) {
-      attachButton.textContent = 'Attach to ' + base.cad.codes[index];
+      const { codes } = base.cad;
+      const position = codes.length > 1 ? ` · ${index + 1}/${codes.length}` : '';
+      attachButton.textContent = 'Attach to ' + codes[index] + position;
       attachButton.onclick = () => {
         dialog.close();
         attachCode(base, code, index);
@@ -465,7 +467,8 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     refresh();
   });
 
-  function inspect(p) {
+  function inspect(p, index) {
+    selectedIndex = index;
     const box = $('mountPanel');
     box.replaceChildren();
     if (!p) return;
@@ -490,144 +493,80 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     }
     const { codes } = p.cad;
     const { items, top, opening, center } = stack(p.cad);
+    const item = items[index];
     const apply = (cad, type = p.type) => {
       const { id, x, y, angle } = p;
       const next = p.type === type ? { ...p } : makePart(id, type, x, y, { angle });
       next.cad = cad;
       if (type === 'laser') next.width = Math.min(next.width, Math.floor(opening));
       if (type === 'iris') next.opening = Math.min(next.opening, Math.floor(opening));
-      replace(next);
+      replace(next, cad.codes.length === codes.length ? index : undefined);
     };
-    const header = document.createElement('strong');
-    header.textContent = codes.join('  /  ');
-    box.append(header);
-    note(
-      boardPattern(p.cad)
-        ? 'Anchored · ' + boardPattern(p.cad).length + ' × M6 on the 25 mm grid'
-        : items[0].part?.slot
-          ? 'Anchored · M6 through slot'
-          : onBoard(p.cad)
-            ? 'M6 · anchored at board hole'
-            : 'Loose on board · no matching M6 base',
-    );
-    const model = models.get(top.code);
-    const owners =
-      p.type === 'hardware' && codes.length < assemblyLimit
-        ? items.filter((item) => item.part?.sockets.some((s) => !item.used.has(s)))
-        : [];
-    const owner =
-      owners.find((item) => selectedParent?.cad === p.cad && selectedParent.index === item.index) ??
-      owners.at(-1);
-    if (owners.length > 1 || (owner && owner !== top)) {
-      choice(
-        'Attach to',
-        owners.map(({ code, index }) => [index, 'Attach to ' + code + ' · ' + (index + 1)]),
-        owner.index,
-        (v) => {
-          selectedParent = { cad: p.cad, index: +v };
-          inspect(p);
-        },
-      );
-    }
-    const key = owner && [JSON.stringify(p.cad), owner.index, catalogVersion].join('|');
-    if (key && fitCache?.key !== key)
-      fitCache = {
-        key,
-        options: [...Object.keys(mounts), ...definitions.keys()].filter(
-          (c) => catalog.has(c) && suggestedFit(p, hardware(c), owner.index),
-        ),
-      };
-    const options = owner ? fitCache.options : [];
-    if (options.length) {
-      const nextCodes = [
-        'PH40/M',
-        'TR30/M',
-        'LMR1/M',
-        'KM100',
-        'MS1/M',
-        'RP01/M',
-        'RP005/M',
-        'ER2-P4',
-        'SM1L10',
-        'CP02/M',
-      ].filter((c) => options.includes(c));
-      for (const c of nextCodes) action('+ Attach ' + c, () => attachCode(p, c, owner.index));
-      choice(
-        'Attach component',
-        [['', 'All compatible parts…'], ...options.map((c) => [c, c + ' · ' + name(c)])],
-        '',
-        (code) => attachCode(p, code, owner.index),
-      );
-    }
-    for (const [i, upper] of items.slice(1).entries()) {
-      const item = items[upper.parentIndex];
-      const child = codes[i + 1];
-      const tap = tapAt(p.cad, i + 1);
-      const pair = upper.pair;
+    const model = models.get(item.code);
+    const tap = tapAt(p.cad, index);
+    const title = name(item.code) || model?.info.title;
+    if (title) note(title);
+    stageControls(p, item, apply, box);
+    if (index > 0) {
+      const i = index - 1;
+      const parent = items[item.parentIndex];
+      const child = item.code;
+      const pair = item.pair;
       if (
         pair.holes ||
         pair.locked ||
-        upper.part?.clearance ||
-        upper.part?.slot ||
+        item.part?.clearance ||
+        item.part?.slot ||
         p.cad.parents ||
-        item.part.sockets[upper.port].type === 'fork'
+        parent.part.sockets[item.port].type === 'fork'
       )
-        note(item.code + ' → ' + child + ' · ' + pair.screw);
+        note(parent.code + ' → ' + child + ' · ' + pair.screw);
       if (
         !pair.locked &&
-        (upper.part?.kind === 'stage' ||
-          upper.part?.slot ||
-          (upper.part?.kind === 'mount' && (upper.part.center == null || upper !== top)) ||
+        (item.part?.kind === 'stage' ||
+          item.part?.slot ||
+          (item.part?.kind === 'mount' && (item.part.center == null || item !== top)) ||
           tap?.point)
       ) {
         const step = pair.holes ? 90 : 45;
         const angles = Array.from({ length: 360 / step + 1 }, (_, i) => i * step - 180).filter(
-          (v) => rotatedPort(item, upper, v) !== -1,
+          (v) => rotatedPort(parent, item, v) !== -1,
         );
         const current = p.cad.turns?.[i] ?? 0;
         if (!angles.includes(current)) angles.push(current);
         choice(
-          'Joint rotation ' + (i + 1),
+          'Joint rotation ' + index,
           angles.map((angle) => [angle, child + ' · ' + angle + '°']),
           p.cad.turns?.[i] ?? 0,
           (v) => {
             const turns = p.cad.turns?.slice() ?? Array(codes.length - 1).fill(0);
             turns[i] = +v;
-            const port = rotatedPort(item, upper, +v);
-            if (port === upper.port) return apply({ ...p.cad, turns });
+            const port = rotatedPort(parent, item, +v);
+            if (port === item.port) return apply({ ...p.cad, turns });
             const ports = p.cad.ports?.slice() ?? Array(codes.length - 1).fill(0);
             ports[i] = port;
             apply({ ...p.cad, turns, ports });
           },
         );
       }
-      if (item.part.kind === 'rail') continue;
-      const seats = item.part.sockets
-        .map((s, j) => [
-          j,
-          pair.locked ? s.label : s.label + ' · ' + (s.threads?.join(' / ') ?? s.type),
-        ])
-        .filter(([j]) => availableJoint(item, child, tap, j, p.cad.turns?.[i], upper.index));
-      if (seats.length <= 1) continue;
-      note(item.code + ' → ' + child + (pair.locked ? ' · connection' : ' · mounting hole'));
-      choice('Mounting hole ' + (i + 1), seats, p.cad.ports?.[i] ?? 0, (v) => {
-        const ports = p.cad.ports?.slice() ?? Array(codes.length - 1).fill(0);
-        ports[i] = +v;
-        apply({ ...p.cad, ports });
-      });
+      if (parent.part.kind !== 'rail') {
+        const seats = parent.part.sockets
+          .map((s, j) => [
+            j,
+            pair.locked ? s.label : s.label + ' · ' + (s.threads?.join(' / ') ?? s.type),
+          ])
+          .filter(([j]) => availableJoint(parent, child, tap, j, p.cad.turns?.[i], index));
+        if (seats.length > 1) {
+          note(parent.code + ' → ' + child + (pair.locked ? ' · connection' : ' · mounting hole'));
+          choice('Mounting hole ' + index, seats, p.cad.ports?.[i] ?? 0, (v) => {
+            const ports = p.cad.ports?.slice() ?? Array(codes.length - 1).fill(0);
+            ports[i] = +v;
+            apply({ ...p.cad, ports });
+          });
+        }
+      }
     }
-    if (codes.length > 1) action('Detach ' + top.code, () => apply(detachTop(p.cad), 'hardware'));
-    const title = name(top.code) || model?.info.title;
-    if (title) note(title);
-    if (model) {
-      const { min, max } = model.info;
-      note(
-        (model.illustrated ? 'Illustration · ' : 'STEP · ') +
-          max.map((n, i) => (n - min[i]).toFixed(1)).join(' × ') +
-          ' mm',
-      );
-    }
-    const tap = tapAt(p.cad, codes.length - 1);
+
     if (codes.length === 1 && !opening) {
       const holder = hardware('PH40/M');
       // apply() keeps the original base angle, so the new joint starts at zero.
@@ -643,7 +582,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           apply({ codes });
         });
       }
-    } else if (!top.part || top.part.kind === 'board') {
+    } else if (codes.length === 1 && (!item.part || item.part.kind === 'board')) {
       choice(
         'Bottom face',
         faces.map((face, i) => [i, 'Bottom face ' + face]),
@@ -665,17 +604,16 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     ) {
       action('Use standard mounting points', () => apply({ codes }));
     }
-    if (model && !mounts[top.code] && top.code !== deckCode) {
+    if (model && !mounts[item.code] && item.code !== deckCode) {
       action(tap ? 'Edit mounting points' : 'Set mounting points', () => {
-        field.value = top.code;
+        field.value = item.code;
         category = 'all';
         search();
         dialog.showModal();
-        configure(model, p);
+        configure(model, p, index);
       });
     }
-    const clamps = items.filter((item) => item.insertion);
-    for (const item of clamps) {
+    if (item.insertion) {
       const { minimum, maximum, depth } = item.insertion;
       const label = document.createElement('label');
       const input = document.createElement('input');
@@ -696,14 +634,10 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         input.value = depth;
         apply({ ...cad, depths });
       };
-      label.append(
-        (clamps.length > 1 ? item.code + ' · ' : '') + (item.insertion.label ?? 'Insertion (mm)'),
-        input,
-      );
+      label.append(item.insertion.label ?? 'Insertion (mm)', input);
       box.append(label);
     }
-    stageControls(p, items, apply, box);
-    if (opening) {
+    if (item === top && opening) {
       note(
         'Axis ' +
           Number(center.toFixed(3)) +
@@ -737,12 +671,68 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         );
       }
     }
+    if (item === top && codes.length > 1)
+      action('Detach ' + item.code, () => apply(detachTop(p.cad), 'hardware'));
+    if (
+      p.type === 'hardware' &&
+      codes.length < assemblyLimit &&
+      item.part?.sockets.some((socket) => !item.used.has(socket))
+    ) {
+      const key = [JSON.stringify(p.cad), item.index, catalogVersion].join('|');
+      if (fitCache?.key !== key)
+        fitCache = {
+          key,
+          options: [...Object.keys(mounts), ...definitions.keys()].filter(
+            (c) => catalog.has(c) && suggestedFit(p, hardware(c), item.index),
+          ),
+        };
+      const options = fitCache.options;
+      if (options.length) {
+        const nextCodes = [
+          'PH40/M',
+          'TR30/M',
+          'LMR1/M',
+          'KM100',
+          'MS1/M',
+          'RP01/M',
+          'RP005/M',
+          'ER2-P4',
+          'SM1L10',
+          'CP02/M',
+        ].filter((c) => options.includes(c));
+        for (const c of nextCodes) action('+ Attach ' + c, () => attachCode(p, c, item.index));
+        choice(
+          'Attach component',
+          [['', 'All compatible parts…'], ...options.map((c) => [c, c + ' · ' + name(c)])],
+          '',
+          (code) => attachCode(p, code, item.index),
+        );
+      }
+    }
+    if (model) {
+      const { min, max } = model.info;
+      note(
+        (model.illustrated ? 'Illustration · ' : 'STEP · ') +
+          max.map((n, i) => (n - min[i]).toFixed(1)).join(' × ') +
+          ' mm',
+      );
+    }
+    if (index === 0)
+      note(
+        boardPattern(p.cad)
+          ? 'Anchored · ' + boardPattern(p.cad).length + ' × M6 on the 25 mm grid'
+          : items[0].part?.slot
+            ? 'Anchored · M6 through slot'
+            : onBoard(p.cad)
+              ? 'M6 · anchored at board hole'
+              : 'Loose on board · no matching M6 base',
+      );
   }
   // Slide or turn a stage carriage. Dragging previews every step and
   // releasing records a single undo step.
-  function stageControls(p, items, apply, box) {
+  function stageControls(p, item, apply, box) {
     const original = p.cad;
-    const moved = (item, axis, value) => {
+    const moved = (axis, value) => {
       const travel = original.travel?.slice() ?? Array(original.codes.length).fill(null);
       const own = { ...travel[item.index] };
       if (value) own[axis] = value;
@@ -751,59 +741,56 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       const { travel: _, ...cad } = original;
       return travel.some(Boolean) ? { ...cad, travel } : cad;
     };
-    const stages = items.filter((item) => motions(item.code).length);
-    for (const item of stages) {
-      for (const { axis, min, max } of motions(item.code)) {
-        const turn = axis === 'yaw';
-        const axisName = turn
-          ? 'Rotation'
-          : axis === 'y'
-            ? 'Lift'
-            : motions(item.code).filter((m) => m.axis === 'x' || m.axis === 'z').length > 1
-              ? (axis === 'x' ? 'X' : 'Y') + ' travel'
-              : 'Travel';
-        const title = item.code + ' · ' + axisName;
-        const value = item.travel?.[axis] ?? 0;
-        const field = document.createElement('div');
-        field.className = 'field';
-        const attrs = (input) => {
-          Object.assign(input, { min, max, step: turn ? 0.1 : 0.01, value });
-          input.setAttribute('aria-label', title);
-        };
-        const number = document.createElement('input');
-        number.type = 'number';
-        attrs(number);
-        const range = document.createElement('input');
-        range.type = 'range';
-        attrs(range);
-        const unit = document.createElement('span');
-        unit.textContent = turn ? '°' : 'mm';
-        const label = document.createElement('label');
-        label.append(number, unit);
-        const row = document.createElement('div');
-        row.className = 'row';
-        const text = document.createElement('span');
-        text.textContent = title;
-        row.append(text, label);
-        field.append(row, range);
-        box.append(field);
-        range.oninput = () => {
-          number.value = range.value;
-          p.cad = moved(item, axis, range.valueAsNumber);
-          adjust();
-        };
-        range.onchange = () => {
-          p.cad = original;
-          apply(moved(item, axis, range.valueAsNumber));
-        };
-        number.onchange = () => {
-          if (!number.value || !number.validity.valid) {
-            number.value = value;
-            return;
-          }
-          apply(moved(item, axis, number.valueAsNumber));
-        };
-      }
+    for (const { axis, min, max } of motions(item.code)) {
+      const turn = axis === 'yaw';
+      const axisName = turn
+        ? 'Rotation'
+        : axis === 'y'
+          ? 'Lift'
+          : motions(item.code).filter((m) => m.axis === 'x' || m.axis === 'z').length > 1
+            ? (axis === 'x' ? 'X' : 'Y') + ' travel'
+            : 'Travel';
+      const title = item.code + ' · ' + axisName;
+      const value = item.travel?.[axis] ?? 0;
+      const field = document.createElement('div');
+      field.className = 'field';
+      const attrs = (input) => {
+        Object.assign(input, { min, max, step: turn ? 0.1 : 0.01, value });
+        input.setAttribute('aria-label', title);
+      };
+      const number = document.createElement('input');
+      number.type = 'number';
+      attrs(number);
+      const range = document.createElement('input');
+      range.type = 'range';
+      attrs(range);
+      const unit = document.createElement('span');
+      unit.textContent = turn ? '°' : 'mm';
+      const label = document.createElement('label');
+      label.append(number, unit);
+      const row = document.createElement('div');
+      row.className = 'row';
+      const text = document.createElement('span');
+      text.textContent = title;
+      row.append(text, label);
+      field.append(row, range);
+      box.append(field);
+      range.oninput = () => {
+        number.value = range.value;
+        p.cad = moved(axis, range.valueAsNumber);
+        adjust();
+      };
+      range.onchange = () => {
+        p.cad = original;
+        apply(moved(axis, range.valueAsNumber));
+      };
+      number.onchange = () => {
+        if (!number.value || !number.validity.valid) {
+          number.value = value;
+          return;
+        }
+        apply(moved(axis, number.valueAsNumber));
+      };
     }
   }
   return {

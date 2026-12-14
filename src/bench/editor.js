@@ -72,12 +72,16 @@ export function createEditor(scene, invalidate, resize) {
   const board = createBoard(scene, models);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 25);
   const surface = $('surface');
+  const tip = $('partTip');
   const ray = new THREE.Raycaster();
   const panel = $('properties');
   const history = [];
   let layout = load();
   let result;
   let selected = null;
+  let component;
+  let hovered;
+  let hoverTimer;
   let placing = null;
   let allowLoose = false;
   let drag = null;
@@ -92,6 +96,7 @@ export function createEditor(scene, invalidate, resize) {
   orbit.zoomToCursor = true;
   orbit.screenSpacePanning = false;
   orbit.addEventListener('change', () => {
+    clearHover();
     tappedBoard = false;
     camera.updateMatrixWorld();
     $('tilt').textContent = orbit.getPolarAngle() < 0.001 ? 'Angle view' : 'Top view';
@@ -116,19 +121,21 @@ export function createEditor(scene, invalidate, resize) {
         if (tap) select(null, { ...placing, cad: { ...placing.cad, taps: [tap] } });
       }
       board.update(experiment(), result.segments);
+      focusComponent();
       if (join?.next) {
         board.highlight(placing || current(), true, join.seat);
         board.previewJoint(join, (placing || current()).id);
       }
       invalidate();
-      if ($('mountPanel')) catalog.inspect(current());
+      if ($('mountPanel')) catalog.inspect(current(), component);
     },
     current,
     (cad) => select(null, makePart(nextId(), 'hardware', 0, 0, { cad })),
-    (next) =>
+    (next, index) =>
       replace(
         layout.map((p) => (p.id === next.id ? next : p)),
         next.id,
+        index,
       ),
     update,
   );
@@ -147,7 +154,7 @@ export function createEditor(scene, invalidate, resize) {
       $('hint').textContent = 'Storage unavailable. Changes last until you reload.';
     }
   }
-  function replace(next, id = null) {
+  function replace(next, id = null, index) {
     if (!validLayout(next)) {
       $('hint').textContent = 'Check the mounting points, orientation and available board holes.';
       return;
@@ -156,7 +163,7 @@ export function createEditor(scene, invalidate, resize) {
     const before = JSON.stringify(layout);
     layout = next;
     simulate();
-    select(id);
+    select(id, null, index);
     record(before);
   }
 
@@ -264,7 +271,8 @@ export function createEditor(scene, invalidate, resize) {
       $('balance').innerHTML += '<p class="warning">Some paths reached a tracing limit.</p>';
     const p = current();
     if (p && $('incident')) $('incident').textContent = power(result.readings.get(p.id).incident);
-    board.highlight(preview || p);
+    board.highlight(preview || (drag?.moved ? p : null));
+    focusComponent();
     projectLabels();
   }
 
@@ -285,13 +293,17 @@ export function createEditor(scene, invalidate, resize) {
 
   function hint() {
     const moveHint = matchMedia('(pointer: coarse)').matches
-      ? 'Drag to move · Tap a part to edit'
-      : 'Drag to move · R to rotate · Drag board to orbit';
+      ? 'Tap a part to edit · Drag to move assembly'
+      : current()?.cad.codes.length > 1
+        ? 'Hover to edit · Shift-click to cycle parts · Drag to move assembly'
+        : 'Hover to edit · Drag to move · R to rotate';
     $('hint').textContent = placing
       ? 'Place ' + partName(placing) + ' · ' + placing.angle + '°'
       : current()
         ? moveHint
-        : 'Choose Thorlabs hardware · Drag the board to orbit';
+        : layout.length
+          ? 'Hover or tap a part to edit · Drag the board to orbit'
+          : 'Choose Thorlabs hardware · Drag the board to orbit';
   }
   function rotationButtons() {
     const cad = (placing || current()).cad;
@@ -332,6 +344,22 @@ export function createEditor(scene, invalidate, resize) {
     }
   }
 
+  function opticalProperties(p) {
+    const keys = Object.keys(controls).filter(
+      (key) => key in p && key !== 'phase' && key !== 'piston' && key !== 'angle',
+    );
+    return `
+      ${p.type === 'phase' ? '<p>Sweep from 0° to 180° to swap the outputs of a balanced interferometer.</p>' : ''}
+      ${p.type === 'phase' ? property('phase', p) : ''}
+      ${p.type === 'mirror' ? property('piston', p) : ''}
+      ${p.type === 'lens' ? `<div class="row"><button id="sign" title="Switch focal length sign">${p.focal > 0 ? 'Converging (+)' : 'Diverging (−)'} ⇄</button></div>` : ''}
+      ${keys.map((key) => property(key, p)).join('')}
+      ${p.type === 'splitter' ? '<p class="detail">At −45°, a rightward beam splits right and up. Use another splitter to recombine the arms.</p>' : ''}
+      ${p.type === 'mirror' ? '<p class="detail">Positive travel increases the optical path. At normal incidence the path changes by twice the travel.</p>' : ''}
+      ${p.type === 'detector' || p.type === 'mirror' ? '<div class="detail">Point the mount normal toward the incoming beam.</div>' : ''}
+      ${p.type !== 'laser' ? '<div class="row detail">Incident power <span id="incident"></span></div>' : ''}`;
+  }
+
   function properties() {
     const p = current();
     hint();
@@ -340,8 +368,7 @@ export function createEditor(scene, invalidate, resize) {
       .forEach((b) =>
         b.setAttribute('aria-pressed', !!placing && b.dataset.code === placing.cad.codes[0]),
       );
-    surface.style.cursor = placing ? 'crosshair' : '';
-    surface.title = '';
+    surface.style.cursor = placing ? 'crosshair' : hovered ? 'pointer' : '';
     if (!p) {
       const needsJoint = placing && !onBoard(placing.cad) && !allowLoose;
       const guidance = needsJoint
@@ -361,34 +388,39 @@ export function createEditor(scene, invalidate, resize) {
     }
     const pos = (key) =>
       `<label>${key.toUpperCase()} <input type="number" data-field="${key}" min="${pitch - limits[key]}" max="${limits[key]}" step="${pitch}" value="${p[key]}"></label>`;
-    panel.innerHTML = `<h2>${icon(p.type)}${parts[p.type]?.name ?? 'Thorlabs hardware'}</h2>
+    const { codes } = p.cad;
+    const optical = component === codes.length - 1 && p.type !== 'hardware';
+    panel.innerHTML = `<h2>${icon(optical ? p.type : 'hardware')}
+      ${codes.length > 1 ? '<select id="benchComponent" aria-label="Component in assembly"></select>' : '<span id="partName"></span>'}</h2>
       <div id="mountPanel"></div>
-      ${p.cad ? '<button id="inspectPart">Inspect in 3D</button>' : ''}
-      ${p.type === 'phase' ? '<p>Sweep from 0° to 180° to swap the outputs of a balanced interferometer.</p>' : ''}
-      ${p.type === 'phase' ? property('phase', p) : ''}
-      ${p.type === 'mirror' ? property('piston', p) : ''}
+      ${optical ? opticalProperties(p) : ''}
+      <button id="inspectPart">Inspect in 3D</button>
+      <h3>Whole assembly</h3>
       <div class="row">${pos('x')}${pos('y')}</div><div class="detail">Base hole in mm</div>
-      ${p.type === 'lens' ? `<div class="row"><button id="sign" title="Switch focal length sign">${p.focal > 0 ? 'Converging (+)' : 'Diverging (−)'} ⇄</button></div>` : ''}
-      ${Object.keys(controls)
-        .filter((key) => key in p && key !== 'phase' && key !== 'piston')
-        .map((key) => property(key, p) + (key === 'angle' ? rotationButtons() : ''))
-        .join('')}
-      ${p.type === 'splitter' ? '<p class="detail">At −45°, a rightward beam splits right and up. Use another splitter to recombine the arms.</p>' : ''}
-      ${p.type === 'mirror' ? '<p class="detail">Positive travel increases the optical path. At normal incidence the path changes by twice the travel.</p>' : ''}
-      ${p.type === 'detector' || p.type === 'mirror' ? '<div class="detail">Point the mount normal toward the incoming beam.</div>' : ''}
-      ${p.type !== 'laser' && p.type !== 'hardware' ? '<div class="row detail">Incident power <span id="incident"></span></div>' : ''}
+      ${property('angle', p)}${rotationButtons()}
       <div class="row"><button id="copy">Copy</button><button id="remove">Remove</button></div>`;
-    catalog.inspect(p);
+    const picker = $('benchComponent');
+    if (picker) {
+      codes.forEach((code, i) => picker.add(new Option(`${code} · ${i + 1}/${codes.length}`, i)));
+      picker.value = component;
+      picker.onchange = () => select(p.id, null, +picker.value);
+    } else $('partName').textContent = codes[component];
+    catalog.inspect(p, component);
   }
-  function select(id, part = null) {
+  function select(id, part = null, index) {
+    clearHover();
     clearPreview();
     join = null;
     showTargets(part);
-    selected = id;
     placing = part;
     allowLoose = !!part && looseOnly(part.cad);
     drag = null;
     catalog.sync(placing ? [...layout, placing] : layout);
+    inspectComponent(id, index);
+  }
+  function inspectComponent(id, index) {
+    selected = id;
+    component = index ?? (id == null ? undefined : current().cad.codes.length - 1);
     properties();
     $('panel').scrollTop = 0;
     measurements();
@@ -454,7 +486,7 @@ export function createEditor(scene, invalidate, resize) {
     const p = current();
     switch (e.target.id) {
       case 'inspectPart': {
-        const bounds = board.bounds(p.id);
+        const bounds = board.bounds(p.id, component);
         if (bounds.isEmpty()) return;
         bounds.getCenter(orbit.target);
         const size = bounds.getSize(new THREE.Vector3()).length();
@@ -560,7 +592,7 @@ export function createEditor(scene, invalidate, resize) {
   function targetFor(p) {
     const hit = board.pick(ray, p.id);
     const base =
-      layout.find((q) => q.id === hit) ??
+      layout.find((q) => q.id === hit?.id) ??
       layout.find((q) => q.id !== p.id && q.x === p.x && q.y === p.y);
     let best = null;
     for (const target of targets) {
@@ -606,10 +638,57 @@ export function createEditor(scene, invalidate, resize) {
     update();
   }
 
+  function focusComponent() {
+    if (!active()) board.focus();
+    else if (hovered) board.focus(hovered.id, hovered.index);
+    else board.focus(selected, component);
+  }
+  function clearHover() {
+    if (!hovered) return;
+    clearTimeout(hoverTimer);
+    hovered = null;
+    tip.hidden = true;
+    surface.style.cursor = '';
+    focusComponent();
+    invalidate();
+  }
+  function hover(hit, e) {
+    if (!hit) return clearHover();
+    const x = e.offsetX > surface.clientWidth / 2 ? 'calc(-100% - 12px)' : '12px';
+    const y = e.offsetY < 48 ? '16px' : 'calc(-100% - 10px)';
+    tip.style.left = e.offsetX + 'px';
+    tip.style.top = e.offsetY + 'px';
+    tip.style.transform = `translate(${x}, ${y})`;
+    if (hovered?.id !== hit.id || hovered.index !== hit.index) {
+      hovered = hit;
+      const { codes } = layout.find((p) => p.id === hit.id).cad;
+      tip.textContent =
+        codes[hit.index] + (codes.length > 1 ? ` · ${hit.index + 1}/${codes.length}` : '');
+      tip.hidden = false;
+      surface.style.cursor = 'pointer';
+      focusComponent();
+      invalidate();
+    }
+    // Crossing another part on the way to the inspector shouldn't replace its controls.
+    clearTimeout(hoverTimer);
+    if (selected === hit.id && component === hit.index) return;
+    hoverTimer = setTimeout(() => {
+      if (
+        document.activeElement.matches('#properties input[type=number]') ||
+        $('guide').open ||
+        $('partsDialog').open
+      )
+        return;
+      inspectComponent(hit.id, hit.index);
+    }, 220);
+  }
+  window.addEventListener('blur', clearHover);
+
   surface.addEventListener(
     'pointerdown',
     (e) => {
       tappedBoard = false;
+      clearHover();
       if (e.button !== 0 || !e.isPrimary) return;
       if (document.activeElement.matches('input')) document.activeElement.blur();
       const point = gridPoint(e);
@@ -630,14 +709,20 @@ export function createEditor(scene, invalidate, resize) {
         replace([...layout, p], p.id);
         return;
       }
-      const id = board.pick(ray);
+      const hit = board.pick(ray);
       const p =
-        layout.find((q) => q.id === id) ||
+        layout.find((q) => q.id === hit?.id) ||
         layout.find((q) => Math.hypot(q.x - point.x, q.y - point.y) <= 11);
       tappedBoard = !p;
       if (p) {
-        select(p.id);
         e.stopImmediatePropagation();
+        if (e.shiftKey && p.cad.codes.length > 1) {
+          const count = p.cad.codes.length;
+          const start = p.id === selected ? component : (hit?.index ?? 0);
+          select(p.id, null, (start + count - 1) % count);
+          return;
+        }
+        select(p.id, null, hit?.index ?? 0);
         surface.setPointerCapture(e.pointerId);
         drag = {
           id: e.pointerId,
@@ -657,12 +742,10 @@ export function createEditor(scene, invalidate, resize) {
   surface.onpointermove = (e) => {
     if (!e.isPrimary) return;
     if (!placing && !drag) {
-      if (e.pointerType !== 'mouse') return;
+      if (e.shiftKey) return clearHover();
+      if (e.pointerType === 'touch' || e.buttons) return;
       gridPoint(e);
-      const id = board.pick(ray);
-      const part = layout.find((q) => q.id === id);
-      surface.title = part ? partName(part) + ' · ' + part.x + ', ' + part.y + ' mm' : '';
-      return;
+      return hover(board.pick(ray), e);
     }
     const p = candidate(gridPoint(e)),
       valid = fits(layout, p) && (!placing || allowLoose || onBoard(p.cad));
@@ -712,6 +795,7 @@ export function createEditor(scene, invalidate, resize) {
     update();
   };
   surface.onpointerleave = () => {
+    clearHover();
     if (placing) {
       join = null;
       clearPreview();
@@ -730,7 +814,7 @@ export function createEditor(scene, invalidate, resize) {
           const message = join?.error ?? (drag.invalid ? 'Choose unoccupied board holes.' : '');
           layout = JSON.parse(drag.before);
           simulate();
-          select(selected);
+          select(selected, null, component);
           if (message) $('hint').textContent = message;
           return;
         }
@@ -738,7 +822,8 @@ export function createEditor(scene, invalidate, resize) {
         showTargets(null);
         drag = null;
         hint();
-        board.highlight(current());
+        board.highlight(null);
+        focusComponent();
         invalidate();
       };
 
@@ -773,6 +858,8 @@ export function createEditor(scene, invalidate, resize) {
   $('tilt').onclick = () => resetCamera(orbit.getPolarAngle() >= 0.001);
   $('benchFit').onclick = () => resetCamera();
   function toggle(open) {
+    clearHover();
+    board.focus();
     if (drag) record(drag.before);
     drag = null;
     showTargets(null);
@@ -795,13 +882,7 @@ export function createEditor(scene, invalidate, resize) {
   $('openBench').onclick = () => toggle(true);
   $('leave').onclick = () => toggle(false);
   window.addEventListener('keydown', (e) => {
-    if (
-      !$('mechanics').hidden ||
-      $('guide').open ||
-      $('partsDialog').open ||
-      e.altKey
-    )
-      return;
+    if (!$('mechanics').hidden || $('guide').open || $('partsDialog').open || e.altKey) return;
     if (!active()) {
       if (e.code === 'KeyB' && !e.metaKey && !e.ctrlKey) toggle(true);
       return;
@@ -813,6 +894,8 @@ export function createEditor(scene, invalidate, resize) {
       undo();
       return;
     }
+    // Don't apply an assembly shortcut to the previous selection during hover.
+    if (hovered && (hovered.id !== selected || hovered.index !== component)) return;
     if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) return rotate(e.shiftKey ? -45 : 45);
     const p = current();
     if (!p) return;
