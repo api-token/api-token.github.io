@@ -20,17 +20,18 @@ export function insertionPosition(original, items, index, value) {
   return { ...cad, depths };
 }
 
+// R turns the nearest joint under the selection that makes a full turn in its
+// own steps, so a mirror on a stage keeps 45° and stage-on-stage keeps 90°.
 export function rotationControl({ cad, angle }, index) {
-  if (index > 0 && mounts[cad.codes[index]]?.kind === 'stage') {
+  if (index > 0) {
     const { items } = stack(cad);
-    const item = items[index];
-    if (item.pair.holes && items[item.parentIndex].part.kind === 'stage') {
+    for (let item = items[index]; item.index > 0; item = items[item.parentIndex]) {
       const joint = jointRotation(cad, items, item);
-      if (joint && [-180, -90, 0, 90].every((v) => joint.angles.includes(v)))
+      if (joint && fullTurn(joint))
         return {
           key: 'joint',
           value: joint.value,
-          step: 90,
+          step: joint.step,
           change: (v) => ({ cad: joint.turn(v) }),
         };
     }
@@ -39,12 +40,16 @@ export function rotationControl({ cad, angle }, index) {
   return { key: 'angle', value: angle, step, change: (v) => ({ angle: v }) };
 }
 
+const fullTurn = ({ angles, step }) =>
+  Array.from({ length: 360 / step }, (_, i) => i * step - 180).every((v) => angles.includes(v));
+
 export function jointRotation(cad, items, item) {
   const { index, pair, part } = item;
   if (!pair || pair.locked) return;
   if (!(
     part?.kind === 'stage' ||
     part?.slot ||
+    (part?.base && part.kind !== 'mount' && !item.insertion) ||
     (part?.kind === 'mount' && (part.center == null || item !== items.at(-1))) ||
     tapAt(cad, index)?.point
   ))
@@ -66,7 +71,7 @@ export function jointRotation(cad, items, item) {
     ports[i] = port;
     return { ...cad, turns, ports };
   }
-  return { value, angles, turn };
+  return { value, angles, step, turn };
 }
 
 export function stageAxes(code) {

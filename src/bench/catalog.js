@@ -759,7 +759,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       range.oninput = () => {
         number.value = range.value;
         p.cad = moved(axis, range.valueAsNumber);
-        adjust();
+        adjust({ interactive: true });
       };
       range.onchange = () => {
         p.cad = original;
