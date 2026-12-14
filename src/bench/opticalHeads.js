@@ -91,6 +91,7 @@ function sleeve(inner, outer) {
     [inner, -0.5],
   ]);
 }
+const mirrorCell = sleeve(12.7, 16);
 const bezel = sleeve(11.46, 15.25);
 const dial = sleeve(11.46, 20);
 const irisBody = sleeve(12.5, 21.85);
@@ -167,9 +168,12 @@ function ink(text) {
 // Keep the pieces as direct children like STEP meshes for picking, focus,
 // ghost previews and framing the entire head in "Inspect in 3D".
 export function addOpticalHead(group, part, assembly) {
-  const { type } = part;
-  if (!references[type]) return false;
   const { top, opening } = assembly;
+  // Installing the glass keeps the same articulated mount and screw positions.
+  const emptyMirror =
+    part.type === 'hardware' && top.index > 0 && opening && ['KM100', 'KS1'].includes(top.code);
+  const type = emptyMirror ? 'mirror' : part.type;
+  if (!references[type]) return false;
   const pose = aperturePose(part.cad, assembly);
   // The dimensions below are in mm at the reference LMR1/M aperture.
   // Keep electronics near their catalog size even on an oversize cell.
@@ -239,7 +243,11 @@ export function addOpticalHead(group, part, assembly) {
       mark('LASER', -46, 17.69, 0, 22, 6);
       upright(steel, -end + 5, 17.5, 0, 3.2, 1.2);
       upright(on ? lit : matte, -end + 5, 18.2, 0, 2.5, 0.8);
-      return false;
+      if (top.part.head) {
+        piece(rounded, black, 0, -(seat + 11) / 2, 0, 10, seat - 11, 12);
+        piece(bezel, black, -5, 0, 0, 8);
+      }
+      return !!top.part.head;
     }
     case 'detector': {
       // Biased Si head, top BNC and battery cap, front sensor and side switch.
@@ -267,7 +275,8 @@ export function addOpticalHead(group, part, assembly) {
       return false;
     case 'mirror': {
       // Replace the static top mesh so it cannot obscure the moving plate or knobs.
-      const { pivot, rotation: swing, shift } = mirrorAdjustment(part, assembly);
+      const angles = emptyMirror ? (top.travel ?? {}) : part;
+      const { pivot, rotation: swing, shift } = mirrorAdjustment(angles, assembly);
       const base = 5.5 - pivot.y;
       function frame(x) {
         piece(rounded, black, x, 1, pivot.z, 7, 45, 11);
@@ -283,7 +292,7 @@ export function addOpticalHead(group, part, assembly) {
         ['tip', 17, pivot.z, 17 - pivot.y],
         ['tilt', pivot.y, -17, pivot.z + 17],
       ]) {
-        const advance = -arm * Math.tan(THREE.MathUtils.degToRad(part[axis] ?? 0));
+        const advance = -arm * Math.tan(THREE.MathUtils.degToRad(angles[axis] ?? 0));
         const mmPerTurn = 25.4 / 80;
         const spin = (2 * Math.PI * advance) / mmPerTurn;
         for (const mesh of [
@@ -301,9 +310,11 @@ export function addOpticalHead(group, part, assembly) {
       offset.add(shift.applyQuaternion(rotation));
       rotation.multiply(swing);
       frame(-3.8);
-      piece(rounded, black, -3.8, 0, 0, 6.5, 32, 32);
-      tube(graphite, -3.3, 12.7, 6.3);
-      tube(silver, -0.08, 12.6, 0.16);
+      piece(mirrorCell, black, -3.8, 0, 0, 6.5);
+      if (!emptyMirror) {
+        tube(graphite, -3.3, 12.7, 6.3);
+        tube(silver, -0.08, 12.6, 0.16);
+      }
       return true;
     }
     case 'phase':

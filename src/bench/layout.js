@@ -1,5 +1,6 @@
 import {
   kit,
+  cellOptics,
   stack,
   validMount,
   pitch,
@@ -110,20 +111,26 @@ export function example(name) {
   return examples[name].map((args, i) => makePart(i + 1, ...args));
 }
 
-export function mountLaser(laser) {
-  return { ...laser, cad: kit('LMR1/M'), width: 10 };
+export function mountedOptic(p, centered = false) {
+  // A KM100 projects the reflecting face 15.9893 mm in front of the post.
+  // Use a shorter holder to match the source height. Start facing the source
+  // so a beam on the same row strikes the center of the mirror.
+  if (p.type === 'mirror' && !centered) {
+    // 30 mm holder + 30 mm post + 25.4 mm mount − 20.302 mm insertion = 65.098 mm.
+    const cad = { codes: ['PH30/M', 'TR30/M', 'KM100'], depth: 20.302 };
+    return { ...p, angle: 180, cad };
+  }
+  const cad = kit(cellOptics.includes(p.type) ? 'LMR1/M' : 'head:' + p.type);
+  if (p.type === 'laser') return { ...p, cad, width: 10 };
+  // Keep the base on whole degrees and expose fine alignment in Mount rotation.
+  const angle = Math.round(p.angle);
+  if (angle !== p.angle) cad.yaw = Number((p.angle - angle).toFixed(6));
+  return { ...p, angle, cad };
 }
 
-// Use the same aligned source as the tray, sized for the reference lens cells.
 export function mountedExample(name) {
-  return example(name).map((p) => {
-    if (p.type === 'laser') return mountLaser(p);
-    const cad = kit('LMR1/M');
-    // Keep the base on whole degrees and expose fine alignment in Mount rotation.
-    const angle = Math.round(p.angle);
-    if (angle !== p.angle) cad.yaw = Number((p.angle - angle).toFixed(6));
-    return { ...p, angle, cad };
-  });
+  // Example mirrors turn beams at the grid intersections.
+  return example(name).map((p) => mountedOptic(p, true));
 }
 
 export function restoreBoard(saved) {

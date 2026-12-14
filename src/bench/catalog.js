@@ -7,7 +7,7 @@ import { datum } from '../mechanics/cad.js';
 import {
   mounts,
   kit,
-  inserts,
+  mountOptics,
   faces,
   availableJoint,
   assemblyLimit,
@@ -202,7 +202,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   function updateTray() {
     $('libraryCount').textContent = catalog.size.toLocaleString('en-US');
     const shelf = $('palette');
-    shelf.replaceChildren($('addLaser'));
+    for (const button of shelf.querySelectorAll('[data-code]')) button.remove();
     for (const code of tray) {
       const b = document.createElement('button');
       b.dataset.code = code;
@@ -242,6 +242,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   const errors = new Map();
   function sync(layout) {
     const needed = new Set(layout.flatMap((p) => p.cad?.codes ?? []));
+    for (const code of needed) if (mounts[code]?.head) needed.delete(code);
     if (catalog.has(deckCode)) needed.add(deckCode);
     for (const [code, model] of models) {
       if (needed.has(code)) continue;
@@ -426,11 +427,12 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           ' in All.'
         : 'No models found. Try another part number.'
       : '';
-    for (const button of $('quickParts').children)
-      button.hidden =
-        !button.dataset.code.startsWith(query) ||
-        !inTab(button.dataset.code) ||
-        !available(kit(button.dataset.code));
+    for (const button of $('quickParts').children) {
+      const { code, optic } = button.dataset;
+      button.hidden = optic
+        ? !['all', 'mounts'].includes(category) || !button.textContent.toUpperCase().includes(query)
+        : !code.startsWith(query) || !inTab(code) || !available(kit(code));
+    }
   }
   $('openParts').onclick = () => {
     field.value = '';
@@ -443,7 +445,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   $('chooseParts').onclick = () => $('localCad').click();
   field.oninput = search;
   $('quickParts').onclick = (e) => {
-    const b = e.target.closest('button');
+    const b = e.target.closest('button[data-code]');
     if (!b) return;
     dialog.close();
     place(looseMount(kit(b.dataset.code)));
@@ -512,7 +514,11 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     };
     const model = models.get(item.code);
     const tap = tapAt(p.cad, index);
-    const title = name(item.code) || model?.info.title;
+    const title = item.part?.head
+      ? item.part.head === 'mirror'
+        ? 'Centered reference mirror'
+        : 'Post-mounted ' + parts[p.type].name.toLowerCase()
+      : name(item.code) || model?.info.title;
     if (title) note(title);
     if (model?.articulated) note('Bench motion uses an articulated illustration.');
     if (item !== top || p.type !== 'mirror') stageControls(p, item, apply, box);
@@ -655,20 +661,35 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         };
         label.append('Mount rotation (°)', input);
         box.append(label);
-        note('Simulated optical function');
-        const types = top.part.clearance ? ['mirror'] : inserts;
-        choice(
-          'Simulated optical function',
-          [['hardware', 'None'], ...types.map((t) => [t, parts[t].name])],
-          p.type,
-          (t) => apply(p.cad, t),
-        );
-        const reference = opticalReference(p);
-        if (reference) note('Visual reference · Thorlabs ' + reference);
+        const types = mountOptics({ top, opening });
+        if (p.type === 'hardware') {
+          if (types.length === 1) {
+            const [type] = types;
+            action('Install ' + parts[type].name.toLowerCase(), () => apply(p.cad, type));
+          } else {
+            choice(
+              'Install optic',
+              [['', 'Install optic…'], ...types.map((t) => [t, parts[t].name])],
+              '',
+              (t) => {
+                if (t) apply(p.cad, t);
+              },
+            );
+          }
+        } else {
+          note('Visual reference · Thorlabs ' + opticalReference(p));
+          if (!top.part.head) {
+            if (!types.includes(p.type))
+              note('Legacy layout · original optical position preserved');
+            action('Remove ' + parts[p.type].name.toLowerCase(), () => apply(p.cad, 'hardware'));
+          }
+        }
       }
     }
-    if (item === top && codes.length > 1)
-      action('Detach ' + item.code, () => apply(detachTop(p.cad), 'hardware'));
+    if (item === top && codes.length > 1) {
+      const label = item.part?.head ? parts[p.type].name.toLowerCase() : item.code;
+      action('Detach ' + label, () => apply(detachTop(p.cad), 'hardware'));
+    }
     if (
       p.type === 'hardware' &&
       codes.length < assemblyLimit &&

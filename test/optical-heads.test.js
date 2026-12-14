@@ -20,7 +20,7 @@ function fromFront(p, offset = 0) {
   return new Raycaster(origin.addScaledVector(normal, 1), normal.negate());
 }
 
-test('every role adds identifiable, pickable geometry and None restores the same mount', async (t) => {
+test('legacy lens cell roles remain identifiable and pickable', async (t) => {
   const cell = await readBenchModel('LMR1/M');
   t.after(() => cell.geometry.dispose());
   const board = createBoard(new Group(), new Map([['LMR1/M', cell]]));
@@ -86,6 +86,27 @@ function mirrorHead(settings) {
   group.updateMatrixWorld();
   return group;
 }
+
+test('installing a mirror fills the bore without replacing the aligned mount', () => {
+  const cad = kit('KM100');
+  const mirror = part('mirror', { cad, tip: 1, tilt: -2 });
+  const empty = part('hardware', {
+    cad: { ...cad, travel: [null, null, { tip: 1, tilt: -2 }] },
+    angle: mirror.angle,
+  });
+  const board = createBoard(new Group(), new Map());
+  const frame = () =>
+    board.group.children
+      .find((m) => m.userData.part === 1)
+      .children.map((m) => [m.geometry.id, m.matrixWorld.toArray()]);
+  board.update([empty], []);
+  const before = frame();
+  assert.ok(before.length);
+  assert.equal(board.pick(fromFront(mirror)), undefined);
+  board.update([mirror], []);
+  assert.deepEqual(frame().slice(0, before.length), before);
+  assert.deepEqual(board.pick(fromFront(mirror)), { id: 1, index: 2 });
+});
 
 test('each mirror knob turns and travels with its screw, leaving the other knob fixed', () => {
   const rest = mirrorHead();

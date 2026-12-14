@@ -160,13 +160,14 @@ export function createDetectorViewer({
   }
 
   function render() {
-    const has = meters.length > 0;
+    // A preview under the pointer must not open a panel over the drop target.
+    const has = meters.some((m) => !m.preview);
     const small = stage.clientWidth < 640 || stage.clientHeight < 420;
     if (!chosen) open = !small;
     button.hidden = !has;
     button.setAttribute('aria-expanded', String(has && open));
     root.hidden = !(has && open);
-    const reserve = !root.hidden && !small && meters.some((m) => !m.preview);
+    const reserve = !root.hidden && !small;
     stage.style.setProperty(
       '--viewer-width',
       reserve ? 'clamp(230px, calc(22% + 50px), 310px)' : '0px',

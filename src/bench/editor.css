@@ -133,7 +133,7 @@
   width: 100%;
   color: #ffb987;
   min-width: 0;
-  font: 600 16px monospace;
+  font: 600 14px monospace;
 }
 #properties h3 {
   margin-top: 18px;
@@ -304,7 +304,8 @@
   color: #93ffe2;
 }
 #labels .source,
-#editor #palette #addLaser {
+#editor #palette [data-optic],
+#editor #palette #moreOptics {
   color: #ff987e;
   border-color: #974c3d;
 }
@@ -338,26 +339,57 @@
 }
 #palette {
   grid-area: palette;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   background: #111317;
-  gap: 6px;
-  padding: 10px;
+  gap: 5px;
+  padding: 8px;
   overflow: auto;
   scrollbar-width: thin;
   border-top: 1px solid var(--line);
 }
-#palette button {
-  flex: 1;
-  min-width: 76px;
-  padding: 9px 6px;
-  gap: 6px;
-  display: flex;
+#editor #palette button {
+  min-width: 0;
   flex-direction: column;
-  font-size: 12px;
-  font-weight: 500;
+  font: 500 12px monospace;
+  color: #9af3de;
+  padding: 7px 2px;
+  gap: 3px;
 }
-#palette button svg {
-  color: #ff987e;
+#palette button small {
+  font: 11px system-ui;
+  color: #bbc5d0;
+}
+@media (max-width: 1230px) {
+  #palette {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    padding: 5px;
+  }
+  #editor #palette button {
+    padding-block: 4px;
+    gap: 1px;
+  }
+}
+@media (max-width: 490px), (max-width: 750px) and (orientation: landscape) {
+  #editor #palette button {
+    font-size: 11px;
+    padding-inline: 0;
+  }
+  #palette button small {
+    font-size: 10px;
+  }
+  #palette [data-code] small {
+    display: none;
+  }
+}
+@media (max-width: 365px), (max-width: 600px) and (orientation: landscape) {
+  #palette {
+    grid-template-columns: repeat(4, minmax(65px, 1fr));
+  }
+  #palette [data-code] small {
+    display: block;
+  }
 }
 #guide {
   box-sizing: border-box;
@@ -384,18 +416,6 @@
     grid-template-columns: 100%;
     grid-template-areas: 'bar' 'stage' 'palette' 'panel';
     grid-template-rows: auto minmax(0, 1fr) auto min(40%, max(120px, 100% - 402px));
-  }
-  #palette {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-    padding: 5px;
-  }
-  #palette button {
-    min-width: 0;
-    padding: 4px 0;
-    gap: 1px;
-    font-size: clamp(10px, 2.9vw, 12px);
   }
   #view {
     top: 5px;
@@ -427,21 +447,6 @@
   #editor:not([hidden]) {
     grid-template-columns: minmax(0, 1fr) 243px;
   }
-  #palette {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(52px, 1fr));
-    gap: 3px;
-    padding: 4px;
-  }
-  #palette button {
-    min-width: 0;
-    padding: 1px;
-    gap: 0;
-    font-size: 10px;
-  }
-  #palette button svg {
-    height: 17px;
-  }
   #view {
     left: 5px;
     top: 5px;
@@ -460,23 +465,6 @@
   }
 }
 
-@media (min-width: 801px) and (max-width: 1440px) and (min-height: 610px) {
-  #palette {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-    padding: 6px;
-  }
-  #palette button {
-    min-width: 0;
-    padding: 5px 0;
-    flex-direction: row;
-    gap: 3px;
-  }
-  #palette svg {
-    width: 23px;
-  }
-}
 #editor .bar button:not(#clear):not(#undo):not(#theory) {
   background: transparent;
   border-color: transparent;
@@ -537,10 +525,6 @@
   #editor #undo {
     grid-column: 3 / 5;
   }
-  #palette button {
-    font-size: clamp(9px, 2.5vw, 12px);
-    white-space: normal;
-  }
   #editor #view button {
     min-height: 30px;
     padding: 4px 8px;
@@ -583,6 +567,7 @@
   color: #ffbc91;
   font-size: 12px;
 }
+#opticsDialog,
 #partsDialog {
   width: min(950px, 95vw);
   max-height: 94dvh;
@@ -593,15 +578,41 @@
   border: 1px solid #393e47;
   padding: 20px;
 }
+#opticsDialog::backdrop,
 #partsDialog::backdrop {
   background: #03060bbd;
 }
+#opticsDialog form,
 #partsDialog form {
   float: right;
 }
+#opticsDialog h2,
 #partsDialog h2 {
   display: inline-block;
   margin: 4px 12px 16px 0;
+}
+#opticsDialog {
+  width: min(560px, 94vw);
+}
+#opticChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+#editor #opticChoices button {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+  padding: 10px;
+}
+#opticChoices svg {
+  color: #ff987e;
+}
+#opticChoices small {
+  display: block;
+  color: var(--soft);
+  margin-top: 4px;
 }
 .sourceRow,
 #quickParts:has(button:not([hidden])) {
@@ -920,36 +931,7 @@
   border-radius: 5px;
   font: 12px monospace;
 }
-#editor #palette button {
-  flex-direction: column;
-  justify-content: center;
-  font-family: monospace;
-  color: #9af3de;
-  padding: 7px 3px;
-  gap: 3px;
-}
-#palette button small {
-  font: 11px system-ui;
-  color: #bbc5d0;
-}
-#editor #palette button:only-child {
-  grid-column: 1/-1;
-}
 @media (max-width: 540px) {
-  #editor #palette {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  #editor #palette #addLaser {
-    grid-row: span 2;
-  }
-  #editor #palette button {
-    font-size: 12px;
-    padding-block: 4px;
-    gap: 1px;
-  }
-  #palette button small {
-    font-size: 10px;
-  }
   #snap {
     font-size: 10px;
   }
