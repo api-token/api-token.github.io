@@ -86,6 +86,45 @@ test('rotation stays on the base for a single slide or a joint without quarter t
   }
 });
 
+function turn(p, index, direction = 1) {
+  const control = rotationControl(p, index);
+  return { ...p, ...control.change(control.value + direction * control.step) };
+}
+
+const mirrorKit = () => makePart(2, 'mirror', 0, 0, { angle: 0, cad: kit('KM100') });
+const facing = (p) => opticalLayout([p])[0].angle;
+const reload = (p) => restoreBoard(JSON.parse(JSON.stringify([p])))[0];
+
+test('a mirror on an XY stage turns in 45 degree steps and still rides both carriages', () => {
+  const xy = turn(assemble('DTS25/M', 'DTS25/M'), 1);
+  let p = attach(xy, mirrorKit());
+  const mirror = p.cad.codes.length - 1;
+  const start = facing(p);
+  p = turn(p, mirror);
+  assert.equal(facing(p), start + 45);
+  p = turn(p, mirror);
+  assert.equal(facing(p), start + 90);
+  assert.equal(p.angle, xy.angle);
+  assert.equal(stack(p.cad).items[1].angle, 90);
+  assert.ok(validLayout([p]));
+  assert.deepEqual(reload(p), p);
+
+  const before = opticalLayout([p])[0];
+  p = drag(drag(p, 0, 'z', 48), 1, 'z', 96);
+  const after = opticalLayout([p])[0];
+  assert.ok(after.x !== before.x && after.y !== before.y);
+  assert.equal(after.angle, before.angle);
+});
+
+test('a mirror on the board turns its base in 45 degree steps', () => {
+  let p = mirrorKit();
+  const start = facing(p);
+  p = turn(p, p.cad.codes.length - 1);
+  assert.equal(p.angle, 45);
+  assert.equal(facing(p), start + 45);
+  assert.deepEqual(reload(p), p);
+});
+
 test('dragging rail carriers, cage plates and slip-fit tubes moves their own joint', () => {
   for (const codes of [
     ['RLA150/M', 'RC2/M'],

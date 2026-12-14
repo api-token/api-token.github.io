@@ -94,9 +94,7 @@ function interfere(a, b, grid) {
   }
 }
 
-export function expose(beams, radius, resolution) {
-  const size = resolution + 1;
-  const pixels = new Float64Array(size * size);
+export function detectorGrid(beams, radius, resolution) {
   // Center on the optical footprint when it fits inside the active area.
   // Keep the sampling lattice aligned to the chief ray for a single beam.
   let x = 0,
@@ -121,14 +119,20 @@ export function expose(beams, radius, resolution) {
       step = Math.max(native, (2 * radius) / resolution);
     }
   }
-  const grid = {
-    size,
+  return {
+    size: resolution + 1,
     x,
     y,
     step,
-    pixels,
     undersampled: beams.some((b) => step > 2 * Math.abs(b.field.pitch)),
   };
+}
+
+export function expose(beams, radius, resolution) {
+  const framing = detectorGrid(beams, radius, resolution);
+  const { size, x, y, step } = framing;
+  const pixels = new Float64Array(size * size);
+  const grid = { ...framing, pixels };
   const groups = new Map();
   for (const beam of beams) {
     const key = beam.source + '/' + beam.round;
@@ -178,7 +182,7 @@ export function frame(image) {
   const start = (center) => Math.max(0, Math.min(size - n, Math.round(center - (n - 1) / 2)));
   const x = start((left + right) / 2),
     y = start((top + bottom) / 2);
-  const crop = new Float64Array(n * n);
+  const crop = new pixels.constructor(n * n);
   for (let row = 0; row < n; row++) {
     const p = (row + y) * size + x;
     crop.set(pixels.subarray(p, p + n), row * n);

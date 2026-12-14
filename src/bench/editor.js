@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createDetectorViewer, formatPower } from './detector.js';
 import { frame } from '../exposure.js';
-import { trace } from '../physics.js';
+import { SHOWN, trace } from '../physics.js';
+import { createFieldScheduler, detectorKey } from './fieldScheduler.js';
 import {
   boardHoles,
   controls,
@@ -51,6 +52,7 @@ const $ = (id) => document.getElementById(id);
 const power = (mw) =>
   Math.abs(mw) < 1e-12 ? '0.000 mW' : mw > 0 && mw < 0.0005 ? '<0.001 mW' : mw.toFixed(3) + ' mW';
 const snap = (value, step) => Math.round(value / step) * step;
+const STALE_MS = 180;
 
 export function createEditor(scene, invalidate, resize) {
   const models = new Map();
@@ -65,11 +67,7 @@ export function createEditor(scene, invalidate, resize) {
   let layout = designs.initialLayout;
   let result;
   const viewer = createDetectorViewer();
-  let worker,
-    pending,
-    waveResult,
-    waveError,
-    running = false;
+  let worker, waveResult, waveKey, waveError, dispatched, staleTimer;
   let detectors = [];
   let selected = null;
   let component;
@@ -270,37 +268,52 @@ export function createEditor(scene, invalidate, resize) {
     invalidate();
   }
 
-  // Keep only the newest edit while the worker is busy. Never apply an
-  // exposure from a previous layout to a newly placed or moved detector.
-  function requestField() {
-    if (!pending || running) return;
-    if (!worker) {
-      worker = new Worker(new URL('./field.worker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }) => {
-        running = false;
-        if (pending) return requestField();
-        waveResult = data;
-        for (const meter of detectors) meter.image = frame(data.images.get(meter.id));
-        detectorReadings();
-      };
-      worker.onerror = () => {
-        worker.terminate();
-        worker = null;
-        running = false;
-        waveError = true;
-        detectorReadings();
-      };
-    }
-    running = true;
-    worker.postMessage({ parts: pending, limits });
-    pending = null;
-  }
-  function simulate() {
+  const field = createFieldScheduler({
+    dispatch({ id, parts, limits, size }) {
+      if (!worker) {
+        worker = new Worker(new URL('./field.worker.js', import.meta.url), { type: 'module' });
+        worker.onmessage = ({ data }) => {
+          field.setFullInteractive(data.backend === 'webgpu');
+          if (data.type !== 'ready') field.complete(data.id, data);
+        };
+        worker.onerror = () => {
+          worker.terminate();
+          worker = null;
+          clearTimeout(staleTimer);
+          waveError = true;
+          detectorReadings();
+          field.fail(dispatched);
+        };
+      }
+      dispatched = id;
+      worker.postMessage({ id, parts, limits, size });
+    },
+    onResult(data, job) {
+      waveResult = data;
+      waveResult.draft = job.draft;
+      waveKey = job.detectorKey;
+      waveError = false;
+      const settled = !field.pending;
+      if (settled) clearTimeout(staleTimer);
+      for (const meter of detectors) {
+        meter.image = frame(data.images.get(meter.id));
+        if (settled) meter.stale = false;
+      }
+      detectorReadings();
+    },
+    onIdle() {
+      clearTimeout(staleTimer);
+      worker?.terminate();
+      worker = null;
+    },
+  });
+  function simulate({ interactive = false } = {}) {
     const trial = experiment();
     const optics = opticalLayout(trial);
-    result = trace(optics, limits);
-    waveResult = null;
+    result = trace(optics, limits, interactive ? SHOWN : undefined);
     waveError = false;
+    if (detectorKey(optics) !== waveKey) waveResult = null;
+    const kept = new Map(waveResult ? detectors.map((m) => [m.id, m.image]) : []);
     detectors = optics
       .filter((p) => p.type === 'detector')
       .map((p, i) => ({
@@ -308,20 +321,21 @@ export function createEditor(scene, invalidate, resize) {
         preview: p.id === preview?.id,
         diameter: p.clearDiameter,
         label: 'D' + (i + 1),
-        image: null,
+        image: kept.get(p.id) ?? null,
       }));
-    pending = detectors.length ? optics : null;
-    if (!pending && running) {
-      worker.terminate();
-      worker = null;
-      running = false;
+    clearTimeout(staleTimer);
+    if (detectors.length) {
+      staleTimer = setTimeout(() => {
+        for (const meter of detectors) meter.stale = true;
+        detectorReadings();
+      }, STALE_MS);
     }
-    requestField();
+    field.request(optics, limits, { interactive });
     board.update(trial, result.segments);
     invalidate();
   }
-  function update() {
-    simulate();
+  function update(options) {
+    simulate(options);
     measurements();
   }
   function detectorReadings() {
@@ -330,7 +344,7 @@ export function createEditor(scene, invalidate, resize) {
       ? 'Field calculation failed.'
       : waveResult?.limited
         ? 'Wave tracing limit reached. Readings are incomplete.'
-        : waveResult?.undersampled
+        : waveResult?.undersampled && !waveResult.draft
           ? 'Sampling or angle limit. Fine detail and peak values may be inaccurate.'
           : '';
     for (const meter of detectors) meter.warning = status;
@@ -517,7 +531,7 @@ export function createEditor(scene, invalidate, resize) {
       ${codes.length > 1 ? '<select id="benchComponent" aria-label="Component in assembly"></select>' : '<span id="partName"></span>'}</h2>
       <div class="row"><button id="duplicate">Duplicate</button><button id="remove">Remove</button></div>
       ${optical ? '<div class="detail">Duplicate includes the optic’s support.</div>' : codes.length > 1 ? '<div class="detail">Includes parts attached to this component.</div>' : ''}
-      ${rotation.key === 'joint' ? '<div class="detail">Rotate selected stage</div>' + rotationButtons(rotation) : ''}
+      ${rotation.key === 'joint' ? '<div class="detail">Rotate at its mounting joint</div>' + rotationButtons(rotation) : ''}
       <div id="mountPanel"></div>
       ${optical ? opticalProperties(p) : ''}
       <button id="inspectPart">Inspect in 3D</button>
@@ -581,7 +595,7 @@ export function createEditor(scene, invalidate, resize) {
     }
     p[k] = el.valueAsNumber * (k === 'focal' ? Math.sign(p.focal) : 1);
     $('number-' + k).value = el.value;
-    update();
+    update({ interactive: true });
   };
   panel.onchange = (e) => {
     const el = e.target;
@@ -589,6 +603,7 @@ export function createEditor(scene, invalidate, resize) {
     if (el.type === 'range') {
       if (sliderStart) record(sliderStart);
       sliderStart = null;
+      update();
       return;
     }
     const p = current(),
@@ -921,7 +936,7 @@ export function createEditor(scene, invalidate, resize) {
       for (const input of panel.querySelectorAll('[' + attr + '=' + control.key + ']'))
         input.value = value;
       $('hint').textContent = control.label + ' · ' + value + control.unit;
-      update();
+      update({ interactive: true });
       return;
     }
     if (!placing && !drag) {
@@ -1004,6 +1019,7 @@ export function createEditor(scene, invalidate, resize) {
         }
         record(drag.before);
         if (drag.adjuster) {
+          if (drag.lastValue !== undefined) update();
           catalog.inspect(current(), component);
           if (drag.handle && drag.horizontal === undefined) drag.handle.click();
         }
@@ -1049,7 +1065,9 @@ export function createEditor(scene, invalidate, resize) {
     clearHover();
     board.focus();
     if (drag) record(drag.before);
+    const settle = drag?.adjuster;
     drag = null;
+    if (settle) simulate();
     showTargets(null);
     clearPreview();
     board.edit(open);
