@@ -1,6 +1,6 @@
 import os
 from itertools import pairwise
-from math import cos, pi, sin, sqrt
+from math import cos, pi, radians, sin, sqrt
 from pathlib import Path
 from random import Random
 
@@ -380,6 +380,109 @@ def bench():
     return bounds
 
 
+def rounded_rect(w, h, radius, segments):
+    for corner, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        for i in range(segments + 1):
+            a = (corner + i / segments) * pi / 2
+            yield sx * (w / 2 - radius) + radius * cos(a), sy * (h / 2 - radius) + radius * sin(a)
+
+
+def join_rings(bm, inner, outer, *, smooth=False):
+    for i in range(len(inner)):
+        bm.faces.new((inner[i - 1], outer[i - 1], outer[i], inner[i])).smooth = smooth
+
+
+def rounded_plate(mat, x, y, w, d, profile, radius=0.012, segments=3):
+    bm = mesh(mat)
+    prev = None
+    for inset, z in profile:
+        outline = rounded_rect(w - 2 * inset, d - 2 * inset, radius, segments)
+        ring = [bm.verts.new((x + dx, y + dy, z)) for dx, dy in outline]
+        if prev is None:
+            bm.faces.new(ring)
+        else:
+            join_rings(bm, prev, ring)
+        prev = ring
+
+
+def monitor():
+    rounded_plate(black, -2, desk_y + 0.08, 0.48, 0.26, ((0.008, 0.951), (0, 0.943), (0, 0.925)))
+    post(steel, -2, desk_y + 0.11, 0.95, 0.56, 0.034)
+
+    bm = mesh(black)
+    glass = mesh(screen)
+    rim = [(-2 + x, desk_y + 0.016, 1.57 + z) for x, z in rounded_rect(1.44, 0.81, 0.005, 3)]
+    glass.faces.new([glass.verts.new(p) for p in rim])
+    prev = [bm.verts.new(p) for p in rim]
+    for depth, w, h, z, radius in (
+        (0.016, 1.464, 0.846, 1.564, 0.017),
+        (0.020, 1.472, 0.854, 1.564, 0.021),
+        (0.048, 1.472, 0.854, 1.564, 0.021),
+        (0.056, 1.456, 0.838, 1.564, 0.018),
+        (0.094, 0.84, 0.46, 1.54, 0.06),
+        (0.122, 0.38, 0.26, 1.54, 0.04),
+    ):
+        ring = [bm.verts.new((-2 + dx, desk_y + depth, z + dz)) for dx, dz in rounded_rect(w, h, radius, 3)]
+        join_rings(bm, prev, ring)
+        prev = ring
+    bm.faces.new(prev[::-1])
+
+
+def place_on_desk(build, x, y, degrees):
+    existing = {v for bm in geometry.values() for v in bm.verts}
+    build()
+    transform = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(radians(degrees), 4, "Z")
+    for bm in geometry.values():
+        verts = [v for v in bm.verts if v not in existing]
+        if verts:
+            bmesh.ops.transform(bm, matrix=transform, verts=verts)
+
+
+def keyboard():
+    ansi_60_rows = (
+        [1] * 13 + [2],
+        [1.5] + [1] * 12 + [1.5],
+        [1.75] + [1] * 11 + [2.25],
+        [2.25] + [1] * 10 + [2.75],
+        [1.25] * 3 + [6.25] + [1.25] * 4,
+    )
+    pitch = 0.036
+    case = ((0.004, 0.947), (0, 0.943), (0, 0.929), (0.003, 0.925))
+    rounded_plate(black, 0, 0, 15 * pitch + 0.026, 5 * pitch + 0.026, case)
+    keycap = ((0.006, 0.963), (0.004, 0.961), (0.0015, 0.946))
+    for row, widths in enumerate(ansi_60_rows):
+        y = (2 - row) * pitch
+        left = -7.5 * pitch
+        for units in widths:
+            w = units * pitch
+            x = left + w / 2
+            left += w
+            mat = paper if units in (1, 6.25) else steel
+            rounded_plate(mat, x, y, w, pitch, keycap, radius=0.002, segments=1)
+
+
+def mouse():
+    rounded_plate(black, 0, 0, 0.094, 0.160, ((0, 0.941), (0.003, 0.925)), radius=0.043)
+    bm = mesh(paper)
+    prev = None
+    for w, d, offset, z in (
+        (0.032, 0.048, -0.022, 0.988),
+        (0.072, 0.104, -0.017, 0.980),
+        (0.096, 0.146, -0.007, 0.963),
+        (0.100, 0.168, 0, 0.940),
+    ):
+        outline = rounded_rect(w, d, w * 0.46, 5)
+        ring = [bm.verts.new((dx, offset + dy, z)) for dx, dy in outline]
+        if prev is None:
+            bm.faces.new(ring).smooth = True
+        else:
+            join_rings(bm, prev, ring, smooth=True)
+        prev = ring
+    shaft(black, (0, 0.035, 0.980), (0, 0.066, 0.963), 0.0016, 8)
+    shaft(black, (0, 0.066, 0.963), (0, 0.084, 0.940), 0.0016, 8)
+    shaft(black, (-0.006, 0.028, 0.977), (0.006, 0.028, 0.977), 0.015)
+
+
 def workstation():
     for x in [-0.1, 0.65]:
         post(black, x, desk_y + 0.17, 0.94, 0.61, 0.046)
@@ -410,14 +513,9 @@ def workstation():
             slab(green, x, desk_y - 0.4, z, 0.885, 0.045, 0.174)
             block(brass, (x, desk_y - 0.44, z + 0.035), (0.31, 0.052, 0.018))
 
-    # Center the monitor and keyboard on the stool.
-    block(black, (-2, desk_y + 0.08, 0.95), (0.48, 0.26, 0.04), 0.018)
-    post(steel, -2, desk_y + 0.1, 0.96, 0.54, 0.04)
-    block(black, (-2, desk_y + 0.07, 1.57), (1.5, 0.09, 0.89), 0.028)
-    block(screen, (-2, desk_y + 0.02, 1.57), (1.44, 0.008, 0.81))
-    block(black, (-2, desk_y - 0.3, 0.942), (0.52, 0.19, 0.03), 0.012)
-    for i in range(5):
-        block(steel, (-2, desk_y - 0.37 + i * 0.035, 0.96), (0.48, 0.014, 0.006))
+    monitor()
+    place_on_desk(keyboard, -2.035, desk_y - 0.30, -5)
+    place_on_desk(mouse, -1.60, desk_y - 0.25, 12)
     light((-2, desk_y - 0.04, 1.48), (-2, desk_y - 0.52, 0.87), 18, (0.26, 0.59, 1), 0.9)
 
     post(black, -2, 3.7, 0.03, 0.44, 0.05)
