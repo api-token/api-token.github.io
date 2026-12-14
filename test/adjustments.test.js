@@ -76,6 +76,16 @@ test('rotating the selected upper translation stage gives independent XY travel'
   assert.deepEqual(restoreBoard(JSON.parse(JSON.stringify([p]))), [p]);
 });
 
+test('rotation stays on the base for a single slide or a joint without quarter turns', () => {
+  for (const p of [hardware('DTS25/M'), assemble('PT101/M', 'PT1/M')]) {
+    const control = rotationControl(p, p.cad.codes.length - 1);
+    const next = { ...p, ...control.change(control.value + control.step) };
+    assert.equal(next.angle, 90);
+    assert.deepEqual(next.cad, p.cad);
+    assert.ok(validLayout([next]));
+  }
+});
+
 test('dragging rail carriers, cage plates and slip-fit tubes moves their own joint', () => {
   for (const codes of [
     ['RLA150/M', 'RC2/M'],

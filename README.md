@@ -10,7 +10,7 @@ Choose **Laser** in the tray and tap a free hole to place a 1 mW source with its
 
 Choose a part and tap a hole. Hover over a component to highlight it and pause briefly to open its controls. Click or tap to select it immediately. The selection stays active when you move to the inspector. For a hidden part, Shift-click the stack to cycle through its components or use the numbered selector in the inspector.
 
-Drag the fixed body to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
+Drag the fixed body to move the whole assembly, use the arrow keys to move one hole at a time or enter the base coordinates in millimeters. Select the base and press R or Shift+R to rotate the assembly by 45°. Four-bolt bases turn in 90° steps. **Undo** restores the previous layout. The browser saves up to 48 assemblies locally. Older layouts reopen with standalone optical roles assigned to mounts and bases snapped to the nearest hole.
 
 Drag empty space to orbit, scroll or pinch to zoom, and right-drag or use two fingers to pan. **Top view** looks straight down for alignment. **Fit** restores the original view.
 
@@ -44,6 +44,8 @@ Drag a knob, carriage, post, carrier, iris lever or optical dial. Drag up or rig
 The TTR001 illustration allows ±2° of pitch and roll and ±5° of yaw. GNL and XRNG goniometers tilt by up to 5° around the center of the mounting plane. These pivots, limits and screw turns are illustrative. A single-axis goniometer tilts along its local X axis. Turn its base 90° to tilt across the other axis.
 
 ### Stack stages
+
+For XY travel, place a **Translation** stage and snap a second one onto it. With the upper stage selected, press **R** or click **↺ 90°**. The lower **Travel** control moves the entire upper stage. The upper **Travel** control moves its carriage along the perpendicular axis. Use **Base** to turn the whole stack.
 
 Choose **DTS25/M** from the tray and tap a free area of the board. Choose **RP01/M** and hover over the slide. The green preview aligns the four clearance holes with the M6 taps. Click to attach. Use the rotation selector to turn the upper stage without turning the slide. Add **TR30/M** at the center or **LMR1/M** on a side tap. The mounting-hole selector moves the upper part and everything attached to it.
 
