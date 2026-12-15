@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createInput } from './input.js';
 import { installOptics } from './optics.js';
 import { installLandscape } from './landscape.js';
+import { addChandelierDetails } from './chandelier.js';
 import { addSteam } from './steam.js';
 import './style.css';
 import { connectLibrary } from './mechanics/library.js';
@@ -89,6 +90,7 @@ async function start() {
   const tap = installOptics(room, document.querySelector('#mode'), invalidate);
   const updateLandscape = installLandscape(scene, sky, textures, invalidate);
   lightRoom(scene, renderer);
+  addChandelierDetails(scene, shell.userData.glows);
   addLampGlow(scene, shell.userData.glows);
   const mobile = matchMedia('(max-width: 810px), (any-pointer: coarse)');
   const updateSteam = addSteam(scene, shell.userData.steam, mobile.matches);
