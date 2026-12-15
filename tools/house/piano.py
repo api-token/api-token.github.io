@@ -1,11 +1,11 @@
 """A rosewood concert grand on the short stick, and its matching duet bench."""
 
-from math import asin, atan2, cos, exp, hypot, sin
+from math import asin, atan2, ceil, cos, exp, hypot, sin
 
 import bmesh
 from mathutils import Vector
 
-from geometry import block, finish, globe, mesh, point, rod, tube, turn
+from geometry import block, finish, globe, mesh, obstacles, point, rod, tube, turn
 
 case = finish("French polish", "331e20", rough=0.27)
 edge = finish("Ebonised pear", "1b1418", rough=0.3)
@@ -91,6 +91,24 @@ def outline(radius, tail):
         return [(*(p + n * inset), y) for p, n in zip(path, normals)]
 
     return contour
+
+
+def piano_bounds(contour, radius, front):
+    # Slice the rotated case and keyboard into narrow boxes for the walker.
+    rim = [(radius, front, 0), *contour(0, 0), (-radius, front, 0)]
+    path = [(p.x, -p.y) for p in map(point, rim)]
+    left = min(x for x, z in path)
+    width = max(x for x, z in path) - left
+    count = ceil(width / 0.1)
+    for i in range(count):
+        lo, hi = left + width * i / count, left + width * (i + 1) / count
+        # Extrema occur at rim vertices or where an edge crosses a slice boundary.
+        depths = [z for x, z in path if lo <= x <= hi]
+        for (x, z), (u, v) in zip(path, path[1:] + path[:1]):
+            for cut in (lo, hi):
+                if min(x, u) < cut < max(x, u):
+                    depths.append(z + (cut - x) * (v - z) / (u - x))
+        obstacles.extend(round(n, 4) for n in (lo, min(depths), hi, max(depths)))
 
 
 def belly(contour):
@@ -493,8 +511,10 @@ def piano(name, w, d, h):
         return
     radius = w / 2 - 0.013
     contour = outline(radius, -d / 2 + 0.008)
+    front = d / 2 - 0.003
+    piano_bounds(contour, radius, front)
     belly(contour)
     lid(contour, radius, h)
-    keyboard(radius, d / 2 - 0.003)
+    keyboard(radius, front)
     music_desk()
     undercarriage(radius)
