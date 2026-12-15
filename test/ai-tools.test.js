@@ -102,7 +102,7 @@ test('place_part explains an occupied, off-grid or off-board hole', async () => 
   const offGrid = await call('place_part', { entry_id: 'optic:lens', x: 10, y: 0 });
   assert.match(offGrid.error, /multiples of 25 mm.*Nearest hole: \(0, 0\)/);
   const offBoard = await call('place_part', { entry_id: 'optic:lens', x: 1000, y: 0 });
-  assert.match(offBoard.error, /off the board.*x −575…600/);
+  assert.match(offBoard.error, /off the board.*x -575 to 600/);
   const badAngle = await call('place_part', { entry_id: 'optic:lens', x: 100, y: 0, angle: 12.5 });
   assert.match(badAngle.error, /whole number of degrees/);
   const unknown = await call('place_part', { entry_id: 'optic:telescope', x: 100, y: 0 });
@@ -176,7 +176,7 @@ test('move_part and rotate_part keep the assembly on free holes', async () => {
   assert.equal(turned.ok, true, turned.error);
   assert.equal(board.parts[0].angle, 135);
   const wide = await call('rotate_part', { id: 1, angle: 200 });
-  assert.match(wide.error, /−180 to 180/);
+  assert.match(wide.error, /-180 to 180/);
   assert.equal(board.parts[0].angle, 135);
 });
 

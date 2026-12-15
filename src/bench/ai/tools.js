@@ -20,8 +20,10 @@ const fail = (message) => {
   throw new Invalid(message);
 };
 const round = (n, digits = 1) => Number(n.toFixed(digits));
+// Summaries are for people. Errors keep plain digits the model can copy into a call.
 const show = (n) => String(round(n)).replace('-', '−');
 const point = (x, y) => `(${show(x)}, ${show(y)}) mm`;
+const hole = (x, y) => `(${x}, ${y})`;
 
 function number(args, key, { integer = false, optional = false } = {}) {
   let value = args?.[key];
@@ -65,7 +67,7 @@ export function createDesignTools({ board, catalog }) {
   function baseAngle(args, fallback) {
     const angle = number(args, 'angle', { optional: fallback !== undefined }) ?? fallback;
     if (!Number.isInteger(angle) || angle < -180 || angle > 180)
-      fail('angle must be a whole number of degrees from −180 to 180.');
+      fail('angle must be a whole number of degrees from -180 to 180.');
     return angle;
   }
 
@@ -74,7 +76,7 @@ export function createDesignTools({ board, catalog }) {
     if (p.x % pitch || p.y % pitch) {
       const snap = (v) => Math.round(v / pitch) * pitch;
       fail(
-        `x and y must be multiples of ${pitch} mm (the M6 hole pitch). Nearest hole: ${point(snap(p.x), snap(p.y))}.`,
+        `x and y must be multiples of ${pitch} mm (the M6 hole pitch). Nearest hole: ${hole(snap(p.x), snap(p.y))}.`,
       );
     }
     if (boardPattern(p.cad) && p.angle % 90)
@@ -84,13 +86,13 @@ export function createDesignTools({ board, catalog }) {
     if (fits(layout, p)) return;
     if (!fits([], p))
       fail(
-        `${point(p.x, p.y)} puts part of this assembly off the board. Base holes run x ${holes.x.map(show).join('…')} and y ${holes.y.map(show).join('…')} mm.`,
+        `${hole(p.x, p.y)} puts part of this assembly off the board. Base holes run x ${holes.x.join(' to ')} and y ${holes.y.join(' to ')} mm.`,
       );
     const blocking = layout.filter((q) => q.id !== p.id && !fits([q], p)).map((q) => '#' + q.id);
     const free = nearbyCopy(layout, p, p.id);
     fail(
-      `${point(p.x, p.y)} overlaps ${blocking.join(', ')}. Choose a free hole` +
-        (free ? `; the nearest is ${point(free.x, free.y)}.` : '.'),
+      `${hole(p.x, p.y)} overlaps ${blocking.join(', ')}. Choose a free hole` +
+        (free ? `; the nearest is ${hole(free.x, free.y)}.` : '.'),
     );
   }
 
@@ -182,7 +184,7 @@ export function createDesignTools({ board, catalog }) {
   });
   const angle = {
     type: 'number',
-    description: 'Whole degrees from −180 to 180, counterclockwise from +x.',
+    description: 'Whole degrees from -180 to 180, counterclockwise from +x.',
   };
   const object = (properties, required = []) => ({
     type: 'object',
