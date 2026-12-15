@@ -8,6 +8,7 @@ import { softboxes } from './softboxes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createInput } from './input.js';
+import { createHouse } from './house.js';
 import { installOptics } from './optics.js';
 import { installLandscape } from './landscape.js';
 import { addChandelierDetails } from './chandelier.js';
@@ -21,6 +22,7 @@ const canvas = document.querySelector('#world');
 const status = document.querySelector('#status');
 const help = document.querySelector('#help');
 const helpButton = document.querySelector('#helpButton');
+const doorButton = document.querySelector('#doorAction');
 
 function lightRoom(scene, renderer, reflections) {
   const ceiling = new THREE.DirectionalLight(0xffd4a1, 1.7);
@@ -104,17 +106,25 @@ async function loadLab(scene, renderer, reflections, mobile, invalidate) {
   if (!shell?.userData.table || !shell.userData.obstacles || !furnishings)
     throw new Error('The room model observatory.glb is missing its layout. Reload to get the latest model.');
   shell.material = walls;
+  room.traverse((obj) => {
+    if (obj.userData.labPanel) obj.material = walls;
+  });
   furnishings.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   scene.add(room);
   lightRoom(scene, renderer, reflections);
   addChandelierDetails(scene, shell.userData.glows);
   addLampGlow(scene, shell.userData.glows);
   const updateSteam = addSteam(scene, shell.userData.steam, mobile.matches);
+  const house = createHouse(room, async () => {
+    const model = await new GLTFLoader().loadAsync(base + 'house.glb');
+    return model.scene;
+  }, invalidate);
+  doorButton.onclick = () => house.toggle();
   return {
     room,
     table: shell.userData.table,
-    bounds: shell.userData.obstacles,
-    updateLandscape: (camera) => landscape?.(camera),
+    house,
+    updateLandscape: (camera, windows) => landscape?.(camera, windows),
     updateSteam,
   };
 }
@@ -203,6 +213,8 @@ function start() {
   };
   window.addEventListener('keydown', (e) => {
     if (editor.active() || mechanics.active()) return;
+    if (e.code === 'KeyE' && !e.repeat && help.hidden && !e.ctrlKey && !e.metaKey && !e.altKey)
+      lab?.house.toggle();
     if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) reset();
     if (e.key === 'Escape' && !help.hidden) helpButton.click();
   });
@@ -214,25 +226,11 @@ function start() {
     const { room, table: [xMin, zMin, xMax, zMax], optics } = lab;
     ray.setFromCamera({ x: (clientX / innerWidth) * 2 - 1, y: 1 - (clientY / innerHeight) * 2 }, camera);
     const hit = ray.intersectObjects([room, editor.group]).find((hit) => hit.object.isMesh);
-    if (!hit) return;
+    if (!hit || lab.house.tap(hit.object)) return;
     const { x, y, z } = hit.point;
     if (x >= xMin && x <= xMax && z >= zMin && z <= zMax && y >= 0.75 && y <= 1.55) editor.enter();
     else optics.tap(hit.object);
   });
-  function blocked(x, z) {
-    const { bounds } = lab;
-    const radius = 0.25;
-    for (let i = 0; i < bounds.length; i += 4) {
-      if (
-        x > bounds[i] - radius &&
-        x < bounds[i + 2] + radius &&
-        z > bounds[i + 1] - radius &&
-        z < bounds[i + 3] + radius
-      )
-        return true;
-    }
-    return false;
-  }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let advanceLake, advanceSteam;
   let lakeFrameTime = 0;
@@ -255,7 +253,8 @@ function start() {
       return;
     }
     if (dirty) lab.optics.update();
-    const idle = !dirty && !forward && !right && !dx && !dy && !turn;
+    const movingDoor = lab.house.animate(dt, camera.position, reducedMotion.matches);
+    const idle = !movingDoor && !dirty && !forward && !right && !dx && !dy && !turn;
     const animating = !document.hidden && !reducedMotion.matches;
     const rippling = animating && advanceLake?.(dt);
     const steaming = animating && advanceSteam?.(dt);
@@ -278,9 +277,10 @@ function start() {
       const p = camera.position;
       const x = p.x + speed * (right * cos - forward * sin);
       const z = p.z - speed * (forward * cos + right * sin);
-      if (!blocked(x, p.z)) p.x = x;
-      if (!blocked(p.x, z)) p.z = z;
-      advanceLake = lab.updateLandscape(camera);
+      if (!lab.house.blocked(x, p.z)) p.x = x;
+      if (!lab.house.blocked(p.x, z)) p.z = z;
+      const windows = lab.house.update(camera, doorButton);
+      advanceLake = lab.updateLandscape(camera, windows);
       advanceSteam = lab.updateSteam(camera);
     }
     draw(scene, camera);

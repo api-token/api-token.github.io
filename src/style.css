@@ -245,11 +245,24 @@ kbd {
   font-size: 9px;
   letter-spacing: 0.13em;
 }
+#doorAction {
+  position: absolute;
+  bottom: calc(var(--bottom) + 70px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 17px;
+  gap: 10px;
+  white-space: nowrap;
+}
+#doorAction[hidden] {
+  display: none;
+}
 #stick {
   display: none;
 }
 @media (max-width: 810px), (any-pointer: coarse) {
   .keys,
+  #doorAction kbd,
   #openBench kbd {
     display: none;
   }
@@ -299,6 +312,11 @@ kbd {
   }
 }
 @media (any-pointer: coarse) {
+  #doorAction {
+    left: auto;
+    right: var(--margin);
+    transform: none;
+  }
   #stick {
     position: absolute;
     display: grid;
