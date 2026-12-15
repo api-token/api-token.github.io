@@ -29,58 +29,48 @@ def grain():
 
 
 def kilim():
-    rug = Image.new("RGB", (1248, 864))
-    draw = ImageDraw.Draw(rug)
-    brick, wine, ink, ivory, moss, ochre = "#b44731", "#752432", "#183640", "#ffdf9c", "#428482", "#ea973f"
-    for r, color in [
-        (0, wine),
-        (7, ivory),
-        (11, brick),
-        (24, ochre),
-        (28, ink),
-        (82, ochre),
-        (86, wine),
-        (99, ivory),
-        (103, brick),
-        (116, wine),
-        (120, brick),
-    ]:
-        draw.rectangle((r, r, 1247 - r, 863 - r), fill=color)
+    w, h = 1248, 864
+    rust, madder, ink, teal, flax, ochre = map(
+        ImageColor.getrgb, ("#b94c31", "#782735", "#173740", "#43857c", "#f7daa1", "#e69b43")
+    )
+    y, x = np.ogrid[:h // 2, :w // 2]
+    x, y = np.minimum(x, w // 2 - 1 - x), np.minimum(y, h // 2 - 1 - y)
+    rug = np.full((h // 2, w // 2, 3), rust, dtype="uint8")
 
-    def rosette(x, y, r, color):
-        points = []
-        for i in range(16):
-            a = i * pi / 8
-            d = r * (0.53 if i % 2 else 1)
-            points.append((x + d * cos(a), y + d * sin(a)))
-        draw.polygon(points, fill=color)
+    def bands(distance, layers):
+        for radius, color in layers:
+            rug[distance <= radius] = color
 
-    for i in range(2):
-        for x in range(48, 1248, 48):
-            rosette(x, 55 + i * 753, 23, ochre if x % 96 else ivory)
-            rosette(x, 55 + i * 753, 12, wine)
-        for y in range(96, 816, 48):
-            rosette(55 + i * 1137, y, 23, ivory if y % 96 else moss)
-            rosette(55 + i * 1137, y, 12, wine)
-    for x in range(144, 1110, 48):
-        for y in range(144, 727, 48):
-            rosette(x, y, 11, wine)
-            rosette(x, y, 6, ochre)
-    for y in (240, 432, 624):
-        for x in range(240, 1104, 192):
-            dark = ink if (x + y) % 384 else wine
-            for r, color in [(107, wine), (98, ochre), (92, dark), (71, ivory), (62, moss), (48, ink)]:
-                draw.polygon([(x - r, y), (x, y - r), (x + r, y), (x, y + r)], fill=color)
-            rosette(x, y, 44, ochre)
-            rosette(x, y, 28, brick)
-            rosette(x, y, 15, ivory)
-            for dx in (-46, 46):
-                for dy in (-46, 46):
-                    rosette(x + dx, y + dy, 18, ivory)
-                    rosette(x + dx, y + dy, 11, wine)
-    w, h = rug.size
-    wear = noise(w, h, 36, 25) * 0.095 + noise(w, h, w, h) * 0.09 + noise(w, h, 1, h) * 0.04
-    return Image.fromarray((np.asarray(rug) * (1 + wear[:, :, None])).clip(0, 255).astype("uint8"))
+    u, v = x - 36, y - 36
+    a, b = abs(u % 92 - 45.5), abs(v % 90 - 44.5)
+    diamond = a // 4 + b // 4
+    alt = (u // 92 + v // 90) % 2 == 0
+    bands(diamond, [(10, madder), (9, ochre), (8, ink), (6, flax), (5, teal), (3, ink)])
+    rug[alt & (diamond == 9)] = teal
+    rug[alt & ((diamond == 5) | (diamond == 4))] = madder
+    star = np.minimum(np.maximum(a, b), (a + b) * 0.72)
+    bands(star, [(9, ochre), (5, madder), (2, flax)])
+    bands(abs(a - 21) + abs(b - 21), [(13, madder), (10, flax), (7, ink), (3, ochre)])
+    gap = (46 - a) // 3 + (45 - b) // 3
+    bands(gap, [(7, madder), (6, ink), (4, ochre), (3, rust), (1, flax), (0, ink)])
+
+    edge, along = np.minimum(x, y), np.maximum(x, y)
+    bands(edge, [(35, madder), (32, flax), (30, madder), (26, ink)])
+    chain = np.where(along < 24, abs(along - 17.5), abs(along % 24 - 11.5))
+    bands(chain // 2 + abs(edge - 17.5) // 2, [(5, teal), (3, flax), (2, madder), (0, ochre)])
+    rug[(edge >= 27) & (edge < 29)] = ochre
+    bands(edge, [(8, ochre), (6, rust), (2, flax), (1, madder)])
+    rug[(edge >= 3) & (edge < 7) & (along % 6 < 3)] = ink
+
+    y, x = np.ogrid[:h, :w]
+    dye = noise(w, h, 36, 25)
+    yarn = noise(w, h, w, h)
+    warp = noise(w, h, 1, h)
+    offset = np.rint(warp).clip(-1, 1).astype(int)
+    cloth = rug[y // 2, ((x + offset) // 2) % (w // 2)]
+    wear = 0.07 * dye + 0.065 * yarn + 0.04 * warp
+    wear += 0.08 * np.cos(pi * x / 2) + 0.055 * np.cos(pi * (x // 2 + y // 2))
+    return Image.fromarray((cloth * (1 + wear[:, :, None])).clip(0, 255).astype("uint8"))
 
 
 def california():

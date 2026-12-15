@@ -322,13 +322,47 @@ def chandelier():
     light((0, 0, 2.79), (0, 0, 1), 172, (1, 0.84, 0.67), 3.4, 1.7)
 
 
-def bench():
+def rug():
     panel(canvas, (-3.38, -2.34, 0.012), (6.76, 0, 0), (0, 4.68, 0), (9, 553, 1246, 862))
+    bm = mesh(linen)
+
+    def stitch(start, end):
+        for (a, b), (c, d) in zip(pairwise(start), pairwise(end)):
+            bm.faces.new((a, c, d, b))
+
     for side in (-1, 1):
         for i in range(98):
-            block(
-                linen, (side * 3.413, -2.3 + i * 0.0474, 0.008), (rng.uniform(0.06, 0.106), 0.024, 0.008)
-            )
+            tassel_seed = rng.random()
+            jitter = Random(tassel_seed).uniform
+            y = -2.34 + (i + 0.5) * 4.68 / 98
+
+            def thread(x_mm, offset_mm, z_mm):
+                x = side * (3.38 + x_mm / 1000)
+                return bm.verts.new((x, y + side * offset_mm / 1000, z_mm / 1000))
+
+            hem = [thread(0, s * 17, 12) for s in (-1, 1)]
+            neck = [thread(7, s * 7, 8) for s in (-1, 1)]
+            knot = [thread(16, -14, 4), thread(14, -5, 19), thread(18, 5, 21), thread(16, 14, 4)]
+            roots = [thread(26, j, z) for j, z in [(-10, 3), (-3, 9), (3, 9), (10, 3)]]
+            stitch(hem, neck)
+            stitch(neck, knot[1:3])
+            bm.faces.new((neck[0], knot[0], knot[1]))
+            bm.faces.new((neck[1], knot[2], knot[3]))
+            stitch(knot, roots)
+            length, lean = jitter(92, 120), jitter(-5, 5)
+            bow = lean / 2 + jitter(-5, 5)
+            for j, root in enumerate(pairwise(roots), -1):
+                bend = bow + j * 10 + jitter(-1, 1)
+                tip = lean + j * jitter(10, 16) + jitter(-2, 2)
+                reach = length + jitter(-11, 11)
+                twist = jitter(-3, 3)
+                mid = [thread(59, bend + s * 4, 4.5 + s * twist) for s in (-1, 1)]
+                end = [thread(reach, tip + s * 2, 1.5) for s in (-1, 1)]
+                stitch(root, mid)
+                stitch(mid, end)
+
+
+def bench():
     # Same 48 x 24 grid and origin as the editor, at four times actual size.
     bounds = obstacle(0.05, 0.05, 4.8, 2.4)
     for x in (-1.79, 1.89):
@@ -1579,6 +1613,7 @@ def make_object(name, bm, materials):
 
 architecture()
 chandelier()
+rug()
 table_bounds = bench()
 workstation()
 telescope()
