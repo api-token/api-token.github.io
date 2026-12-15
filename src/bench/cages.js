@@ -390,7 +390,8 @@ export function axialJoint(parent, socket, part, taken, inletIndex = null) {
         axis: 'x',
         minimum: -travel,
         maximum: travel,
-        initial: 0,
+        // A source starts with its output face flush with the front of the clamp.
+        initial: part.head ? -travel : 0,
         label: 'Tube offset (mm)',
       },
     });

@@ -34,6 +34,7 @@ import {
   validMount,
   tapAt,
   mounts,
+  synthetic,
 } from './mounts.js';
 import './editor.css';
 import { openDesigns } from './designs.js';
@@ -45,7 +46,7 @@ const partName = (p) => parts[p.type]?.name ?? p.cad.codes.at(-1);
 const componentName = (p, i) => {
   const { codes } = p.cad;
   const name = i === codes.length - 1 ? parts[p.type]?.name : null;
-  const code = mounts[codes[i]]?.head ? null : codes[i];
+  const code = synthetic(codes[i]) ? null : codes[i];
   return [name, code, codes.length > 1 && `${i + 1}/${codes.length}`].filter(Boolean).join(' · ');
 };
 const $ = (id) => document.getElementById(id);
@@ -557,7 +558,7 @@ export function createEditor(scene, invalidate, resize) {
       if (placing) {
         const code = placing.cad.codes.at(-1);
         const label = parts[placing.type]?.name ?? catalog.partName(code);
-        $('placingName').textContent = [label, !mounts[code]?.head && code]
+        $('placingName').textContent = [label, !synthetic(code) && code]
           .filter(Boolean)
           .join(' · ');
       }

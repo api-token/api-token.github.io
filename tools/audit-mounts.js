@@ -106,7 +106,11 @@ export function checkMount(code, part, info, contacts = []) {
     !['breadboard', 'holder', 'carrier', 'tube', 'rod'].includes(kind)
   )
     return 'missing base or bolt pattern';
-  if (!sockets?.length && ['stage', 'rail', 'breadboard', 'holder', 'tube', 'riser'].includes(kind))
+  if (
+    !sockets?.length &&
+    !part.head &&
+    ['stage', 'rail', 'breadboard', 'holder', 'tube', 'riser'].includes(kind)
+  )
     return 'missing sockets';
   if (
     !Array.isArray(sockets) ||

@@ -1,5 +1,5 @@
 import { categories } from './categories.js';
-import { kit, mounts } from './mounts.js';
+import { kit, mounts, synthetic } from './mounts.js';
 import { makePart, mountedOptic, parts } from './layout.js';
 import { opticalReference } from './opticalHeads.js';
 
@@ -15,6 +15,8 @@ const featured = [
   'optic:lens',
   'LMR1/M',
   'optic:laser',
+  'CPS635R',
+  'AD11F',
   'optic:detector',
   'optic:splitter',
   'RP01/M',
@@ -26,6 +28,7 @@ const featured = [
   'KS1',
   'KCB1/M',
   'POLARIS-K1',
+  'BSH1/M',
 ];
 
 const priority = new Map(featured.map((id, i) => [id, i]));
@@ -46,6 +49,9 @@ const optics = {
 };
 
 const purposes = [
+  [/laser diode/i, 'Emits a collimated red beam.'],
+  [/for Ø11 mm/i, 'Clamps a Ø11 mm laser module in an SM1 thread.'],
+  [/beamsplitter platform/i, 'Holds a beamsplitter cube or prism on a post.'],
   [/fixed mirror mount/i, 'Holds a mirror without adjusters.'],
   [/mirror mount|kinematic mount/i, 'Tilts a mirror to steer a beam.'],
   [/lens mount/i, 'Holds a round optic with a retaining ring.'],
@@ -179,7 +185,10 @@ function hardware(code, info) {
     category: info.category,
     illustrated: info.illustrated,
     description: purpose || (part ? title : tail.join(', ')) || label,
-    keywords: [...words(aliases[part?.kind] || (!title ? label : name)), ...inches(name)],
+    keywords: [
+      ...words(part?.head ? optics[part.head][1] : aliases[part?.kind] || (!title ? label : name)),
+      ...inches(name),
+    ],
     extra: title,
   });
 }
@@ -187,18 +196,23 @@ function hardware(code, info) {
 function optic(type) {
   const assembly = mountedOptic(makePart(0, type, 0, 0));
   const mount = assembly.cad.codes.at(-1);
-  const head = mounts[mount]?.head;
   const [use, terms] = optics[type] ?? ['', ''];
   const mountName = mounts[mount]?.name ?? '';
+  // List the optic, then the hardware that holds it above the post.
+  const held = assembly.cad.codes
+    .filter((code) => !synthetic(code) && !['holder', 'post'].includes(mounts[code]?.kind))
+    .reverse();
+  // A detector or trap is its own mount. A thread adapter is not a mount.
+  const bare = held.every((code) => mounts[code].head || mounts[code].kind === 'adapter');
   return entry({
     id: 'optic:' + type,
     kind: 'optic',
     type,
     part: assembly,
     name: 'Mounted ' + parts[type].name.toLowerCase(),
-    codes: [opticalReference(assembly), ...(head ? [] : [mount])],
+    codes: [...new Set([opticalReference(assembly), ...held])],
     category: 'optics',
-    description: [use, head ? 'Includes a post and holder.' : 'Includes a mount, post and holder.']
+    description: [use, bare ? 'Includes a post and holder.' : 'Includes a mount, post and holder.']
       .join(' ')
       .trim(),
     keywords: ['assembly', 'optic', ...words(terms), ...inches(mountName)],

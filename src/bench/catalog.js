@@ -21,8 +21,9 @@ import {
   detachTop,
   onBoard,
   looseOnly,
+  synthetic,
 } from './mounts.js';
-import { makePart, parts } from './layout.js';
+import { catalogPart, makePart, mountedOptic, parts } from './layout.js';
 import { createPreview } from './preview.js';
 import { categories } from './categories.js';
 import { findParts, partEntries, plainTitle } from './partCatalog.js';
@@ -44,8 +45,12 @@ function describeJoint(profile, tap) {
     );
   if (profile?.inferredThread) return profile.base + ' inferred · verify post thread';
   if (profile?.projection) return 'SM1 external · empty SM1L10 or longer tube';
+  if (profile?.head && profile.thread)
+    return profile.thread + ' mm housing · fits a matching clamp';
   if (profile?.kind === 'tube')
-    return profile.sockets.map((s) => s.thread + (s.male ? ' external' : ' internal')).join(' · ');
+    return profile.sockets
+      .map((s) => s.thread + (s.type === 'tubeClamp' ? ' clamp' : s.male ? ' external' : ' internal'))
+      .join(' · ');
   if (profile?.kind === 'rod')
     return (
       (profile.rod === 'ER' ? '30 / 60 mm' : '16 mm') +
@@ -117,7 +122,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   const hardware = (code) => {
     const cad = { codes: [code] };
     if (definitions.get(code)) cad.taps = [definitions.get(code)];
-    return makePart(0, 'hardware', 0, 0, { cad });
+    return catalogPart(0, cad);
   };
   let selectedIndex;
   // A two-hole stage may need a quarter turn to fit its base. The picker
@@ -134,7 +139,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   function template(entry) {
     if (entry.kind === 'optic') return structuredClone(entry.part);
     const cad = entry.kind === 'kit' ? kit(entry.code) : forBoard(hardware(entry.code).cad);
-    return makePart(0, 'hardware', 0, 0, { cad: looseMount(cad) });
+    return catalogPart(0, looseMount(cad));
   }
   // The base assembly with the entry attached at component index, or null.
   function fitFor(entry, base, index) {
@@ -264,7 +269,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   const errors = new Map();
   function sync(layout) {
     const needed = new Set(layout.flatMap((p) => p.cad?.codes ?? []));
-    for (const code of needed) if (mounts[code]?.head) needed.delete(code);
+    for (const code of needed) if (synthetic(code)) needed.delete(code);
     if (catalog.has(deckCode)) needed.add(deckCode);
     for (const [code, model] of models) {
       if (needed.has(code)) continue;
@@ -517,10 +522,8 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     };
     const model = models.get(item.code);
     const tap = tapAt(p.cad, index);
-    const title = item.part?.head
-      ? item.part.head === 'mirror'
-        ? 'Centered reference mirror'
-        : 'Post-mounted ' + parts[p.type].name.toLowerCase()
+    const title = synthetic(item.code)
+      ? 'Centered reference mirror'
       : name(item.code) || model?.info.title;
     if (title) note(title);
     if (model?.articulated) note('Bench motion uses an articulated illustration.');
@@ -644,13 +647,13 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           opening.toFixed(2) +
           ' mm clear',
       );
-      if (codes.length === 1 && available(kit(top.code)))
-        action('Add holder & post', () => {
-          const cad = { ...kit(top.code), yaw: p.cad.yaw ?? 0 };
-          if (top.travel) cad.travel = [null, null, top.travel];
-          apply(cad);
-        });
-      if (codes.length > 1) {
+      if (codes.length === 1) {
+        const cad = top.part.head ? mountedOptic(p).cad : { ...kit(top.code), yaw: p.cad.yaw ?? 0 };
+        if (top.travel) cad.travel = [null, null, top.travel];
+        if (available(cad)) action('Add holder & post', () => apply(cad));
+      }
+      // A clamped source turns with its mount, not on its own.
+      if (codes.length > 1 && !top.pair.locked) {
         const label = document.createElement('label');
         const input = document.createElement('input');
         input.type = 'number';
@@ -665,6 +668,8 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
         };
         label.append('Mount rotation (°)', input);
         box.append(label);
+      }
+      if (codes.length > 1) {
         const types = mountOptics({ top, opening });
         if (p.type === 'hardware') {
           if (types.length === 1) {
@@ -691,7 +696,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       }
     }
     if (item === top && codes.length > 1) {
-      const label = item.part?.head ? parts[p.type].name.toLowerCase() : item.code;
+      const label = synthetic(item.code) ? parts[p.type].name.toLowerCase() : item.code;
       action('Detach ' + label, () => apply(detachTop(p.cad), 'hardware'));
     }
     if (
@@ -714,6 +719,15 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           'TR30/M',
           'LMR1/M',
           'KM100',
+          'BSH1/M',
+          'AD11F',
+          'CPS635R',
+          'SM1T2',
+          'SM1D25',
+          'DET36A2',
+          'BT610/M',
+          'AS4M25E',
+          'EO-PM-NR-C1',
           'MS1/M',
           'RP01/M',
           'RP005/M',
@@ -733,7 +747,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     if (model) {
       const { min, max } = (item.part && !tap && model.fitted ? model.fitted : model).info;
       note(
-        (item === top && opening && p.type !== 'hardware' ? 'Mount · ' : '') +
+        (item === top && opening && p.type !== 'hardware' && !item.part.head ? 'Mount · ' : '') +
           (model.illustrated
             ? 'Illustration · '
             : item.part?.bracket
