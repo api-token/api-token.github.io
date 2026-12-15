@@ -130,15 +130,16 @@ export function adjustments(p, index) {
     });
   }
   if (item === top && opening && index > 0) {
-    list.push({
-      key: 'mount',
-      label: 'Mount',
-      unit: '°',
-      min: -180,
-      max: 180,
-      value: cad.yaw ?? 0,
-      change: (yaw) => ({ cad: { ...cad, yaw } }),
-    });
+    if (!item.pair.locked)
+      list.push({
+        key: 'mount',
+        label: 'Mount',
+        unit: '°',
+        min: -180,
+        max: 180,
+        value: cad.yaw ?? 0,
+        change: (yaw) => ({ cad: { ...cad, yaw } }),
+      });
     for (const key of ['tip', 'tilt', 'axis', 'opening']) {
       if (!(key in p)) continue;
       const [title, unit, min, max, step] = controls[key];

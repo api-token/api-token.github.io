@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  catalogPart,
   example,
   makePart,
   mountedExample,
@@ -20,8 +21,10 @@ import {
   onBoard,
   looseMount,
   deckBounds,
+  splitComponent,
 } from '../src/bench/mounts.js';
 import { trace } from '../src/physics.js';
+import { simulateWaves } from '../src/waves.js';
 
 function check(actual, expected, tolerance = 1e-8) {
   assert.ok(Math.abs(actual - expected) < tolerance, actual + ' ≠ ' + expected);
@@ -66,6 +69,75 @@ test('tray optics share a beam height and reopen with their own hardware', () =>
   const result = trace(opticalLayout([source, mirror]));
   check(result.readings.get(mirror.id).incident, 1);
   check(result.readings.get(source.id).incident, 1);
+});
+
+test('the catalog laser and cubes stay on the 65.098 mm row and feed both arms', () => {
+  const mounted = (id, type, x, y, angle = 0) =>
+    mountedOptic(makePart(id, type, x, y, { angle }), true);
+  assert.deepEqual(mounted(1, 'laser', 0, 0).cad.codes, [
+    'PH40/M',
+    'TR30/M',
+    'LMR1/M',
+    'AD11F',
+    'CPS635R',
+  ]);
+  for (const type of ['laser', 'splitter', 'pbs'])
+    check(stack(mounted(1, type, 0, 0).cad).center, 65.098);
+  for (const type of ['splitter', 'pbs']) {
+    const cube = mounted(2, type, 0, 0, -45);
+    assert.deepEqual(cube.cad.codes, ['PH40/M', 'TR30/M', 'BSH1/M']);
+    assert.deepEqual(mountOptics(stack(cube.cad)), ['splitter', 'pbs']);
+    const layout = [
+      { ...mounted(1, 'laser', -200, 0), axis: 45 },
+      cube,
+      mounted(3, 'detector', 200, 0, 180),
+      mounted(4, 'detector', 0, 200, -90),
+    ];
+    assert.ok(validLayout(layout), type);
+    const optics = opticalLayout(layout);
+    const rays = trace(optics, deckBounds);
+    const waves = simulateWaves(optics, deckBounds, 256);
+    for (const id of [3, 4]) {
+      check(rays.readings.get(id).detected, 0.5);
+      check(waves.images.get(id).power, 0.5, 1e-4);
+    }
+  }
+});
+
+test('each catalog optic stands alone, takes its stock post and leaves it when removed', () => {
+  for (const [type, code] of [
+    ['iris', 'SM1D25'],
+    ['detector', 'DET36A2'],
+    ['stop', 'BT610/M'],
+    ['phase', 'EO-PM-NR-C1'],
+  ]) {
+    const lone = catalogPart(1, { codes: [code] });
+    assert.equal(lone.type, type);
+    assert.ok(validLayout([lone]), code);
+    const mounted = mountedOptic(lone);
+    assert.equal(mounted.cad.codes.at(-1), code);
+    check(stack(mounted.cad).center, 65.098);
+    assert.ok(validLayout([mounted]), code);
+    const top = mounted.cad.codes.length - 1;
+    const { remaining } = splitComponent(mounted, top);
+    assert.equal(remaining.type, 'hardware');
+    assert.deepEqual(remaining.cad.codes, mounted.cad.codes.slice(0, top));
+    assert.ok(validLayout([remaining]), code);
+    const back = attach(remaining, catalogPart(0, { codes: [code] }));
+    assert.equal(back.type, type);
+    assert.deepEqual(back.cad.codes, mounted.cad.codes);
+    check(stack(back.cad).center, 65.098);
+    assert.equal(attach(remaining, makePart(0, 'hardware', 0, 0, { cad: { codes: [code] } })), null);
+  }
+});
+
+test('an empty beamsplitter platform takes either cube and nothing else', () => {
+  const empty = makePart(1, 'hardware', 0, 0, { cad: kit('BSH1/M') });
+  assert.ok(validLayout([empty]));
+  for (const type of Object.keys(parts)) {
+    const fits = validLayout([{ ...makePart(1, type, 0, 0), cad: empty.cad }]);
+    assert.equal(fits, ['splitter', 'pbs'].includes(type), type);
+  }
 });
 
 test('a saved mirror on a lens cell retains its original alignment', () => {
