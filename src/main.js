@@ -169,8 +169,7 @@ function start() {
     status.textContent = 'Opening observatory…';
     try {
       lab = await loadLab(scene, renderer, supportsReflections(), mobile, invalidate);
-      const mode = document.querySelector('#mode');
-      lab.optics = installOptics(lab.room, mode, editor, invalidate, mobile.matches);
+      lab.optics = installOptics(lab.room, editor, invalidate, mobile.matches);
       invalidate();
     } catch (error) {
       showError('The lab could not open.', error);
