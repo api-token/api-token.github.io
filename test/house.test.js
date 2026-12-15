@@ -210,6 +210,37 @@ function meshUnder(name) {
   return mesh;
 }
 
+test('the kitchen wall meets the dining return from both sides', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  for (const y of [0.5, 1.73, 3.1]) {
+    const south = new Raycaster(new Vector3(-11.96, y, 17), new Vector3(0, 0, 1), 0, 0.8);
+    const west = new Raycaster(new Vector3(-11, y, 17.76), new Vector3(-1, 0, 0), 0, 1);
+    assert.ok(south.intersectObject(walls).length, 'kitchen side at ' + y);
+    assert.ok(west.intersectObject(walls).length, 'dining side at ' + y);
+  }
+});
+
+test('hardwood boards run through both openings into the dining room', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const caster = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 0.06);
+  for (const [name, x, start, end] of [['kitchen', -12, 10.2, 17.8], ['great room', -6, 15.95, 18.71]]) {
+    let crossings = 0;
+    for (let i = 0; i < 11; i++) {
+      caster.ray.origin.set(x, 0.05, start + (i + 0.5) * (end - start) / 11);
+      const [hit] = caster.intersectObject(walls);
+      if (!hit) continue; // A sample can land in a joint.
+      const { a, b, c } = hit.face;
+      const { geometry, matrixWorld } = hit.object;
+      const xs = [a, b, c].map((j) =>
+        new Vector3().fromBufferAttribute(geometry.attributes.position, j).applyMatrix4(matrixWorld).x);
+      if (Math.min(...xs) < x - 0.01 && Math.max(...xs) > x + 0.01) crossings++;
+    }
+    assert.ok(crossings >= 9, 'expected continuous boards into the ' + name);
+  }
+});
+
 test('the packed house preserves its two UV layers and baked upholstery colours', () => {
   const { uv, uv1, position } = meshUnder('Walls').geometry.attributes;
   for (const layer of [uv, uv1]) {

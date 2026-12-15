@@ -279,6 +279,18 @@ function throughDoor(x, height, direction = 1) {
   return new Raycaster(new Vector3(x, height, 6 - direction), new Vector3(0, 0, direction), 0, 2);
 }
 
+test('the open doorway uses the lit part of the oak sill without stretching its grain', () => {
+  const top = (x, z) => new Raycaster(new Vector3(x, 0.1, z), new Vector3(0, -1, 0), 0, 0.1)
+    .intersectObject(shell)[0];
+  const left = top(-1, 5.87), right = top(1, 5.87), back = top(-1, 6.06);
+  // Compare texels per metre along the sill and across its depth.
+  const ratio = (layer) => (left[layer].distanceTo(back[layer]) / 0.19) / (left[layer].distanceTo(right[layer]) / 2);
+  assert.ok(Math.abs(ratio('uv') - 0.5) < 0.05);
+  assert.ok(Math.abs(ratio('uv1') - 1) < 0.05);
+  const lip = (direction) => throughDoor(0, 0.005, direction).intersectObject(shell)[0];
+  assert.ok(lip(1).uv.distanceTo(lip(-1).uv) < 1e-5);
+});
+
 test('both doors sit behind the plaster with only shallow trim around the opening', () => {
   const wall = throughDoor(0, 3.7).intersectObject(shell)[0].point.z;
   for (const panel of doorPanels) {

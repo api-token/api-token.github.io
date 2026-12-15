@@ -70,6 +70,10 @@ def floor(name, left, back, right, front):
                 mat = (sandstone if (i + j) % 2 else slate) if name == "Entry gallery" else tile
                 panel(mat, (left + i * w, back + (j + 1) * d, 0), (w - 0.005, 0, 0), (0, -d + 0.005, 0))
         return
+    hardwood(left, back, right, front)
+
+
+def hardwood(left, back, right, front):
     n = round((front - back) / 0.24)
     step = (front - back) / n
     for j in range(n):
@@ -435,18 +439,20 @@ def great_room_frame():
 
     # The plates span the openings. House the rafter feet into the top
     # of each plate, with plumb cuts at the ridge and wall.
-    seat = roofline(5.70) - 0.32
-    bearing = seat - 0.29
+    seat = 3.99
+    bearing = seat - 0.28
     with at(name="Wall plates"):
         for side, posts in [(-1, WEST_POSTS), (1, EAST_POSTS)]:
             x = side * 5.81
-            block(walnut, (x, 12.75, (seat + bearing) / 2), (0.22, 13.34, seat - bearing))
+            # Stop the west plate at the two shoulders of the flue.
+            spans = [(6.08, 12.10), (13.76, 19.42)] if side < 0 else [(6.08, 19.42)]
+            for start, end in spans:
+                block(walnut, (x, (start + end) / 2, (seat + bearing) / 2), (0.22, end - start, seat - bearing))
             for z in posts:
                 with at(x, z):
                     wall_post(side, bearing)
 
     with at(name="Roof"):
-        block(umber, (0, 12.75, RIDGE - 0.255), (0.34, 13.34, 0.51))
         for side in (-1, 1):
             panel(
                 cedar,
@@ -454,26 +460,50 @@ def great_room_frame():
                 (6, 0, -side * (RIDGE - EAVES)),
                 (0, 13.5, 0),
             )
-            # House each purlin between the principal rafters.
-            for a, b in zip(EAST_POSTS, EAST_POSTS[1:]):
-                for x in (1.8, 3.77):
-                    block(walnut, (x * side, (a + b) / 2, roofline(x) - 0.129), (0.22, b - a - POST_WIDTH, 0.279))
+
+        # A short ridge piece and two rows of purlins on each slope span
+        # each bay. Their ends meet the sides of the trusses.
+        for a, b in zip(EAST_POSTS, EAST_POSTS[1:]):
+            length = b - a - POST_WIDTH
+            mid = (a + b) / 2
+            block(walnut, (0, mid, RIDGE - 0.16), (0.22, length, 0.32))
+            for x in (-3.77, -1.8, 1.8, 3.77):
+                block(walnut, (x, mid, roofline(x) - 0.129), (0.22, length, 0.279))
 
     for z in EAST_POSTS:
-        with at(0, z, name="Principal rafters"):
-            for left, right in [(-5.92, -0.17), (0.17, 5.92)]:
+        # The two end frames follow the gable walls around the fanlight.
+        truss = z in EAST_POSTS[1:-1]
+        with at(0, z, name="King-post trusses" if truss else "Gable rafters"):
+            neck = 0.15 if truss else 0
+            for left, right in [(-5.92, -neck), (neck, 5.92)]:
                 cut_timber(walnut, [
                     (left, roofline(left) - 0.32),
                     (right, roofline(right) - 0.32),
                     (right, roofline(right)),
                     (left, roofline(left)),
                 ], POST_WIDTH)
-            # The gable walls close the end frames. Keep the fanlight clear.
-            if z in EAST_POSTS[1:-1]:
-                low, high = 5.12, 5.36
-                outer, inner = ((RIDGE - 0.32 - y) / pitch for y in (low, high))
-                cut_timber(cedar, [(-outer, low), (outer, low), (inner, high), (-inner, high)], 0.16)
-                block(walnut, (0, 0, (high + RIDGE - 0.51) / 2), (0.18, 0.16, RIDGE - 0.51 - high))
+            if not truss:
+                continue
+
+            # The continuous tie seats on both plates. The king post hangs
+            # the tie at midspan, with struts rising to the inner purlins.
+            top = seat + 0.26
+            block(walnut, (0, 0, (seat + top) / 2), (11.84, 0.24, top - seat))
+            block(cedar, (0, 0, (top + RIDGE) / 2), (2 * neck, POST_WIDTH, RIDGE - top))
+            foot = top + 0.16
+            slope = (roofline(1.8) - 0.32 - foot) / (1.8 - neck)
+
+            def strut_edge(offset):
+                # Plumb at the king post, bevelled against the rafter soffit.
+                x = 1.8 - offset / (slope + pitch)
+                return [(neck, foot + offset), (x, roofline(x) - 0.32)]
+
+            section = strut_edge(-0.09) + strut_edge(0.09)[::-1]
+            cut_timber(cedar, section, 0.15)
+            cut_timber(cedar, [(-x, y) for x, y in reversed(section)], 0.15)
+            for side in (-1, 1):
+                for x in (0.07, 5.44, 5.63):
+                    rod(oak, (side * x, -0.123, top - 0.10), (side * x, 0.123, top - 0.10), 0.014)
 
 
 def roof():
@@ -492,12 +522,19 @@ def roof():
 
 
 def structure():
+    kitchen_left, back, corner_x, corner_z = ROOMS["Kitchen"]
+    great_left, great_back, right, front = ROOMS["Great room"]
     with at(name="Floors"):
         for x, z, w, d in [(0, 12.75, 12, 13.5), *WEST]:
             block(stone, (x, z, -1.504), (w, d, 3), mode="Solid")
         for name, bounds in ROOMS.items():
-            if name != "Optics lab":
+            if name not in ("Optics lab", "Kitchen", "Dining", "Great room"):
                 floor(name, *bounds)
+        # Change the length of the rows only where the footprint steps in
+        # or out, so the boards run through both openings into Dining.
+        hardwood(great_left, great_back, right, back)
+        hardwood(kitchen_left, back, right, corner_z)
+        hardwood(corner_x, corner_z, right, front)
     # Give the shared service wall a deeper lining than the other partitions.
     # Leaves overhanging the back of the old lab bookcase end at x=-6.167.
     with at(name="Service wall"):
@@ -509,3 +546,11 @@ def structure():
     gable(6.08, True)
     gable(19.42)
     roof()
+
+    # At the projecting corner the two plaster faces stop short of each
+    # other. Set the post just clear of the sink counter and lap both trims.
+    with at(corner_x + 0.03, corner_z, name="Kitchen post"):
+        block(walnut, (0, 0, CEILING / 2), (0.26, 0.28, CEILING))
+        block(umber, (0, 0, 0.085), (0.29, 0.31, 0.17))
+        block(oak, (0, 0, CEILING - 0.29), (0.33, 0.39, 0.06))
+        obstacle(0, 0, 0.26, 0.28)
