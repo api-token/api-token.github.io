@@ -83,6 +83,27 @@ test('search finds parts by purpose', () => {
   assert.deepEqual(ids('no such part zz'), []);
 });
 
+test('search finds the beamsplitter platform and its cubes by name', () => {
+  assert.equal(byId.get('BSH1/M').name, 'Beamsplitter platform, 1″ cube');
+  assert.equal(byId.get('BS013').name, 'Beamsplitter cube, 1″');
+  assert.equal(byId.get('PBS251').name, 'Polarizing beamsplitter cube, 1″');
+  assert.equal(ids('beamsplitter platform')[0], 'BSH1/M');
+  assert.equal(ids('beamsplitter cube')[0], 'BS013');
+  assert.deepEqual(ids('cube').slice(0, 2), ['BS013', 'BSH1/M']);
+  assert.deepEqual(ids('splitter').slice(0, 2), ['optic:splitter', 'optic:pbs']);
+  assert.deepEqual(ids('pbs').slice(0, 2), ['optic:pbs', 'PBS251']);
+  const all = ids('');
+  assert.equal(all.indexOf('BSH1/M'), all.indexOf('BS013') + 1);
+  for (const [type, code] of [
+    ['splitter', 'BS013'],
+    ['pbs', 'PBS251'],
+  ]) {
+    const { part } = byId.get('optic:' + type);
+    assert.equal(part.type, type);
+    assert.deepEqual(part.cad.codes, ['PH40/M', 'TR30/M', 'BSH1/M', code]);
+  }
+});
+
 test('search matches part numbers exactly, by prefix and by token', () => {
   assert.equal(ids('KM100')[0], 'KM100');
   assert.equal(ids('km100')[0], 'KM100');

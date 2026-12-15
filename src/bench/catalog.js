@@ -720,6 +720,8 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           'LMR1/M',
           'KM100',
           'BSH1/M',
+          'BS013',
+          'PBS251',
           'AD11F',
           'CPS635R',
           'SM1T2',
