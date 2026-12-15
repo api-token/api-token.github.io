@@ -144,7 +144,7 @@ export function createDesignTools({ board, catalog }) {
           optic: {
             x: round(optic.x),
             y: round(optic.y),
-            normal: round(optic.angle, 3),
+            normal: round(180 - ((((180 - optic.angle) % 360) + 360) % 360), 3),
             height: round(optic.height),
             clear_mm: round(optic.clearDiameter),
           },
@@ -324,7 +324,7 @@ export function createDesignTools({ board, catalog }) {
         );
         return {
           ok: true,
-          summary: `Mounted ${found.name} on #${base.id} at ${codes[at]}`,
+          summary: `Attached ${found.name} to #${base.id} at ${codes[at]}`,
           id: next.id,
           type: next.type,
           components: next.cad.codes,
@@ -354,7 +354,7 @@ export function createDesignTools({ board, catalog }) {
     },
     rotate_part: {
       description:
-        'Set the base angle of a whole assembly. For an optic this turns its surface normal; lasers emit along it.',
+        'Set the base angle of a whole assembly. The optic turns with it, but its normal can differ from the base angle when the mount is turned on its post: read the optic normal with read_design and turn by the difference.',
       parameters: object({ id, angle }, ['id', 'angle']),
       mutates: true,
       run(args) {

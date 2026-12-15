@@ -178,7 +178,7 @@ export function createOpenAIProvider({
   return {
     id: 'openai',
     label: 'OpenAI API key',
-    account: () => ({ signedIn: !!key, label: key ? 'OpenAI API key …' + key.slice(-4) : '' }),
+    account: () => ({ signedIn: !!key, label: key ? 'OpenAI key …' + key.slice(-4) : '' }),
     async signIn(credential) {
       const token = String(credential ?? '').trim();
       if (!token) throw new Error('Paste an OpenAI API key.');

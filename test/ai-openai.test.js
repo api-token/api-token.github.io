@@ -117,7 +117,7 @@ test('signing in checks the key, keeps it locally and lists usable models', asyn
   assert.equal(provider.account().signedIn, false);
   await provider.signIn('  sk-test-abcd  ');
   assert.equal(requests[0].init.headers.Authorization, 'Bearer sk-test-abcd');
-  assert.deepEqual(provider.account(), { signedIn: true, label: 'OpenAI API key …abcd' });
+  assert.deepEqual(provider.account(), { signedIn: true, label: 'OpenAI key …abcd' });
   assert.equal(storage.map.get('observatory:ai:openai:key'), 'sk-test-abcd');
   assert.deepEqual(await provider.models(), ['gpt-5', 'gpt-4o', 'gpt-5-mini', 'o3']);
   provider.chooseModel('o3');

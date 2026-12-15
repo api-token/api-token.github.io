@@ -144,7 +144,7 @@ test('mount_part puts an optic on a holder and refuses a mounted optic', async (
   assert.equal(detector.type, 'detector');
   assert.equal(detector.cad.codes[0], 'PH40/M');
   assert.ok(detector.cad.codes.length > 1);
-  assert.match(mounted.summary, /^Mounted Mounted detector on #1/);
+  assert.match(mounted.summary, /^Attached Mounted detector to #1 at PH40\/M/);
 
   const again = await call('mount_part', { entry_id: 'optic:mirror', base_id: 1 });
   assert.equal(again.ok, false);
@@ -228,7 +228,7 @@ test('read_design lists parts, the chief ray and readings', async () => {
   assert.ok(laser.properties.power > 0);
   assert.ok(Array.isArray(detector.components));
   assert.ok(detector.incident_mW > 0, 'the beam reaches the detector');
-  assert.ok(Math.abs(detector.optic.normal) === 180);
+  assert.equal(detector.optic.normal, 180);
   assert.deepEqual(design.chief_ray.at(-1).ends, '#2');
   assert.equal(design.chief_ray[0].from[1], laser.optic.y);
   assert.deepEqual(design.readings.detectors, [{ id: 2, label: 'D1', power_mW: 0.5 }]);
