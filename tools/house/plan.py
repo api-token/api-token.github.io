@@ -1,0 +1,133 @@
+"""Wall centre lines in metres, as seen from above in the web viewer (+z south).
+An opening is (kind, start, end, sill, head) measured along its wall.
+"""
+
+# The lab's door lining ends 7 cm past the centre line. The back of each
+# adjoining wall sits behind the original plaster.
+WALLS = [
+    # horizontal, constant z
+    (
+        "x",
+        -6,
+        -19.2,
+        -6,
+        [
+            # A solid central wall for the headboard, with a view on either side.
+            ("window", -18.66, -17.17, 0.76, 3.02),
+            ("window", -14.03, -12.54, 0.76, 3.02),
+            ("window", -10.64, -6.76, 0.68, 3.02),
+        ],
+    ),
+    (
+        "x",
+        1.2,
+        -19.2,
+        -6,
+        [
+            ("main", -13.02, -11.96, 0, 2.56),
+            ("guest", -10.84, -9.78, 0, 2.56),
+        ],
+    ),
+    ("x", 3.72, -9.6, -6, []),
+    ("x", 6, -19.2, -6, [("passage", -12.23, -10.57, 0, 2.95)]),
+    ("x", 6, -6, 6, [("lab", -1.22, 1.22, 0, 3.09)]),
+    (
+        "x",
+        10.2,
+        -19.2,
+        -6,
+        [
+            ("passage", -16.88, -14.32, 0, 2.95),
+            ("passage", -9.84, -7.28, 0, 2.95),
+        ],
+    ),
+    ("x", 17.8, -18, -12, [("window", -17.22, -12.78, 1.08, 3.02)]),
+    ("x", 19.5, -12, -6, [("window", -11.38, -6.62, 0.57, 3.12)]),
+    (
+        "x",
+        19.5,
+        -6,
+        6,
+        [
+            ("window", -5.46, -2.43, 0.56, 3.54),
+            ("window", -2.05, 2.05, 0.43, 4.15),
+            ("window", 2.43, 5.46, 0.56, 3.54),
+        ],
+    ),
+    # vertical, constant x
+    (
+        "z",
+        -19.2,
+        -6,
+        10.2,
+        [
+            ("window", -5.12, -0.04, 0.59, 3.02),
+            ("window", 2.09, 5.11, 1.42, 3.02),
+            ("entry", 6.38, 8.56, 0, 3.04),
+        ],
+    ),
+    ("z", -18, 10.2, 17.8, [("window", 14.28, 16.97, 1.08, 3.02)]),
+    ("z", -13.2, 1.2, 6, [("bath", 3.05, 4.19, 0, 2.56)]),
+    ("z", -12, 17.8, 19.5, []),
+    ("z", -11.4, -6, 1.2, []),
+    (
+        "z",
+        -9.6,
+        1.2,
+        6,
+        [
+            ("laundry", 1.48, 2.53, 0, 2.56),
+            ("powder", 4.77, 5.82, 0, 2.56),
+        ],
+    ),
+    (
+        "z",
+        -6,
+        -6,
+        19.5,
+        [
+            ("passage", 8.23, 9.98, 0, 3.24),
+            ("passage", 15.95, 18.71, 0, 3.24),
+        ],
+    ),
+    (
+        "z",
+        6,
+        6,
+        19.5,
+        [
+            ("window", 6.93, 10.63, 0.56, 3.54),
+            ("window", 14.93, 18.56, 0.56, 3.54),
+        ],
+    ),
+]
+
+ROOMS = {
+    "Optics lab": (-6, -6, 6, 6),
+    "Main bedroom": (-19.2, -6, -11.4, 1.2),
+    "Guest room": (-11.4, -6, -6, 1.2),
+    "Bath": (-19.2, 1.2, -13.2, 6),
+    "Hall": (-13.2, 1.2, -9.6, 6),
+    "Laundry": (-9.6, 1.2, -6, 3.72),
+    "Powder room": (-9.6, 3.72, -6, 6),
+    "Entry gallery": (-19.2, 6, -6, 10.2),
+    "Kitchen": (-18, 10.2, -12, 17.8),
+    "Dining": (-12, 10.2, -6, 19.5),
+    "Great room": (-6, 6, 6, 19.5),
+}
+
+# -1 stows toward the lower coordinate on the wall, +1 toward the higher.
+POCKETS = {"main": -1, "guest": 1, "bath": -1, "laundry": 1, "powder": -1}
+
+# A roofed lookout, enclosed by a balustrade along all three open edges.
+PORCH = (-21.2, 6.1, -19.2, 10.1)
+ENTRY_SPAN = 1.36
+
+
+def room_at(x, z):
+    for name, (left, back, right, front) in ROOMS.items():
+        if left < x < right and back < z < front:
+            return name
+    if PORCH[0] < x < PORCH[2] and PORCH[1] < z < PORCH[3]:
+        return "Porch"
+    return None

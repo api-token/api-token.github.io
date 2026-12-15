@@ -8,6 +8,7 @@ import { softboxes } from './softboxes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createInput } from './input.js';
+import { createHouse } from './house.js';
 import { installOptics } from './optics.js';
 import { installLandscape } from './landscape.js';
 import { addChandelierDetails } from './chandelier.js';
@@ -21,6 +22,7 @@ const canvas = document.querySelector('#world');
 const status = document.querySelector('#status');
 const help = document.querySelector('#help');
 const helpButton = document.querySelector('#helpButton');
+const doorButton = document.querySelector('#doorAction');
 
 function lightRoom(scene, renderer, reflections) {
   const ceiling = new THREE.DirectionalLight(0xffd4a1, 1.7);
@@ -37,7 +39,7 @@ function lightRoom(scene, renderer, reflections) {
   scene.environmentIntensity = 0.95;
 }
 
-function addLampGlow(scene, bulbs) {
+function addLampGlow(scene, bulbs, opacity = 1) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d');
@@ -50,6 +52,7 @@ function addLampGlow(scene, bulbs) {
   ctx.fillRect(0, 0, 128, 128);
   const material = new THREE.SpriteMaterial({
     map: new THREE.CanvasTexture(canvas),
+    opacity,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     transparent: true,
@@ -80,14 +83,16 @@ async function loadLab(scene, renderer, reflections, mobile, invalidate) {
     }).catch((error) => console.warn('Could not use ' + file, error));
   }
   // UV0 holds the Cycles bake. UV1 keeps wood grain, prints and textiles sharp.
+  function setMap(material, slot, map, channel) {
+    map.flipY = false;
+    map.channel = channel;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    material[slot] = map;
+    material.needsUpdate = true;
+  }
   function wallMap(file, slot, channel) {
-    texture(file, (map) => {
-      map.flipY = false;
-      map.channel = channel;
-      map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      walls[slot] = map;
-      walls.needsUpdate = true;
-    });
+    texture(file, (map) => setMap(walls, slot, map, channel));
   }
   wallMap('architecture.webp', 'lightMap', 0);
   wallMap('finishes.webp', 'map', 1);
@@ -95,7 +100,8 @@ async function loadLab(scene, renderer, reflections, mobile, invalidate) {
   texture('twilight.webp', (sky) => {
     landscape = installLandscape(scene, sky, textures, invalidate);
   });
-  const { scene: room } = await new GLTFLoader().loadAsync(base + 'observatory.glb').catch((error) => {
+  // A cached copy from before the house has fixed panels and no hinge nodes.
+  const { scene: room } = await new GLTFLoader().loadAsync(base + 'observatory.glb?doors=1').catch((error) => {
     const detail = error.response ? 'HTTP ' + error.response.status : error.message;
     throw new Error('Could not load observatory.glb. ' + detail, { cause: error });
   });
@@ -104,17 +110,44 @@ async function loadLab(scene, renderer, reflections, mobile, invalidate) {
   if (!shell?.userData.table || !shell.userData.obstacles || !furnishings)
     throw new Error('The room model observatory.glb is missing its layout. Reload to get the latest model.');
   shell.material = walls;
+  room.traverse((obj) => {
+    if (obj.userData.labPanel) obj.material = walls;
+  });
   furnishings.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   scene.add(room);
   lightRoom(scene, renderer, reflections);
-  addChandelierDetails(scene, shell.userData.glows);
-  addLampGlow(scene, shell.userData.glows);
+  addChandelierDetails(room, shell.userData.glows);
+  addLampGlow(room, shell.userData.glows);
   const updateSteam = addSteam(scene, shell.userData.steam, mobile.matches);
+  const house = createHouse(room, async () => {
+    const packed = import('three/addons/libs/meshopt_decoder.module.js').then(({ MeshoptDecoder }) =>
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + 'house.glb'),
+    );
+    const [{ scene: model }, light, detail, mirrors] = await Promise.all([
+      packed, textures.loadAsync('house-light.webp'), textures.loadAsync('house-finishes.webp'),
+      reflections && import('./mirrors.js'),
+    ]);
+    const structure = model.getObjectByName('Walls');
+    const paint = new THREE.MeshBasicMaterial({ lightMapIntensity: walls.lightMapIntensity });
+    setMap(paint, 'lightMap', light, 0);
+    setMap(paint, 'map', detail, 1);
+    // Quantization can put the mesh under a scale transform on the named node.
+    structure.traverse((obj) => {
+      if (obj.isMesh) obj.material = paint;
+    });
+    model.getObjectByName('Textiles')?.traverse((obj) => {
+      if (obj.isMesh) obj.material = furnishings.material;
+    });
+    addLampGlow(model, structure.userData.glows, 0.46);
+    if (mirrors) mirrors.addMirrors(model, mobile.matches);
+    return model;
+  }, invalidate);
+  doorButton.onclick = () => house.toggle();
   return {
     room,
     table: shell.userData.table,
-    bounds: shell.userData.obstacles,
-    updateLandscape: (camera) => landscape?.(camera),
+    house,
+    updateLandscape: (camera, windows) => landscape?.(camera, windows),
     updateSteam,
   };
 }
@@ -203,6 +236,8 @@ function start() {
   };
   window.addEventListener('keydown', (e) => {
     if (editor.active() || mechanics.active()) return;
+    if (e.code === 'KeyE' && !e.repeat && help.hidden && !e.ctrlKey && !e.metaKey && !e.altKey)
+      lab?.house.toggle();
     if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) reset();
     if (e.key === 'Escape' && !help.hidden) helpButton.click();
   });
@@ -214,25 +249,11 @@ function start() {
     const { room, table: [xMin, zMin, xMax, zMax], optics } = lab;
     ray.setFromCamera({ x: (clientX / innerWidth) * 2 - 1, y: 1 - (clientY / innerHeight) * 2 }, camera);
     const hit = ray.intersectObjects([room, editor.group]).find((hit) => hit.object.isMesh);
-    if (!hit) return;
+    if (!hit || lab.house.tap(hit.object)) return;
     const { x, y, z } = hit.point;
     if (x >= xMin && x <= xMax && z >= zMin && z <= zMax && y >= 0.75 && y <= 1.55) editor.enter();
     else optics.tap(hit.object);
   });
-  function blocked(x, z) {
-    const { bounds } = lab;
-    const radius = 0.25;
-    for (let i = 0; i < bounds.length; i += 4) {
-      if (
-        x > bounds[i] - radius &&
-        x < bounds[i + 2] + radius &&
-        z > bounds[i + 1] - radius &&
-        z < bounds[i + 3] + radius
-      )
-        return true;
-    }
-    return false;
-  }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let advanceLake, advanceSteam;
   let lakeFrameTime = 0;
@@ -255,12 +276,14 @@ function start() {
       return;
     }
     if (dirty) lab.optics.update();
-    const idle = !dirty && !forward && !right && !dx && !dy && !turn;
+    const movingDoor = lab.house.animate(dt, camera.position, reducedMotion.matches);
+    const idle = !movingDoor && !dirty && !forward && !right && !dx && !dy && !turn;
     const animating = !document.hidden && !reducedMotion.matches;
     const rippling = animating && advanceLake?.(dt);
     const steaming = animating && advanceSteam?.(dt);
+    const flickering = animating && lab.house.flicker(dt, camera.position);
     if (idle) {
-      if (!rippling && !steaming) return;
+      if (!rippling && !steaming && !flickering) return;
       const interval = 1000 / (mobile.matches ? 30 : 60);
       const nextFrame = lakeFrameTime + interval;
       const dueBy = now + 1;
@@ -278,9 +301,10 @@ function start() {
       const p = camera.position;
       const x = p.x + speed * (right * cos - forward * sin);
       const z = p.z - speed * (forward * cos + right * sin);
-      if (!blocked(x, p.z)) p.x = x;
-      if (!blocked(p.x, z)) p.z = z;
-      advanceLake = lab.updateLandscape(camera);
+      if (!lab.house.blocked(x, p.z)) p.x = x;
+      if (!lab.house.blocked(p.x, z)) p.z = z;
+      const windows = lab.house.update(camera, doorButton);
+      advanceLake = lab.updateLandscape(camera, windows);
       advanceSteam = lab.updateSteam(camera);
     }
     draw(scene, camera);

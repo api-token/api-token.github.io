@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Observatory house · Rooms, floor plans and design studies</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; color: var(--foreground, CanvasText); font: 15px/1.5 var(--font-sans, system-ui, sans-serif); }
+    main { max-width: 1080px; margin: auto; }
+    [hidden] { display: none !important; }
+    button {
+      cursor: pointer; border: 0; padding: 0; background: none; color: inherit;
+      font: inherit; border-radius: var(--radius, 8px);
+    }
+    button:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+    header, nav, .arrows, figcaption { display: flex; align-items: center; }
+    header { justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    nav { gap: clamp(10px, 3vw, 26px); font-size: 14px; }
+    nav button { min-height: 42px; border-radius: 0; border-bottom: 2px solid transparent; }
+    nav [aria-pressed=true] { border-color: currentColor; font-weight: 600; }
+    .arrows { gap: 4px; }
+    .arrows button { display: grid; place-items: center; width: 40px; height: 40px; }
+    .arrows button:hover, .arrows button:focus-visible { background: var(--secondary, color-mix(in srgb, currentColor 10%, transparent)); }
+    .arrows svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+    figure { margin: 0; }
+    img { display: block; width: 100%; border-radius: var(--radius, 8px); }
+    #view { aspect-ratio: 8 / 5; }
+    #frame.plan { aspect-ratio: 16 / 17; max-width: 740px; margin: auto; overflow: auto; border-radius: var(--radius, 8px); }
+    .plan #view { aspect-ratio: 16 / 17; cursor: zoom-in; }
+    .plan.zoomed #view { width: max(1050px, 175%); cursor: zoom-out; }
+    #zoom { min-height: 40px; font-size: 13px; text-decoration: underline; text-underline-offset: 4px; }
+    figcaption { justify-content: space-between; gap: 10px; margin-top: 13px; }
+    h1 { margin: 0; font: normal clamp(23px, 4vw, 32px)/1.2 Georgia, serif; }
+    output { font: 12px var(--font-mono, monospace); white-space: nowrap; }
+    p, output, button[aria-pressed=false] { color: var(--muted-foreground, color-mix(in srgb, CanvasText 72%, Canvas)); }
+    button:hover { color: var(--foreground, CanvasText); }
+    p { margin: 5px 0 14px; text-wrap: pretty; font-size: 14px; }
+    .index { display: grid; gap: 12px 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .index button { font-size: 12px; line-height: 1.3; text-align: left; }
+    .index img { aspect-ratio: 8 / 5; object-fit: cover; margin-bottom: 5px; }
+    .index button[aria-pressed=true] { font-weight: 600; }
+    .index button[aria-pressed=true] img { outline: 2px solid currentColor; outline-offset: -2px; }
+    .index button[aria-pressed=false] img { opacity: .77; }
+    .index button:hover img { opacity: 1; }
+    #studies { grid-template-columns: repeat(3, 1fr); }
+    #plans { grid-template-columns: repeat(2, 1fr); }
+    #plans img { display: none; }
+    #plans button { text-align: center; min-height: 42px; font-size: 14px; }
+    #plans [aria-pressed=true] { background: var(--secondary, color-mix(in srgb, currentColor 10%, transparent)); }
+    @media (max-width: 600px) {
+      .index { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; }
+      .index button { font-size: 11px; }
+      nav { font-size: 13px; }
+      .arrows { gap: 0; }
+      .arrows button { width: 36px; }
+      p { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+<main aria-label="Observatory house">
+  <header>
+    <nav aria-label="Tour sections">
+      <button aria-controls="rooms" aria-pressed="true">Rooms</button>
+      <button aria-controls="plans" aria-pressed="false">Floor plans</button>
+      <button aria-controls="studies" aria-pressed="false">Design stages</button>
+    </nav>
+    <div class="arrows">
+      <button id="back" aria-label="Previous view" aria-keyshortcuts="ArrowLeft">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>
+      </button>
+      <button id="next" aria-label="Next view" aria-keyshortcuts="ArrowRight">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+  </header>
+  <figure>
+    <div id="frame"><img id="view" src="views/great-room.webp" alt="Vaulted great room facing the lake at dusk"></div>
+    <figcaption>
+      <h1 aria-live="polite">The great room</h1>
+      <button id="zoom" aria-controls="frame" hidden>Zoom in</button>
+      <output></output>
+    </figcaption>
+  </figure>
+  <p id="description"></p>
+  <div id="rooms" class="index" role="group" aria-label="Room views">
+    <button data-title="The great room" data-text="The lab doors open onto a 162 m² room. A timber vault rises 6.35 m above the floor, framing the lake beyond the window seat.">
+      <img src="views/great-room.webp" alt="Vaulted great room facing the lake at dusk">Great room</button>
+    <button data-title="The open gallery" data-text="From the great room, the tiled floor runs clear to the porch. The bench and coat hooks sit against the walls, leaving room to turn into the bedroom hall.">
+      <img src="views/gallery.webp" alt="Uninterrupted checkerboard floor and opal pendant lights leading to the west porch">Gallery</button>
+    <button data-title="Through the lab doors" data-text="Both recessed doors swing into the great room. The threshold, brass pulls and familiar view from the optics table remain in place.">
+      <img src="views/threshold.webp" alt="View between the open lab doors to the lake windows">Lab doors</button>
+    <button data-title="Around the fire" data-text="A low console backs the sofa. Two angled chairs face the stone hearth, close enough for conversation across the tea table.">
+      <img src="views/hearth.webp" alt="Armchairs and sofa gathered around the glowing stone fireplace">Hearth</button>
+    <button data-title="The music corner" data-text="The grand sits diagonally in the east bay so the pianist can see people arriving from the lab. The reading chair has the quieter corner by the lake.">
+      <img src="views/piano.webp" alt="Grand piano, raised lid, open score and 88 keys">Piano</button>
+    <button data-title="The dining room" data-text="The oval table seats eight along a north–south axis. A path behind the end chair connects the lake windows to the great room.">
+      <img src="views/dining.webp" alt="Oval walnut table set for eight by the lake windows">Dining</button>
+    <button data-title="The kitchen" data-text="From the island the cook can see the gallery entrance. The sink and cooktop sit slightly out of line, with space to prepare food between them.">
+      <img src="views/kitchen.webp" alt="Green cabinetry, pale stone counters and pendant lamps over the island">Kitchen</button>
+    <button data-title="The main bedroom" data-text="A solid stretch of wall anchors the headboard between the north windows. Paired lamps and nightstands leave an approach on each side.">
+      <img src="views/main.webp" alt="Wooden bed, paired lamps, woven rug and a chair by the west window">Main bedroom</button>
+    <button data-title="Guest room and study" data-text="The desk looks across the room toward the entrance. Both the desk chair and bed have the east wall behind them.">
+      <img src="views/guest.webp" alt="Guest bed and writing desk overlooking the water">Guest room</button>
+    <button data-title="The bath" data-text="A sliding door opens onto the double vanity and the soaking tub. A short wall screens the toilet from the hall.">
+      <img src="views/bath.webp" alt="Two arched mirrors, brass taps and ceramic vessel sinks">Bath</button>
+    <button data-title="The south windows" data-text="A low upholstered seat follows the broad central window. The fanlight brings the last of the evening sky into the roof trusses.">
+      <img src="views/windows.webp" alt="Upholstered window seat beneath the great room fanlight">Lake view</button>
+    <button data-title="The west porch" data-text="The west doors open onto a covered lookout. The rail wraps around three sides, facing the firs and the shore.">
+      <img src="views/porch.webp" alt="Timber porch rails and the wooded shore at twilight">Porch</button>
+  </div>
+  <div id="plans" class="index" role="group" aria-label="Plan drawings" hidden>
+    <button data-title="Ground floor" data-text="North is up. The 621.24 m² interior includes the original 144 m² optics lab in the northeast corner. The covered porch adds 8 m².">
+      <img src="floor-plan.svg" alt="Measured floor plan with door openings, windows and room dimensions">Architecture</button>
+    <button data-title="Walking routes" data-text="Follow the dotted route around the hearth, through dining and the kitchen, then back along the open gallery. The bedroom hall branches off to the north.">
+      <img src="furniture.svg" alt="Furnished plan with a continuous route through the gallery and around the hearth">Furnished plan</button>
+  </div>
+  <div id="studies" class="index" role="group" aria-label="Design stages from the same viewpoint" hidden>
+    <button data-title="The empty shell" data-text="Looking west from the great room, the two openings frame the future hearth. The left one leads to dining and the right one to the gallery.">
+      <img src="views/shell.webp" alt="Empty wood-floored room with exposed beams and two passages">Empty shell</button>
+    <button data-title="Furniture placement" data-text="Simple blocks show how much space the larger pieces need. The seating moves in toward the fire, leaving a clear path behind the sofa.">
+      <img src="views/volumes.webp" alt="Colored volumes marking the fireplace, seats and tables">Furniture blocks</button>
+    <button data-title="The finished room" data-text="The same view with the stone surround, walnut console, upholstered seating and lamps in place. Both routes around the hearth remain open.">
+      <img src="views/hearth-wall.webp" alt="Great room with the finished fireplace and seating">Finished room</button>
+  </div>
+</main>
+<script>
+  const view = document.querySelector('#view');
+  const frame = document.querySelector('#frame');
+  const zoom = document.querySelector('#zoom');
+  const sections = document.querySelectorAll('nav button');
+  let group;
+  function magnify(x, y) {
+    const large = frame.classList.toggle('zoomed');
+    zoom.textContent = large ? 'Fit plan' : 'Zoom in';
+    frame.scrollTo(large ? view.width * x - frame.clientWidth / 2 : 0,
+                   large ? view.height * y - frame.clientHeight / 2 : 0);
+  }
+  zoom.onclick = () => magnify(.5, .5);
+  view.onclick = event => {
+    if (!zoom.hidden) magnify(event.offsetX / view.width, event.offsetY / view.height);
+  };
+  function show(button) {
+    const image = button.querySelector('img');
+    const items = [...group.children];
+    for (const item of items) item.setAttribute('aria-pressed', item === button);
+    zoom.hidden = group.id !== 'plans';
+    if (zoom.hidden && frame.classList.contains('zoomed')) magnify(0, 0);
+    frame.classList.toggle('plan', !zoom.hidden);
+    view.src = image.src;
+    view.alt = image.alt;
+    document.querySelector('h1').textContent = button.dataset.title;
+    document.querySelector('#description').textContent = button.dataset.text;
+    document.querySelector('output').textContent = (items.indexOf(button) + 1) + ' / ' + items.length;
+  }
+  function select(section) {
+    for (const tab of sections) {
+      tab.setAttribute('aria-pressed', tab === section);
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = tab !== section;
+    }
+    group = document.getElementById(section.getAttribute('aria-controls'));
+    show(group.querySelector('[aria-pressed=true]') || group.firstElementChild);
+  }
+  function step(direction) {
+    const items = [...group.children];
+    const current = items.findIndex(button => button.matches('[aria-pressed=true]'));
+    const target = items[(current + direction + items.length) % items.length];
+    show(target);
+    if (group.contains(document.activeElement)) target.focus({ preventScroll: true });
+  }
+  for (const section of sections) section.onclick = () => select(section);
+  for (const button of document.querySelectorAll('.index button')) button.onclick = () => show(button);
+  document.querySelector('#next').onclick = () => step(1);
+  document.querySelector('#back').onclick = () => step(-1);
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key === 'ArrowLeft') step(-1);
+    if (event.key === 'ArrowRight') step(1);
+  });
+  select(sections[0]);
+</script>
+</body>
+</html>

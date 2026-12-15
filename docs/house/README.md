@@ -1,0 +1,71 @@
+# Observatory house
+
+![The great room looking toward the lake](views/great-room.webp)
+
+Choose **Walk lab** or open `/#lab`. Turn around and tap the double doors, use the on-screen button or press **E**. The same controls close the doors. If a door stops, step clear and it will finish moving. Use **WASD** or the touch stick to walk, drag to look around, **R** to return to the lab entrance and **B** to open the workbench.
+
+[Open the illustrated tour](tour.html) locally to compare the design stages and look around the finished rooms. Use the left and right arrows to switch views. In **Floor plans**, tap a room to zoom in, then switch between drawings to see how the furniture fits.
+
+## Floor plans
+
+[Architectural plan](floor-plan.svg) · [Furniture and walking routes](furniture.svg)
+
+[![Architectural plan, north up](floor-plan.svg)](floor-plan.svg) | [![Furnished plan with circulation paths](furniture.svg)](furniture.svg)
+:---:|:---:
+Walls, windows and door swings | Furnishings and circulation
+
+The single level measures **621.24 m²** to the wall centerlines, including the lab. The covered west porch adds 8 m². The existing 12 × 12 m optics lab occupies the northeast corner. Its double doors open into a **12 × 13.5 m great room** with a 6.35 m ridge and a fanlight overlooking the south shore.
+
+Two wide openings on either side of the hearth let visitors make a circuit through the dining room, kitchen and gallery. The bedrooms and utility rooms open onto a separate hall. The walk ends at the porch rail. See [the lakeshore notes](../lakeshore.md) for the island extension and the views from the lab.
+
+## Arrangement
+
+The layout follows Form School feng shui, with attention to shelter, sightlines and the paths people take.
+
+- **Entrance and gallery.** The porch doors sit north of the opening into the great room. The tile runs uninterrupted between them. The coat hooks, benches, plant and print cabinet stay along the walls, leaving the turn to the bedroom hall open.
+- **Great room.** A low console backs the sofa. Two angled chairs turn toward the fire and each other. The path to the windows runs behind the sofa, clear of the tea table. The grand piano sits diagonally near the lab entrance, with the reading chair in the quieter lake corner.
+- **Kitchen and dining.** The cook faces the gallery from the island. The hob is offset from the sink and the doorway. The oval table seats eight, with space beyond the end chairs for the route to the great room.
+- **Bedrooms and study.** Both beds have solid walls behind the headboards, paired bedside tables and space to approach from either side. The beds sit off the door axes. The desk faces diagonally toward the guest room entrance with a wall behind the chair.
+- **Bath, powder room and laundry.** These doors start closed and slide into the walls. A short wall screens the main toilet. The powder room toilet sits to the side of the opening.
+
+![The gallery looking west toward the covered porch, with the kitchen on the left and the bedroom hall on the right](views/gallery.webp)
+
+## From the plan to the model
+
+The [wall and opening dimensions](../../tools/house/plan.py) use meters, with +X east and +Z south in Three.js. In Blender, south maps to −Y and height to +Z. The [furniture schedule](../../tools/house/layout.py) sets each piece's center, clockwise rotation, width, depth and height. The same footprints drive walking collisions.
+
+The empty shell established the room proportions and window views. Simple volumes made it possible to test furniture sizes and walking routes before modeling the joinery, upholstery and smaller objects. Comparing the piano in the north and south bays led to the north placement, keeping the lake corner open for reading.
+
+| Empty shell | Furniture volumes | Finished room |
+| --- | --- | --- |
+| ![Empty great room](views/shell.webp) | ![Large pieces as blocks](views/volumes.webp) | ![Finished great room](views/hearth-wall.webp) |
+
+## Edit and rebuild
+
+Open [house.blend](../../artwork/house.blend) in Blender 5.2 with [observatory.blend](../../artwork/observatory.blend) in the same folder. The house links the lab and packs its own surface and sky textures. In the Outliner, expand a room and select a parent such as **Sofa pivot** to move a piece and its fittings together. Changes to the generated web model belong in the [Blender scripts](../../tools/house/build.py). Rebuilding replaces edits made directly in the generated file.
+
+The checked-in site assets are ready to use. To regenerate them, run these commands from the repository root with Blender 5.2, Node.js, Python, NumPy and Pillow available. The first command installs the project dependencies, including gltfpack. The second redraws the prints and rugs and reuses the lab's existing wood grain. It can be skipped if the finishes are unchanged.
+
+```sh
+npm ci
+python -B tools/house/finishes.py
+BLEND_FILE="$PWD/artwork/house.blend" blender -b --factory-startup -t 3 --python-exit-code 1 -P tools/house/build.py
+```
+
+The finished bake uses a 4096 × 4096 light map and 512 Cycles samples, with twice as many samples for vertex colors. The default device is the CPU. Set `OPTIX=1` on a supported NVIDIA system. Set `SAMPLES=24` for a quick study. Omit `BLEND_FILE` to export only the web assets.
+
+For an empty or blocked-out study, direct the output to a separate directory. Change `shell` to `mass` to include furniture volumes. Keep the downloaded repository in place so the saved study can resolve its link to the lab.
+
+```sh
+study=$(mktemp -d)
+HOUSE_STAGE=shell HOUSE_OUT="$study" BLEND_FILE="$study/study.blend" SAMPLES=24 \
+  blender -b --factory-startup -t 3 --python-exit-code 1 -P tools/house/build.py
+```
+
+## In the browser
+
+The house geometry, lighting and finishes load on the first attempt to open the lab doors. The browser keeps the lab usable if that download fails and offers a retry. Each swinging or sliding door checks the walker's position along its travel, including with reduced motion enabled.
+
+The lab keeps its existing light and finish maps. The extension uses a separate light map and a second UV set for wood grain, art and woven patterns. Most curved surfaces carry baked vertex colors. Grouping the furniture by room lets Three.js skip groups outside the camera view. The hearth animates only in view in the great room. Reduced motion stops the flames and skips animated door travel. When floating-point render targets are supported, the bathroom in use can render one reflection for its vanity. Other views use the silvered glass material.
+
+Run `npm test` and `npm run build` after changing the models or viewer. The [walkthrough tests](../../test/house.test.js) use the exported geometry and collision bounds to check door travel, the clear gallery, routes through each room and the limits of the porch.

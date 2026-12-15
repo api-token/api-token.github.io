@@ -272,36 +272,102 @@ test('the steam rises from the coffee surface', () => {
   assert.ok(r > 0.05 && r < 0.07);
 });
 
-function doorDepth(x, height) {
-  const ray = new Raycaster(new Vector3(x, height, 5), new Vector3(0, 0, 1));
-  return ray.intersectObject(shell)[0].point.z;
+const doors = ['WestDoor', 'EastDoor'].map(name => scene.getObjectByName(name));
+const doorPanels = doors.map(door => door.children.find(obj => obj.userData.labPanel));
+
+function throughDoor(x, height, direction = 1) {
+  return new Raycaster(new Vector3(x, height, 6 - direction), new Vector3(0, 0, direction), 0, 2);
 }
 
 test('both doors sit behind the plaster with only shallow trim around the opening', () => {
-  const wall = doorDepth(0, 3.7);
-  for (const side of [-1, 1]) {
-    const trim = wall - doorDepth(side * 1.31, 1.7);
+  const wall = throughDoor(0, 3.7).intersectObject(shell)[0].point.z;
+  for (const panel of doorPanels) {
+    const side = Math.sign(panel.parent.position.x);
+    const trim = wall - throughDoor(side * 1.31, 1.7).intersectObject(shell)[0].point.z;
     assert.ok(trim > 0 && trim < 0.05);
-    // The lower panel must also clear the baseboard and wall paneling.
-    for (const height of [0.1, 0.58, 1.98]) assert.ok(doorDepth(side * 0.61, height) > wall);
+    assert.equal(panel.material, shell.material);
+    // Both faces have the same relief, baked light and wood grain.
+    for (const height of [0.1, 0.58, 1.98]) {
+      const [front] = throughDoor(side * 0.61, height).intersectObject(panel);
+      const [back] = throughDoor(side * 0.61, height, -1).intersectObject(panel);
+      assert.ok(front.point.z > wall);
+      assert.ok(Math.abs(front.point.z - (height === 0.1 ? 5.99 : 5.946)) < 1e-5);
+      assert.ok(Math.abs(front.point.z + back.point.z - 12.04) < 1e-5);
+      assert.ok(front.uv.distanceTo(back.uv) < 0.5 / 3072 && front.uv1.distanceTo(back.uv1) < 0.5 / 2048);
+    }
   }
 });
 
-test('door pulls seat on the flat wood and leave space behind each grip', () => {
-  const outward = new Vector3(0, 0, -1);
-  for (const x of [-0.075, 0.075]) {
-    const face = doorDepth(x, 1.31);
-    // Look out from inside the wood at the two edges of each mounting plate.
-    for (const height of [1.13, 1.49]) {
-      for (const offset of [-0.043, 0.043]) {
-        assert.ok(Math.abs(doorDepth(x + offset, height) - face) < 1e-5);
-        const ray = new Raycaster(new Vector3(x + offset, height, face + 0.01), outward);
-        const back = ray.intersectObject(scene.getObjectByName('Bronze'))[0];
-        assert.ok(back && Math.abs(back.point.z - face) < 1e-5);
+test('door pulls seat on the flat wood and leave space behind each grip on both sides', () => {
+  for (const panel of doorPanels) {
+    const door = panel.parent;
+    const x = Math.sign(door.position.x) * 0.075;
+    const bronze = door.children.find(obj => obj.material === scene.getObjectByName('Bronze').material);
+    const brass = door.children.find(obj => obj.material === scene.getObjectByName('Brass').material);
+    for (const direction of [-1, 1]) {
+      const outward = new Vector3(0, 0, -direction);
+      const depth = (x, y) => throughDoor(x, y, direction).intersectObject(panel)[0].point.z;
+      const face = depth(x, 1.31);
+      // Look out from inside the wood at the two edges of each mounting plate.
+      for (const height of [1.13, 1.49]) {
+        for (const offset of [-0.043, 0.043]) {
+          assert.ok(Math.abs(depth(x + offset, height) - face) < 1e-5);
+          const origin = new Vector3(x + offset, height, face + direction * 0.01);
+          const [back] = new Raycaster(origin, outward).intersectObject(bronze);
+          assert.ok(back && Math.abs(back.point.z - face) < 1e-5);
+        }
       }
+      const gap = new Raycaster(new Vector3(x, 1.31, face), outward, 0, 0.1);
+      assert.ok(gap.intersectObject(brass)[0]?.distance > 0.05);
     }
-    const gap = new Raycaster(new Vector3(x, 1.31, face), outward, 0, 0.1);
-    assert.ok(gap.intersectObject(scene.getObjectByName('Brass'))[0]?.distance > 0.05);
+  }
+});
+
+test('the doors seal when closed and swing independently into the hall with their pulls', () => {
+  const lab = scene.clone();
+  for (const [x, y] of [[0, 1.5], [1.219, 2], [-1.219, 2], [0.5, 0.011], [-0.5, 3.089]]) {
+    assert.ok(throughDoor(x, y).intersectObjects(doorPanels).length);
+  }
+  for (const [side, name] of [[-1, 'WestDoor'], [1, 'EastDoor']]) {
+    const door = lab.getObjectByName(name);
+    assert.ok(door.position.distanceTo(new Vector3(side * 1.212, 0, 6.05)) < 1e-5);
+    assert.equal(door.quaternion.w, 1);
+    assert.ok(throughDoor(side * 0.6, 1).intersectObject(lab)[0].object.userData.labPanel);
+    door.rotation.y = side * Math.PI / 2;
+    lab.updateMatrixWorld();
+    for (const sign of [-1, 1]) {
+      // The grip now sits 1.137 m down the hall from the pivot, on either face.
+      const origin = new Vector3(side * (sign < 0 ? 1.152 : 1.212), 1.31, 7.187);
+      const ray = new Raycaster(origin, new Vector3(side * sign, 0, 0), 0.01, 0.1);
+      const [grip] = ray.intersectObject(door);
+      assert.equal(grip.object.material.name, 'Brass');
+      assert.ok(Math.abs(grip.distance - 0.07) < 1e-5);
+    }
+  }
+  // No stationary backing or hardware. The head, jambs and oak sill stay put.
+  for (const x of [-1.1, -0.61, -0.075, 0, 0.075, 0.61, 1.1]) {
+    for (const y of [0.1, 1.13, 1.31, 1.49, 2.9]) {
+      assert.equal(throughDoor(x, y).intersectObject(lab).length, 0);
+    }
+  }
+  for (const [x, y] of [[0, 0.005], [0, 3.1], [-1.23, 1], [1.23, 1]]) {
+    assert.equal(throughDoor(x, y).intersectObject(lab)[0].object.name, 'Architecture');
+  }
+});
+
+test('static lab collisions stop at the hall and leave the full doorway clear', () => {
+  const { obstacles } = shell.userData;
+  const blocked = (x, z) => {
+    for (let i = 0; i < obstacles.length; i += 4) {
+      const [left, back, right, front] = obstacles.slice(i, i + 4);
+      if (left <= x && x <= right && back <= z && z <= front) return true;
+    }
+    return false;
+  };
+  for (const x of [-1.219, -0.075, 0, 0.075, 1.219]) assert.ok(!blocked(x, 5.95));
+  for (const x of [-6, -1.221, 1.221, 6]) {
+    assert.ok(blocked(x, 5.95));
+    assert.ok(!blocked(x, 6.081));
   }
 });
 

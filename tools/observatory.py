@@ -196,6 +196,16 @@ def lamp(x, y, z, r, power):
         light((x, y, z + side * (r + 0.015)), (x, y, z + side), power, amber, 1.9 * r)
 
 
+# World-space bounds. End the walls at the hall, leaving the leaves to the runtime.
+wall_obstacles = [
+    [-6.3, -6.5, -5.9, 6.08],
+    [5.9, -6.5, 6.3, 6.08],
+    [-6.5, -6.3, 6.5, -5.9],
+    [-6.5, 5.9, -1.22, 6.08],
+    [1.22, 5.9, 6.5, 6.08],
+]
+
+
 def architecture():
     # Lay individual boards so the seams follow the staggered joints.
     block(rubber, (0, 0, -0.054), (12, 12, 0.1))
@@ -211,9 +221,8 @@ def architecture():
     for y in (-5.67, -3, 0, 3, 5.67):
         slab(walnut, 0, y, 4.49, 12, 0.23, 0.32)
         slab(teak, 0, y, 4.325, 12, 0.29, 0.055)
+    obstacles.extend(wall_obstacles)
     for side in (-1, 1):
-        obstacle(6.1 * side, 0, 0.4, 13)
-        obstacle(0, 6.1 * side, 13, 0.4)
         slab(walnut, side * 4.7, 0, 4.46, 0.21, 12, 0.39)
         for y in (-4.4, -1.5, 1.5, 4.4):
             light((side * 4.3, y, 4.04), (side * 4.8, y, 4.69), 33, amber, 0.45, 2.1)
@@ -1219,6 +1228,67 @@ def door_pull(x, face):
             bm.faces.new((lower[j - 1], lower[j], upper[j], upper[j - 1])).smooth = True
 
 
+def articulate_doors(room):
+    """Separate the closed, baked entrance without repacking either UV layer."""
+    hinges = {}
+    for side, name in ((-1, "WestDoor"), (1, "EastDoor")):
+        hinge = bpy.data.objects.new(name, None)
+        hinge.location = (side * 1.212, -6.05, 0)
+        scene.collection.objects.link(hinge)
+        hinges[side] = hinge
+
+    for source in (room, bpy.data.objects["Brass"], bpy.data.objects["Bronze"]):
+        panel = source == room
+        fixed = bmesh.new()
+        fixed.from_mesh(source.data)
+        if panel:
+            # Only the six faces of the light blocker, behind the jambs and sill.
+            backing = []
+            for face in fixed.faces:
+                x, y, z = face.calc_center_median()
+                if abs(x) < 1.221 and y < -6.065 and round(z, 3) in (0, 1.545, 3.09):
+                    backing.append(face)
+            assert len(backing) == 6
+            bmesh.ops.delete(fixed, geom=backing, context="FACES")
+
+        for side, hinge in hinges.items():
+            # The atlas has disconnected quads. Split by the closed leaf's bounds,
+            # including the curved metalwork, but excluding the jambs and threshold.
+            for v in fixed.verts:
+                x, y, z = v.co
+                v.select = 0 < side * x < 1.216 and -6.06 < y < -5.87 and 0.015 < z < 3.085
+            part = fixed.copy()
+            bmesh.ops.delete(part, geom=[v for v in part.verts if not v.select], context="VERTS")
+            bmesh.ops.delete(fixed, geom=[v for v in fixed.verts if v.select], context="VERTS")
+            if panel:
+                # Replace the unlit rear of the slab with a copy of the lit face.
+                rear = [f for f in part.faces if f.calc_center_median().y < -6.04]
+                assert len(part.faces) == 42 and len(rear) == 1
+                bmesh.ops.delete(part, geom=rear, context="FACES")
+            front = [f for f in part.faces if f.calc_center_median().y > -6]
+            mirrored = bmesh.ops.duplicate(part, geom=front)["geom"]
+            for elem in mirrored:
+                if isinstance(elem, bmesh.types.BMVert):
+                    elem.co.y = -12.04 - elem.co.y
+            bmesh.ops.reverse_faces(part, faces=[f for f in mirrored if isinstance(f, bmesh.types.BMFace)])
+            if panel:
+                # Seal against the frame and meeting edge at the outer face. A
+                # 2 mm bevel clears the other leaf through the first few degrees.
+                for v in part.verts:
+                    x, y, z = v.co
+                    if z < 0.03 or z > 3.07:
+                        inset = 0.002 if y > -6.02 else 0
+                        v.co.x = side * (inset if abs(x) < 0.01 else 1.22 - inset)
+                        v.co.z = 0.01 + inset if z < 0.03 else 3.09 - inset
+            part.transform(Matrix.Translation(-hinge.location))
+            obj = make_object(hinge.name + ("Panel" if panel else source.name), part, source.data.materials)
+            obj.parent = hinge
+            if panel:
+                obj["labPanel"] = True
+        fixed.to_mesh(source.data)
+        fixed.free()
+
+
 def radio():
     for x in (-0.141, 0.141):
         for y in (-0.06, 0.06):
@@ -1267,10 +1337,9 @@ def entrance():
     slab(oak, 0, -5.887, 3.251, 2.82, 0.046, 0.026)
     slab(teak, 0, -5.88, 3.294, 2.9, 0.06, 0.06)
     slab(oak, 0, -5.965, 0.005, 2.44, 0.21, 0.01)
-    # Back the narrow gaps around the closed leaves.
+    # Temporary light blocker for the bake. Keep its islands in the existing atlas.
     slab(walnut, 0, -6.08, 1.545, 2.44, 0.02, 3.09)
     face = -5.99
-    obstacle(0, face + 0.055, 0.244, 0.11)  # Brass pulls
     for s in (-1, 1):
         slab(walnut, s * 1.24, -5.99, 1.545, 0.04, 0.16, 3.09)
         slab(teak, s * 1.31, -5.894, 1.555, 0.14, 0.032, 3.11)
@@ -1559,11 +1628,20 @@ def bake():
                 area.spaces.active.region_3d.view_perspective = "CAMERA"
                 area.spaces.active.overlay.show_overlays = False
                 area.spaces.active.shading.color_type = "MATERIAL"
+    articulate_doors(room)
+    if path:
         bpy.ops.wm.save_as_mainfile(filepath=str(Path(path).resolve()))
+    web_materials(room, soft)
+
+
+def web_materials(room, soft):
     soft.data.materials.clear()
     soft.data.materials.append(material("Baked props", "ffffff"))
-    room.data.materials.clear()
-    room.data.materials.append(material("Baked", "ffffff"))
+    baked = material("Baked", "ffffff")
+    for obj in scene.objects:
+        if obj == room or obj.get("labPanel"):
+            obj.data.materials.clear()
+            obj.data.materials.append(baked)
 
 
 def make_object(name, bm, materials):
