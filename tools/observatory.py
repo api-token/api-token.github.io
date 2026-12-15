@@ -1635,6 +1635,29 @@ def bake():
 
 
 def web_materials(room, soft):
+    # The closed leaves and temporary light blocker shadow the back of the
+    # sill, jambs and lintel. Sample only the lit depth of each face when
+    # exporting the working doors. Keep the full wood grain on UV1.
+    mesh = room.data
+    light = mesh.uv_layers["UVMap"].data
+    lining = {(0, -5.965, 0.01), (1.22, -5.99, 1.545), (0, -5.99, 3.09)}
+    edges = {}
+    for face in mesh.polygons:
+        x, y, z = face.center
+        center = round(abs(x), 3), round(y, 3), round(z, 3)
+        if center in ((0, -5.86, 0.005), (0, -6.07, 0.005)):
+            edges[center[1]] = face.loop_indices
+        if center not in lining:
+            continue
+        # The atlas packs the short side (depth) along V.
+        mid_v = sum(light[i].uv.y for i in face.loop_indices) / 4
+        for i in face.loop_indices:
+            if mesh.vertices[mesh.loops[i].vertex_index].co.y < -6:
+                light[i].uv.y = mid_v
+    # The rear lip of the sill was entirely covered by the blocker.
+    for rear, front in zip(edges[-6.07], edges[-5.86]):
+        light[rear].uv = light[front].uv
+
     soft.data.materials.clear()
     soft.data.materials.append(material("Baked props", "ffffff"))
     baked = material("Baked", "ffffff")

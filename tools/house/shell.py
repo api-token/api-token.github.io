@@ -64,6 +64,10 @@ def floor(name, left, back, right, front):
                 mat = (sandstone if (i + j) % 2 else slate) if name == "Entry gallery" else tile
                 panel(mat, (left + i * w, back + (j + 1) * d, 0), (w - 0.005, 0, 0), (0, -d + 0.005, 0))
         return
+    hardwood(left, back, right, front)
+
+
+def hardwood(left, back, right, front):
     n = round((front - back) / 0.24)
     step = (front - back) / n
     for j in range(n):
@@ -407,12 +411,19 @@ def roof():
 
 
 def structure():
+    kitchen_left, back, corner_x, corner_z = ROOMS["Kitchen"]
+    great_left, great_back, right, front = ROOMS["Great room"]
     with at(name="Floors"):
         for x, z, w, d in [(0, 12.75, 12, 13.5), *WEST]:
             block(stone, (x, z, -1.504), (w, d, 3), mode="Solid")
         for name, bounds in ROOMS.items():
-            if name != "Optics lab":
+            if name not in ("Optics lab", "Kitchen", "Dining", "Great room"):
                 floor(name, *bounds)
+        # Change the length of the rows only where the footprint steps in
+        # or out, so the boards run through both openings into Dining.
+        hardwood(great_left, great_back, right, back)
+        hardwood(kitchen_left, back, right, corner_z)
+        hardwood(corner_x, corner_z, right, front)
     # Give the shared service wall a deeper lining than the other partitions.
     # Leaves overhanging the back of the old lab bookcase end at x=-6.167.
     with at(name="Service wall"):
@@ -424,3 +435,11 @@ def structure():
     gable(6.08, True)
     gable(19.42)
     roof()
+
+    # At the projecting corner the two plaster faces stop short of each
+    # other. Set the post just clear of the sink counter and lap both trims.
+    with at(corner_x + 0.03, corner_z, name="Kitchen post"):
+        block(walnut, (0, 0, CEILING / 2), (0.26, 0.28, CEILING))
+        block(umber, (0, 0, 0.085), (0.29, 0.31, 0.17))
+        block(oak, (0, 0, CEILING - 0.29), (0.33, 0.39, 0.06))
+        obstacle(0, 0, 0.26, 0.28)
