@@ -3,6 +3,14 @@ import { test } from 'node:test';
 import { PerspectiveCamera, Scene } from 'three';
 import { addSteam } from '../src/steam.js';
 
+test('rooms without steam coordinates add no mesh and request no animation', () => {
+  const scene = new Scene();
+  const update = addSteam(scene, undefined, false);
+
+  assert.equal(update(new PerspectiveCamera()), undefined);
+  assert.equal(scene.children.length, 0);
+});
+
 test('steam animates only while the cup is on screen and near', () => {
   const scene = new Scene();
   const update = addSteam(scene, [3.51, 0.701, 3.928, 0.063], false);
