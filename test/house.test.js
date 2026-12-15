@@ -184,6 +184,24 @@ test('the house has continuous walkable routes through every room and back to th
   }
 });
 
+test('the piano and reading bays have clear glass from sill to transom', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const ray = new Raycaster(new Vector3(), new Vector3(1, 0, 0), 0, 0.7);
+  for (const [start, end] of [[6.93, 10.63], [14.93, 18.56]]) {
+    // Sample each light on both sides of its centre, clear of the muntins.
+    for (let pane = 0; pane < 3; pane++) {
+      for (const offset of [0.28, 0.5, 0.72]) {
+        const z = start + (pane + offset) * (end - start) / 3;
+        for (const y of [0.75, 1.73, 2.94, 3.32]) {
+          ray.ray.origin.set(5.5, y, z);
+          assert.equal(ray.intersectObject(walls).length, 0, `blocked window at y=${y}, z=${z}`);
+        }
+      }
+    }
+  }
+});
+
 function meshUnder(name) {
   const node = house.getObjectByName(name);
   assert.ok(node, name);
