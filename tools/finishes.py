@@ -28,48 +28,43 @@ def grain():
     return Image.fromarray(value.clip(88, 255).astype("uint8"))
 
 
-def kilim():
+def rug():
     w, h = 1248, 864
-    rust, madder, ink, teal, flax, ochre = map(
-        ImageColor.getrgb, ("#b94c31", "#782735", "#173740", "#43857c", "#f7daa1", "#e69b43")
-    )
-    y, x = np.ogrid[:h // 2, :w // 2]
-    x, y = np.minimum(x, w // 2 - 1 - x), np.minimum(y, h // 2 - 1 - y)
-    rug = np.full((h // 2, w // 2, 3), rust, dtype="uint8")
-
-    def bands(distance, layers):
-        for radius, color in layers:
-            rug[distance <= radius] = color
-
-    u, v = x - 36, y - 36
-    a, b = abs(u % 92 - 45.5), abs(v % 90 - 44.5)
-    diamond = a // 4 + b // 4
-    alt = (u // 92 + v // 90) % 2 == 0
-    bands(diamond, [(10, madder), (9, ochre), (8, ink), (6, flax), (5, teal), (3, ink)])
-    rug[alt & (diamond == 9)] = teal
-    rug[alt & ((diamond == 5) | (diamond == 4))] = madder
-    star = np.minimum(np.maximum(a, b), (a + b) * 0.72)
-    bands(star, [(9, ochre), (5, madder), (2, flax)])
-    bands(abs(a - 21) + abs(b - 21), [(13, madder), (10, flax), (7, ink), (3, ochre)])
-    gap = (46 - a) // 3 + (45 - b) // 3
-    bands(gap, [(7, madder), (6, ink), (4, ochre), (3, rust), (1, flax), (0, ink)])
-
-    edge, along = np.minimum(x, y), np.maximum(x, y)
-    bands(edge, [(35, madder), (32, flax), (30, madder), (26, ink)])
-    chain = np.where(along < 24, abs(along - 17.5), abs(along % 24 - 11.5))
-    bands(chain // 2 + abs(edge - 17.5) // 2, [(5, teal), (3, flax), (2, madder), (0, ochre)])
-    rug[(edge >= 27) & (edge < 29)] = ochre
-    bands(edge, [(8, ochre), (6, rust), (2, flax), (1, madder)])
-    rug[(edge >= 3) & (edge < 7) & (along % 6 < 3)] = ink
-
     y, x = np.ogrid[:h, :w]
+    u, v = (x + 0.5 - w / 2) / 430, (y + 0.5 - h / 2) / 430
     dye = noise(w, h, 36, 25)
     yarn = noise(w, h, w, h)
     warp = noise(w, h, 1, h)
-    offset = np.rint(warp).clip(-1, 1).astype(int)
-    cloth = rug[y // 2, ((x + offset) // 2) % (w // 2)]
-    wear = 0.07 * dye + 0.065 * yarn + 0.04 * warp
-    wear += 0.08 * np.cos(pi * x / 2) + 0.055 * np.cos(pi * (x // 2 + y // 2))
+
+    tilt = v + 0.34 * u - 0.5 * np.sin(2.7 * u + v)
+    trefoil = 3 * u * v**2 - u**3
+    swell = np.exp(-((u - 0.55) ** 2 + (v - 0.27) ** 2) / 0.21)
+    phase = 2.7 * tilt + 0.18 * trefoil + 1.625 * swell
+    band = (phase + 0.007 * warp + 0.005 * dye + 0.004 * yarn) % 1
+    stops, colors = zip(
+        (0, "#672a36"), (0.17, "#8b3236"), (0.34, "#b85233"), (0.37, "#d68142"),
+        (0.40, "#f7d89a"), (0.43, "#763334"), (0.46, "#1e393e"), (0.61, "#306565"),
+        (0.68, "#87ab8b"), (0.71, "#32706c"), (0.77, "#153842"), (1, "#672a36"),
+    )
+    channels = zip(*map(ImageColor.getrgb, colors))
+    cloth = np.stack([np.interp(band, stops, c) for c in channels], axis=-1)
+    for thread in (0.1, 0.24, 0.52, 0.74, 0.89):
+        cloth[abs(band - thread) < 0.006] = ImageColor.getrgb("#b58553")
+
+    dx, dy = np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)
+    edge = np.minimum(dx, dy)
+    along = np.where(dx > dy, x, y)
+    for inset, color in [
+        (58, "#652736"), (54, "#c87c41"), (50, "#173c43"), (19, "#c87c41"),
+        (16, "#652736"), (10, "#af4930"), (5, "#672637"),
+    ]:
+        cloth[edge < inset] = ImageColor.getrgb(color)
+    diamond = abs((along + 0.5) % 48 - 24) * 0.68 + abs(edge - 34.5)
+    for r, color in [(14, "#d48e49"), (11, "#903632"), (7, "#d7af73"), (4, "#235660")]:
+        cloth[diamond < r] = ImageColor.getrgb(color)
+
+    wear = 0.08 * dye + 0.08 * yarn + 0.04 * warp
+    wear += 0.07 * np.cos(pi * x / 2) + 0.06 * np.cos(pi * (x // 2 + y // 2))
     return Image.fromarray((cloth * (1 + wear[:, :, None])).clip(0, 255).astype("uint8"))
 
 
@@ -288,7 +283,7 @@ def plates():
 
 
 atlas.paste(grain(), (0, 0))
-atlas.paste(kilim(), (8, 552))
+atlas.paste(rug(), (8, 552))
 atlas.paste(california(), (1280, 544))
 atlas.paste(plates(), (8, 1496))
 atlas.save(Path(__file__).resolve().parents[1] / "public/models/finishes.webp", quality=79)

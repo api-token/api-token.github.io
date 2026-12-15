@@ -324,42 +324,19 @@ def chandelier():
 
 def rug():
     panel(canvas, (-3.38, -2.34, 0.012), (6.76, 0, 0), (0, 4.68, 0), (9, 553, 1246, 862))
-    bm = mesh(linen)
-
-    def stitch(start, end):
-        for (a, b), (c, d) in zip(pairwise(start), pairwise(end)):
-            bm.faces.new((a, c, d, b))
-
-    for side in (-1, 1):
-        for i in range(98):
-            tassel_seed = rng.random()
-            jitter = Random(tassel_seed).uniform
-            y = -2.34 + (i + 0.5) * 4.68 / 98
-
-            def thread(x_mm, offset_mm, z_mm):
-                x = side * (3.38 + x_mm / 1000)
-                return bm.verts.new((x, y + side * offset_mm / 1000, z_mm / 1000))
-
-            hem = [thread(0, s * 17, 12) for s in (-1, 1)]
-            neck = [thread(7, s * 7, 8) for s in (-1, 1)]
-            knot = [thread(16, -14, 4), thread(14, -5, 19), thread(18, 5, 21), thread(16, 14, 4)]
-            roots = [thread(26, j, z) for j, z in [(-10, 3), (-3, 9), (3, 9), (10, 3)]]
-            stitch(hem, neck)
-            stitch(neck, knot[1:3])
-            bm.faces.new((neck[0], knot[0], knot[1]))
-            bm.faces.new((neck[1], knot[2], knot[3]))
-            stitch(knot, roots)
-            length, lean = jitter(92, 120), jitter(-5, 5)
-            bow = lean / 2 + jitter(-5, 5)
-            for j, root in enumerate(pairwise(roots), -1):
-                bend = bow + j * 10 + jitter(-1, 1)
-                tip = lean + j * jitter(10, 16) + jitter(-2, 2)
-                reach = length + jitter(-11, 11)
-                twist = jitter(-3, 3)
-                mid = [thread(59, bend + s * 4, 4.5 + s * twist) for s in (-1, 1)]
-                end = [thread(reach, tip + s * 2, 1.5) for s in (-1, 1)]
-                stitch(root, mid)
-                stitch(mid, end)
+    bm = mesh(rust)
+    corners = [Vector((x, y)) for x, y in [(-3.38, -2.34), (3.38, -2.34), (3.38, 2.34), (-3.38, 2.34)]]
+    binding = []
+    for i, start in enumerate(corners):
+        count = 58 if i % 2 == 0 else 40
+        for j in range(count):
+            x, y = start.lerp(corners[(i + 1) % 4], j / count)
+            width = rng.uniform(0.008, 0.012)
+            top = bm.verts.new((x, y, 0.012))
+            foot = bm.verts.new((x + width * x / 3.38, y + width * y / 2.34, 0))
+            binding.append((top, foot))
+    for (a, b), (c, d) in pairwise(binding + binding[:1]):
+        bm.faces.new((a, b, d, c))
 
 
 def bench():

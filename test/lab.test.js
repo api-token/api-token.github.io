@@ -295,25 +295,6 @@ test('the wall trim has a single exposed surface along the paneling and at corne
   for (const x of [-5.78, -4.41, -3.08]) probe([x, 4.16, -5.7], [0, 0, -1]);
 });
 
-test('the fringe on both short ends of the rug falls from raised knots to the floor', () => {
-  const cloth = furnishings.geometry.attributes.position;
-  for (const side of [-1, 1]) {
-    for (let z = -2; z <= 2; z += 0.5) {
-      let knot = false, tip = false;
-      for (let i = 0; i < cloth.count; i++) {
-        if (Math.abs(cloth.getZ(i) - z) > 0.25) continue;
-        const reach = side * cloth.getX(i) - 3.38;
-        const height = cloth.getY(i);
-        if (reach < 0 || reach > 0.22 || height > 0.04) continue;
-        assert.ok(height > 0, 'fringe clears the floorboards');
-        if (reach < 0.05 && height > 0.013) knot = true;
-        if (reach > 0.08 && height < 0.006) tip = true;
-      }
-      assert.ok(knot && tip, `fringe at end ${side}, z=${z}`);
-    }
-  }
-});
-
 test('both ends of the optical table have bronze and brass rails and brass studs', () => {
   const [left, back, right, front] = shell.userData.table;
   for (const x of [left, right]) {
