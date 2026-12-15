@@ -152,7 +152,7 @@ export function createEditor(scene, invalidate, resize) {
   function replace(next, id = null, index) {
     if (!validLayout(next)) {
       $('hint').textContent = 'Check the mounting points, orientation and available board holes.';
-      return;
+      return false;
     }
     preview = null;
     const before = JSON.stringify(layout);
@@ -160,6 +160,7 @@ export function createEditor(scene, invalidate, resize) {
     simulate();
     select(id, null, index);
     record(before);
+    return true;
   }
   function copySelection() {
     const p = current();
@@ -260,6 +261,8 @@ export function createEditor(scene, invalidate, resize) {
     invalidate();
   }
 
+  // readings() callers waiting for the wave field to finish its pending jobs.
+  const waiting = new Set();
   const field = createFieldScheduler({
     dispatch({ id, parts, limits, size }) {
       if (!worker) {
@@ -275,6 +278,7 @@ export function createEditor(scene, invalidate, resize) {
           waveError = true;
           detectorReadings();
           field.fail(dispatched);
+          releaseWaiting();
         };
       }
       dispatched = id;
@@ -292,13 +296,52 @@ export function createEditor(scene, invalidate, resize) {
         if (settled) meter.stale = false;
       }
       detectorReadings();
+      releaseWaiting();
     },
     onIdle() {
       clearTimeout(staleTimer);
       worker?.terminate();
       worker = null;
+      releaseWaiting();
     },
   });
+  function releaseWaiting() {
+    if (field.pending) return;
+    for (const done of waiting) done();
+  }
+  function readings() {
+    const mw = (value) => Number(value.toFixed(4));
+    const reading = () => {
+      const rays = (id) => result.readings.get(id);
+      return {
+        settled: !field.pending,
+        detectors: detectors.map(({ id, label }) => ({
+          id,
+          label,
+          power_mW: waveResult?.images.has(id) ? mw(waveResult.images.get(id).power) : null,
+          incident_mW: mw(rays(id).incident),
+          detected_mW: mw(rays(id).detected),
+        })),
+        totals: {
+          input_mW: mw(laserPower()),
+          detected_mW: mw(detectors.reduce((sum, p) => sum + rays(p.id).detected, 0)),
+          absorbed_mW: mw(result.absorbed),
+          escaped_mW: mw(result.escaped),
+        },
+        warning: fieldStatus(),
+      };
+    };
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        waiting.delete(done);
+        resolve(reading());
+      };
+      const timer = setTimeout(done, 5000);
+      waiting.add(done);
+      releaseWaiting();
+    });
+  }
   function simulate({ interactive = false } = {}) {
     const trial = experiment();
     const optics = opticalLayout(trial);
@@ -330,15 +373,19 @@ export function createEditor(scene, invalidate, resize) {
     simulate(options);
     measurements();
   }
-  function detectorReadings() {
-    const input = experiment().reduce((sum, p) => sum + (p.type === 'laser' ? p.power : 0), 0);
-    const status = waveError
+  const fieldStatus = () =>
+    waveError
       ? 'Field calculation failed.'
       : waveResult?.limited
         ? 'Wave tracing limit reached. Readings are incomplete.'
         : waveResult?.undersampled && !waveResult.draft
           ? 'Sampling or angle limit. Fine detail and peak values may be inaccurate.'
           : '';
+  const laserPower = () =>
+    experiment().reduce((sum, p) => sum + (p.type === 'laser' ? p.power : 0), 0);
+  function detectorReadings() {
+    const input = laserPower();
+    const status = fieldStatus();
     for (const meter of detectors) meter.warning = status;
     viewer(waveError ? [] : detectors);
     $('readings').innerHTML =
