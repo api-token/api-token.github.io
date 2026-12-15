@@ -20,8 +20,8 @@ test('every mounted optic and empty kit goes onto an existing post', () => {
   for (const { id, part: placed } of assemblies) {
     const next = attachDroppingSupport(post, placed);
     assert.ok(next, id);
-    const top = placed.cad.codes.at(-1);
-    assert.deepEqual(next.cad.codes, ['PH40/M', 'TR30/M', top], id);
+    const held = placed.cad.codes.slice(2);
+    assert.deepEqual(next.cad.codes, ['PH40/M', 'TR30/M', ...held], id);
     assert.deepEqual([next.id, next.x, next.y, next.type], [7, 100, -50, placed.type], id);
   }
 });
@@ -32,7 +32,9 @@ test('an empty holder keeps the post that comes with the optic', () => {
   assert.deepEqual(attachDroppingSupport(holder, laser).cad.codes, [
     'PH40/M',
     'TR30/M',
-    'head:laser',
+    'LMR1/M',
+    'AD11F',
+    'CPS635R',
   ]);
 });
 
