@@ -113,7 +113,7 @@ test('the house has continuous walkable routes through every room and back to th
     queue.push([u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]);
   }
   for (const [name, x, z] of [
-    ['lab threshold', 0, 6], ['great room', 0, 8], ['lake windows', 0, 18.5],
+    ['lab threshold', 0, 6], ['great room', 0, 8], ['lake seat', 0, 18], ['lake windows', -2.8, 18.85],
     ['gallery', -11.4, 8], ['entrance', -18.2, 7.5], ['dining passage', -6, 17.3],
     ['dining', -7.1, 16.2], ['kitchen', -15.6, 11.3], ['hall', -11.4, 3.62],
     ['main', -12.44, 0], ['guest', -10.28, 0], ['bathroom', -14, 3.62],
