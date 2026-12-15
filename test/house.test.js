@@ -3,23 +3,30 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createHouse } from '../src/house.js';
+import { addMirrors } from '../src/mirrors.js';
 
 async function model(name) {
   const file = await readFile(new URL('../public/models/' + name + '.glb', import.meta.url));
-  return (await new GLTFLoader().parseAsync(
+  return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
     file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '',
   )).scene;
 }
 const lab = await model('observatory');
 const house = await model('house');
 
-function fixture() {
+function fixture(prepare) {
   const room = lab.clone();
   const camera = new PerspectiveCamera(64, 1.6, 0.03, 150);
   const button = { firstElementChild: {} };
-  let loads = 0;
-  const walk = createHouse(room, async () => { loads++; return house.clone(); }, () => {});
+  let loads = 0, updates = 0;
+  const walk = createHouse(room, async () => {
+    const model = house.clone();
+    loads++;
+    prepare?.(model, loads);
+    return model;
+  }, () => { updates++; });
   function face(x, z, tx, tz) {
     camera.position.set(x, 1.73, z);
     camera.lookAt(tx, 1.6, tz);
@@ -33,7 +40,7 @@ function fixture() {
     assert.ok(step());
     room.updateMatrixWorld();
   }
-  return { room, walk, camera, face, step, enter, loads: () => loads };
+  return { room, walk, camera, face, step, enter, loads: () => loads, updates: () => updates };
 }
 
 test('the closed lab stays self-contained until the doors are used', async () => {
@@ -63,6 +70,22 @@ test('the closed lab stays self-contained until the doors are used', async () =>
   await walk.toggle();
   step();
   assert.equal(loads(), 1);
+});
+
+test('a failed house download leaves the lab intact and the door offers a retry', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const { face, walk, step, loads } = fixture((_, attempt) => {
+    if (attempt === 1) throw new Error('offline');
+  });
+  face(0, 3, 0, 6);
+  const first = walk.toggle();
+  assert.equal(face(0, 3, 0, 6), 'Opening house…');
+  await first;
+  assert.equal(face(0, 3, 0, 6), 'Retry opening house');
+  assert.ok(!step() && walk.blocked(0, 6));
+  await walk.toggle();
+  assert.equal(loads(), 2);
+  assert.ok(step() && !walk.blocked(0, 6));
 });
 
 test('swing and pocket doors wait for the walker, including with reduced motion', async () => {
@@ -98,6 +121,11 @@ test('the house has continuous walkable routes through every room and back to th
     step();
     assert.ok(!walk.blocked(x, z));
   }
+  assert.ok(walk.blocked(-19.2, 7.47));
+  assert.equal(face(-17.7, 7.47, -19.2, 7.47), 'Open porch doors');
+  await walk.toggle();
+  step();
+  assert.ok(!walk.blocked(-19.2, 7.47));
   room.updateMatrixWorld();
   // Flood the same collision model used for WASD and the touch stick.
   const cells = new Set();
@@ -107,14 +135,17 @@ test('the house has continuous walkable routes through every room and back to th
   for (let i = 0; i < queue.length; i++) {
     const [u, v] = queue[i];
     if (cells.has(key(u, v)) || walk.blocked(u * spacing, v * spacing)) continue;
-    assert.ok(u * spacing > -19.2 && u * spacing < 6 && v * spacing > -6 && v * spacing < 19.5,
-      'escaped at ' + [u * spacing, v * spacing]);
+    const x = u * spacing, z = v * spacing;
+    const inside = x > -19.2 && x < 6 && z > -6 && z < 19.5;
+    const porch = x > -21.2 && x <= -19.2 && z > 6.1 && z < 10.1;
+    assert.ok(inside || porch, 'escaped at ' + [x, z]);
     cells.add(key(u, v));
     queue.push([u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]);
   }
   for (const [name, x, z] of [
     ['lab threshold', 0, 6], ['great room', 0, 8], ['lake seat', 0, 18], ['lake windows', -2.8, 18.85],
-    ['gallery', -11.4, 8], ['entrance', -18.2, 7.5], ['dining passage', -6, 17.3],
+    ['covered porch', -20.5, 7.47], ['gallery center', -13.43, 8.13], ['gallery turn', -11.4, 8],
+    ['entrance', -18.2, 7.5], ['dining passage', -6, 17.3],
     ['dining', -7.1, 16.2], ['kitchen', -15.6, 11.3], ['hall', -11.4, 3.62],
     ['main', -12.44, 0], ['guest', -10.28, 0], ['bathroom', -14, 3.62],
     ['laundry', -8.8, 2], ['powder room', -8.8, 5.29],
@@ -127,4 +158,151 @@ test('the house has continuous walkable routes through every room and back to th
       if (sign < 0) assert.ok(Math.abs(hit.point.y) < 0.09, name + ' floor level');
     }
   }
+  // The gallery is a through route. Keep a broad, uninterrupted path between
+  // the entrance and the great room, including the turn into the private hall.
+  for (let x = -18; x < -6.4; x += spacing) {
+    for (let z = 7.7; z <= 9.3; z += spacing) {
+      assert.ok(!walk.blocked(x, z), 'gallery obstruction at ' + [x, z]);
+    }
+  }
+});
+
+function meshUnder(name) {
+  const node = house.getObjectByName(name);
+  assert.ok(node, name);
+  const mesh = node.getObjectByProperty('isMesh', true);
+  assert.ok(mesh, name + ' mesh');
+  return mesh;
+}
+
+test('the packed house preserves its two UV layers and baked upholstery colours', () => {
+  const { uv, uv1, position } = meshUnder('Walls').geometry.attributes;
+  for (const layer of [uv, uv1]) {
+    assert.equal(layer.count, position.count);
+    for (let i = 0; i < layer.count; i++) {
+      assert.ok(layer.getX(i) >= 0 && layer.getX(i) <= 1);
+      assert.ok(layer.getY(i) >= 0 && layer.getY(i) <= 1);
+    }
+  }
+  // The GLB exporter can prepend a white COLOR_0 to the real colour layer.
+  let warm = 0, cool = 0;
+  house.getObjectByName('Textiles').traverse((obj) => {
+    if (!obj.isMesh) return;
+    const { color, position } = obj.geometry.attributes;
+    assert.equal(color.count, position.count);
+    const before = warm + cool;
+    for (let i = 0; i < color.count; i++) {
+      const red = color.getX(i), blue = color.getZ(i);
+      if (red > blue + 0.05) warm++;
+      if (blue > red + 0.05) cool++;
+    }
+    assert.ok(warm + cool > before, obj.name + ' has a colour bake');
+  });
+  assert.ok(warm > 1000 && cool > 1000, 'furnishings have both warm and cool colours');
+});
+
+test('each vanity reflects only inside its room, with both arches sharing a pass', async () => {
+  const { face, enter, room } = fixture((model) => addMirrors(model, true));
+  await enter();
+  const mirrors = room.getObjectsByProperty('isReflector', true);
+  assert.equal(mirrors.length, 2);
+  const visible = () => mirrors.filter((obj) => obj.visible);
+  const glassAt = (x, z) => new Raycaster(new Vector3(x, 1.7, z), new Vector3(0, 0, -1), 0, 3)
+    .intersectObjects(visible())[0]?.object;
+  face(-14.77, 3.32, -14.77, 1.2);
+  assert.equal(visible().length, 1);
+  const double = visible()[0];
+  assert.equal(glassAt(-15.43, 3.32), double);
+  assert.equal(glassAt(-14.11, 3.32), double);
+  assert.equal(glassAt(-14.77, 3.32), undefined, 'gap between arches');
+  face(-8.41, 5.43, -8.84, 3.8);
+  assert.equal(visible().length, 1);
+  assert.notEqual(visible()[0], double);
+  assert.equal(glassAt(-8.63, 5.43), visible()[0]);
+  face(-11.4, 5, -11.4, 1.2);
+  assert.deepEqual(visible(), []);
+  for (const mirror of mirrors) mirror.dispose();
+});
+
+test('turning away from the opening skips the hidden interior, then restores it on return', async () => {
+  const { face, enter, room } = fixture();
+  await enter();
+  const interior = room.getObjectByName('Architecture').parent;
+  const extension = room.getObjectByName('Walls').parent;
+  face(0, 4, 0, 0);
+  assert.equal(extension.visible, false);
+  assert.equal(interior.visible, true);
+  face(0, 4, 0, 10);
+  assert.equal(extension.visible, true);
+  face(0, 9, 0, 15);
+  assert.equal(interior.visible, false);
+  assert.equal(extension.visible, true);
+  face(0, 9, 0, 4);
+  assert.equal(interior.visible, true);
+});
+
+test('flames animate in sight of the hearth and pause away from the great room', async () => {
+  const { face, enter, room, camera, walk } = fixture();
+  await enter();
+  const { material } = room.getObjectByName('Fire').getObjectByProperty('isMesh', true);
+  const { time } = material.uniforms;
+  face(-0.6, 15, -5.5, 12.85);
+  assert.ok(walk.flicker(0.04, camera.position));
+  assert.equal(time.value, 0.04);
+  for (const pose of [[0, 13, 6, 13], [0, 4, -5, 13], [-20, 7.5, -5, 13], [-9, 14, -5, 13]]) {
+    face(...pose);
+    assert.ok(!walk.flicker(0.05, camera.position));
+  }
+  assert.equal(time.value, 0.04);
+});
+
+test('the bedrooms have separate controls and each pocket door works from inside its room', async () => {
+  const { face, step, walk, enter } = fixture();
+  await enter();
+  for (const [name, x, z] of [['bedroom', -12.49, 0.2], ['guest room', -10.31, 0.2]]) {
+    assert.equal(face(x, z, x, 1.2), 'Close ' + name);
+    await walk.toggle();
+    step();
+    assert.ok(walk.blocked(x, 1.2));
+    assert.equal(face(x, z, x, 1.2), 'Open ' + name);
+    await walk.toggle();
+    step();
+    assert.ok(!walk.blocked(x, 1.2));
+  }
+});
+
+test('an interrupted swing refreshes the step-clear prompt once while the walker stands still', async () => {
+  const { walk, enter, step, face, updates } = fixture();
+  await enter();
+  face(0, 8.4, 0, 6);
+  await walk.toggle();
+  step();
+  assert.equal(face(0, 6.6, 0, 6), 'Open lab doors');
+  await walk.toggle();
+  const before = updates();
+  assert.ok(step(false));
+  for (let i = 0; i < 30; i++) step(false);
+  assert.equal(updates(), before + 1);
+  assert.equal(face(0, 6.6, 0, 6), 'Step clear of door');
+  face(0, 8.4, 0, 6);
+  assert.ok(step());
+  assert.equal(face(0, 8.4, 0, 6), 'Close lab doors');
+});
+
+test('the porch can be closed and reopened from the lookout without walking through the rails', async () => {
+  const { face, step, walk, enter } = fixture();
+  await enter();
+  face(-17.7, 7.47, -19.2, 7.47);
+  await walk.toggle();
+  step();
+  assert.equal(face(-20.3, 7.47, -19.2, 7.47), 'Close porch doors');
+  await walk.toggle();
+  step();
+  assert.ok(walk.blocked(-19.2, 7.47));
+  assert.ok(walk.blocked(-21, 7.47));
+  assert.ok(walk.blocked(-20.3, 6.25));
+  assert.ok(walk.blocked(-20.3, 10));
+  await walk.toggle();
+  step();
+  assert.ok(!walk.blocked(-19.2, 7.47));
 });

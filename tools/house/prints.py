@@ -1,0 +1,17 @@
+"""Pixel bounds in house-finishes.webp. The top left holds the lab wood grain."""
+
+RUG = (6, 518, 1068, 855)
+KILIM = (1086, 518, 865, 832)
+RUNNER = (1964, 518, 550, 845)
+SIERRA = (2056, 8, 943, 491)
+CEDARS = (2530, 521, 533, 839)
+MORNING = (10, 1386, 952, 651)
+CRANE = (975, 1386, 549, 651)
+STARS = (1539, 1386, 648, 648)
+BLOOM = (2202, 1386, 858, 651)
+RIDGE = (3086, 8, 484, 247)
+PHASES = (3086, 267, 484, 170)
+ASPEN = (3086, 450, 484, 555)
+POND = (3086, 1018, 484, 584)
+MEADOW = (3086, 1615, 484, 421)
+SIZE = (3584, 2048)

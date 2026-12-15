@@ -1,99 +1,426 @@
-"""Structure, openings and exterior envelope shared by all furnishing passes."""
+"""Timber frame and glazing. Placement follows plan.py, in metres."""
+
+from math import cos, pi, sin
+from random import Random
+
 from geometry import (
-    area, at, beam, block, brass, cedar, chalk, footprint, oak, obstacle, panel, pine,
-    plaster, reed, slides, stone, umber, walnut, windows,
+    area,
+    at,
+    beam,
+    block,
+    brass,
+    cedar,
+    chalk,
+    finish,
+    footprint,
+    hinges,
+    oak,
+    obstacle,
+    point,
+    panel,
+    pine,
+    plaster,
+    quad,
+    reed,
+    rod,
+    slides,
+    stone,
+    tube,
+    umber,
+    walnut,
+    windows,
+    woods,
 )
-from plan import POCKETS, WALLS
+from plan import ENTRY_SPAN, POCKETS, PORCH, ROOMS, WALLS, room_at
 
 EAVES = 4.23
 RIDGE = 6.35
 CEILING = 3.64
-SKY = (.22, .43, 1)
+SKY = (0.22, 0.43, 1)
+honey = finish("Honey oak", "b77e50")
+cherry = finish("Cherry", "9c583c")
+ash = finish("Ash", "d09664")
+woods.extend([honey, cherry, ash])
+lodge = finish("Spruce plaster", "427072")
+clay = finish("Clay wash", "bf745b")
+celadon = finish("Mineral green", "88aaa2")
+sandstone = finish("Travertine", "debea1")
+slate = finish("Soapstone", "475258")
+rattan = finish("Cane", "c29361")
+skyline = finish("Night blue", "2c4658")
+tile = finish("Pale jade", "c0d1be")
+brass_strip = finish("Inlay", "d0a152")
+rng = Random(116)
+
+
+def floor(name, left, back, right, front):
+    # Narrow open joints show the dark bedding below the edges of each board.
+    if name in ("Bath", "Laundry", "Powder room", "Entry gallery"):
+        n = round((right - left) / 0.57)
+        m = round((front - back) / 0.57)
+        w, d = (right - left) / n, (front - back) / m
+        for i in range(n):
+            for j in range(m):
+                mat = (sandstone if (i + j) % 2 else slate) if name == "Entry gallery" else tile
+                panel(mat, (left + i * w, back + (j + 1) * d, 0), (w - 0.005, 0, 0), (0, -d + 0.005, 0))
+        return
+    n = round((front - back) / 0.24)
+    step = (front - back) / n
+    for j in range(n):
+        x = left
+        while x < right - 0.01:
+            w = min(right - x, rng.uniform(0.84 if x == left else 2.6, 4.05))
+            mat = rng.choice([cedar, honey, honey, ash, cherry, oak])
+            panel(mat, (x, back + (j + 1) * step, 0), (w - 0.003, 0, 0), (0, 0.003 - step, 0))
+            x += w
 
 
 def window(a, b, sill, head, side):
     width = b - a
     mid, h = (a + b) / 2, (sill + head) / 2
-    x, z, r, t = footprint(mid, 0, width, .25)
+    x, z, r, t = footprint(mid, 0, width, 0.25)
     windows.extend([x, sill, z, r, head, t])
-    area((mid, -side*.19, h), (mid, side*2, h-.7), 85*width*(head-sill),
-         width*.94, SKY, head-sill)
-    count = max(2, round(width/1.2))
-    for i in range(count+1):
-        block(walnut, (a + width*i/count, 0, h), (.075, .21, head-sill))
+    area((mid, -side * 0.19, h), (mid, side * 2, h - 0.7), 57 * width * (head - sill), width * 0.94, SKY, head - sill)
+    count = max(1, round(width / 1.38))
+    if width > 4 and count % 2 == 0:
+        count += 1
+    gap = width / count
+    for i in range(count + 1):
+        block(walnut, (a + gap * i, 0, h), (0.083, 0.207, head - sill))
     for y in (head, sill):
-        block(walnut, (mid, 0, y), (width+.075, .21, .085))
-    block(oak, (mid, side*.065, sill+.04), (width+.19, .285, .045))
+        block(walnut, (mid, 0, y), (width + 0.083, 0.207, 0.085))
+    # Narrow lights across the top of each pane. Keep the broad central view open.
+    for i in range(count):
+        l = a + gap * i
+        block(cedar, (l + gap / 2, 0, head - 0.47), (gap - 0.083, 0.11, 0.066))
+        for s in (-1, 1):
+            block(walnut, (l + gap / 2 + s * gap * 0.294, 0, head - 0.24), (0.027, 0.068, 0.395))
+    if width < 0.5:
+        return
+    for x in (a - 0.066, b + 0.066):
+        block(cedar, (x, side * 0.108, h), (0.114, 0.052, head - sill + 0.042))
+    block(cedar, (mid, side * 0.108, head + 0.067), (width + 0.246, 0.052, 0.092))
+    block(oak, (mid, side * 0.119, head + 0.133), (width + 0.29, 0.077, 0.04))
+    block(oak, (mid, side * 0.082, sill + 0.056), (width + 0.28, 0.299, 0.047))
+    block(cedar, (mid, side * 0.127, sill - 0.025), (width + 0.19, 0.072, 0.098))
+
+
+def door_casing(a, b, height, side, lab=False):
+    mid = (a + b) / 2
+    w = b - a + 0.30
+    y = height + 0.056
+    for x in (a - 0.083, b + 0.083):
+        block(walnut, (x, side * 0.101, height / 2), (0.151, 0.048, height))
+        block(honey, (x, side * 0.13, height / 2), (0.108, 0.018, height))
+        for cy, size in ((0.12, 0.24), (height - 0.13, 0.092)):
+            block(walnut, (x, side * 0.145, cy), (0.178, 0.058, size))
+    for mat, yy, width, d, h in [
+        (cedar, y, w, 0.067, 0.112),
+        (oak, y + 0.074, w + 0.094, 0.094, 0.036),
+        (walnut, y + 0.115, w + 0.15, 0.113, 0.046),
+    ]:
+        block(mat, (mid, side * (0.08 + d / 2), yy), (width, d, h))
+    if lab:
+        return
+    block(walnut, (mid, 0, height + 0.003), (b - a + 0.02, 0.166, 0.018))
 
 
 def slider(kind, a, b, head):
-    mid, width = (a+b)/2, b-a
-    # Hide the moving panel in the wall with its pull still exposed.
-    dx = (width-.115) * POCKETS[kind]
-    x, z, x1, z1 = footprint(mid, 0, width, .056)
-    ex, ez, *_ = footprint(mid+dx, 0, width, .056)
+    mid, width = (a + b) / 2, b - a
+    dx = (width - 0.115) * POCKETS[kind]
+    x, z, x1, z1 = footprint(mid, 0, width, 0.056)
+    ex, ez, *_ = footprint(mid + dx, 0, width, 0.056)
     name = kind.title() + "Door"
-    slides[name] = [x, z, x1, z1, round(ex-x, 4), round(ez-z, 4)]
+    slides[name] = [x, z, x1, z1, round(ex - x, 4), round(ez - z, 4)]
     with at(mid, name=name):
-        block(cedar, (0, 0, head/2), (width+.01, .04, head-.008), mode="Door")
+        block(walnut, (0, 0, head / 2), (width + 0.01, 0.04, head - 0.008), mode="Door")
         for side in [-1, 1]:
-            block(pine, (0, .023*side, head/2), (width-.26, .006, head-.32), mode="Door")
-            hand = (width/2-.062) * (-1 if dx > 0 else 1)
-            block(brass, (hand, .024*side, 1.05), (.044, .008, .23), mode="Door")
+            for height, length in [(0.49, 0.71), (1.72, 1.35)]:
+                for depth, trim, mat in [(0.023, 0.205, cedar), (0.026, 0.288, pine)]:
+                    block(mat, (0, side * depth, height), (width - trim, 0.005, length - trim + 0.205), mode="Door")
+            for x in [-0.19, 0, 0.19]:
+                block(honey, (x, 0.031 * side, 1.72), (0.024, 0.006, 1.27), mode="Door")
+            hand = (width / 2 - 0.062) * (-1 if dx > 0 else 1)
+            for mat, depth, w, h in [(brass, 0.024, 0.054, 0.265), (umber, 0.029, 0.041, 0.205)]:
+                block(mat, (hand, depth * side, 1.05), (w, 0.007, h), mode="Door")
+            rod(brass, (hand, 0.04 * side, 0.966), (hand, 0.04 * side, 1.134), 0.009, mode="Door")
 
 
 def front_door(a, b, head):
-    mid = (a+b)/2
-    block(pine, (mid, 0, head/2), (1.42, .086, head))
-    for left, right in [(a, mid-.71), (mid+.71, b)]:
-        window(left, right, .31, head, -1)
-        block(cedar, ((left+right)/2, 0, .15), (right-left, .16, .3))
+    mid = (a + b) / 2
+    r = ENTRY_SPAN / 2
+    for side, name in [(-1, "NorthDoor"), (1, "SouthDoor")]:
+        hinge = mid + side * r
+        end = a if side < 0 else b
+        left, right = sorted((end, hinge + side * 0.105))
+        window(left, right, 0.31, head, -1)
+        block(cedar, ((left + right) / 2, 0, 0.15), (right - left, 0.16, 0.3))
+        block(umber, (hinge + side * 0.032, 0.066, head / 2), (0.087, 0.049, head))
+        obstacle((end + hinge) / 2, 0, abs(end - hinge), 0.16)
+
+        # On the interior face, keep the swept panel clear of the fixed stop.
+        hinges[name] = point((hinge, 0, 0))
+        with at(hinge, name=name):
+            x = -side * r / 2
+            block(cherry, (x, 0, head / 2), (r - 0.004, 0.074, head - 0.02), mode="Door")
+            for face in [-1, 1]:
+                for y, h in [(0.51, 0.75), (1.85, 1.68), (2.81, 0.15)]:
+                    block(oak, (x, face * 0.047, y), (0.51, 0.022, h), mode="Door")
+                    block(pine, (x, face * 0.061, y), (0.45, 0.012, h - 0.05), mode="Door")
+                hand = -side * (r - 0.081)
+                for y in (1.05, 1.57):
+                    rod(brass, (hand, face * 0.036, y), (hand, face * 0.121, y), 0.025, mode="Door")
+                rod(brass, (hand, face * 0.121, 1.035), (hand, face * 0.121, 1.585), 0.019, mode="Door")
+    block(oak, (mid, 0, 0.009), (b - a, 0.312, 0.024))
+    porch()
+
+
+def porch():
+    # The wall's local x follows the gallery from north to south. The open
+    # sides, like the glazed bays, keep the lake visible to the web camera.
+    west, north, east, south = PORCH
+    mid, span, depth = (north + south) / 2, south - north, east - west
+    windows.extend([west, 0, north, east, 3.54, south])
+    with at(mid, name="Porch"):
+        for i in range(10):
+            block(walnut, (0, (i + 0.5) * depth / 10, -0.071), (span, depth / 10 - 0.003, 0.124))
+        block(cedar, (0, depth / 2, 3.51), (span, depth, 0.17))
+        for side in (-1, 1):
+            x = side * (span / 2 - 0.133)
+            block(walnut, (x, depth - 0.14, 1.701), (0.208, 0.213, 3.446))
+            for y in (0.16, 3.19):
+                block(oak, (x, depth - 0.14, y), (0.265, 0.257, 0.052))
+            with at(x, depth / 2, angle=90):
+                railing(depth - 0.22, 12)
+        with at(z=depth - 0.14):
+            railing(span - 0.266, 23)
+        block(walnut, (0, depth - 0.14, 3.288), (span - 0.229, 0.195, 0.22))
+        for x in (-1.45, 1.45):
+            beam(cedar, (x, depth - 0.14, 3.22), (x * 1.274, depth - 0.14, 2.734), 0.124, 0.126)
+        for x in (-1.83, 1.83):
+            block(walnut, (x, depth / 2, 3.289), (0.169, depth - 0.279, 0.231))
+        area((0, depth + 0.19, 1.62), (0, 0, 1.19), 194, span * 0.92, SKY, 2.9)
+
+
+def railing(span, count):
+    obstacle(0, 0, span, 0.145)
+    for y in (0.172, 1.01):
+        block(cedar, (0, 0, y), (span, 0.104, 0.08))
+    block(oak, (0, 0, 1.085), (span, 0.143, 0.07))
+    for i in range(count):
+        x = span * ((i + 0.5) / count - 0.5)
+        block(walnut, (x, 0, 0.591), (0.058, 0.07, 0.765))
+
+
+wall_finishes = {
+    "Great room": lodge,
+    "Main bedroom": plaster,
+    "Guest room": celadon,
+    "Bath": reed,
+    "Powder room": clay,
+    "Entry gallery": skyline,
+    "Hall": plaster,
+    "Laundry": celadon,
+    "Kitchen": plaster,
+    "Dining": plaster,
+}
+
+
+def trim(a, b, side, top, mat, base=True, crown=True):
+    if b <= a or not mat:
+        return
+    x = (a + b) / 2
+
+    def strip(m, y, d, h):
+        block(m, (x, side * (0.079 + d / 2), y), (b - a, d, h))
+
+    if base:
+        strip(umber, 0.085, 0.044, 0.17)
+        strip(cedar, 0.183, 0.052, 0.026)
+    if base and mat in (lodge, skyline, plaster) and top > 0.91:
+        strip(walnut, 0.504, 0.029, 0.616)
+        strip(oak, 0.842, 0.054, 0.06)
+        n = max(1, round((b - a) / 0.49))
+        for i in range(n):
+            block(cedar, (a + (i + 0.5) * (b - a) / n, side * 0.118, 0.504), (0.032, 0.022, 0.614))
+    if crown and top >= 3.6:
+        strip(walnut, top - 0.14, 0.078, 0.28)
+        strip(honey, top - 0.272, 0.106, 0.04)
+
+
+def exterior(a, b, low, high):
+    """Spruce board and batten on the two elevations seen from the porch."""
+    panel(pine, (a, 0.08, low), (b - a, 0, 0), (0, 0, high - low))
+    n = round((b - a) / 0.412)
+    for i in range(n):
+        block(lodge, (a + (b - a) * (i + 0.5) / n, 0.097, (high + low) / 2), (0.045, 0.04, high - low))
+
+
+def eaves(start, end):
+    x, span = (start + end) / 2, end - start
+    block(stone, (x, 0.069, -0.146), (span, 0.131, 0.387))
+    block(cedar, (x, 0.13, 0.073), (span, 0.077, 0.128))
+    block(walnut, (x, 0.19, 3.524), (span, 0.382, 0.133))
+    block(cedar, (x, 0.393, 3.606), (span, 0.068, 0.217))
+    block(slate, (x, 0.217, 3.729), (span, 0.472, 0.044))
+    n = round(span / 0.62)
+    for i in range(n):
+        block(cedar, (start + span * (i + 0.5) / n, 0.221, 3.404), (0.094, 0.273, 0.117))
+    # Diffuse light off snow and the lake.
+    area((x, 1.34, 1.02), (x, 0, 1.52), span * 31, span, SKY, 1.63)
 
 
 def wall(axis, q, start, end, openings):
-    great = axis == 'x' and start == -6
-    top = EAVES if great or axis == 'z' and abs(q) == 6 else CEILING
-    side = 1 if (axis, q) in [('x', -6), ('z', 6)] else -1
-    frame = (0, q, 0, 0) if axis == 'x' else (q, 0, 0, 90)
+    gable = axis == "x" and start == -6
+    top = EAVES if gable or axis == "z" and abs(q) == 6 else CEILING
+    side = 1 if (axis, q) in [("x", -6), ("z", 6)] else -1
+    frame = (0, q, 0, 0) if axis == "x" else (q, 0, 0, 90)
     with at(*frame, name="Walls"):
+        west_face = axis == "z" and q in (-19.2, -18)
+        if west_face:
+            eaves(start, PORCH[1] if q == -19.2 else end)
+        # Break long spans at returns so finishes can change between rooms.
+        joints = sorted({p for bounds in ROOMS.values() for p in (bounds[::2] if axis == "x" else bounds[1::2])})
+
         def infill(a, b, low, high):
-            if high > low:
-                block(plaster, ((a+b)/2, 0, (low+high)/2), (b-a, .16, high-low))
+            if high <= low or b <= a:
+                return
+            edges = [a] + [p for p in joints if a < p < b] + [b]
+            for l, r in zip(edges, edges[1:]):
+                for s in (-1, 1):
+                    x, z, *_ = footprint((l + r) / 2, s * 0.11, 0, 0)
+                    mat = wall_finishes.get(room_at(x, z))
+                    if not mat:
+                        if west_face and s == 1:
+                            exterior(l, r, low, high)
+                        continue
+                    panel(mat, (l if s > 0 else r, 0.08 * s, low), ((r - l) * s, 0, 0), (0, 0, high - low))
+                    if low == 0:
+                        trim(l, r, s, high, mat, crown=False)
+                    if high == top:
+                        height = CEILING if axis == "z" and q == -6 and s == 1 else top
+                        trim(l, r, s, height, mat, base=False)
 
         edge = start
         for kind, a, b, low, high in openings:
             infill(edge, a, 0, top)
-            obstacle((edge+a)/2, 0, a-edge, .16)
+            obstacle((edge + a) / 2, 0, a - edge, 0.16)
             infill(a, b, high, top)
             infill(a, b, 0, low)
-            if low or kind == "entry":
-                obstacle((a+b)/2, 0, b-a, .16)
+            if low:
+                obstacle((a + b) / 2, 0, b - a, 0.16)
             if kind == "window":
                 window(a, b, low, high, side)
-            elif kind == "entry":
-                front_door(a, b, high)
-            elif kind not in ("lab", "passage"):
-                slider(kind, a, b, high)
+                if west_face:
+                    for x in (a - 0.054, b + 0.054):
+                        block(cedar, (x, 0.125, (low + high) / 2), (0.144, 0.09, high - low))
+                    for y in (low, high):
+                        block(oak, ((a + b) / 2, 0.141, y), (b - a + 0.317, 0.186, 0.107))
+            elif kind == "lab":
+                door_casing(a, b, high, 1, True)
+            else:
+                # The opening has real, wood-lined returns. Keep a slot in
+                # the sliding door jambs where the leaf disappears.
+                for x in (a, b):
+                    if kind in POCKETS:
+                        for s in (-1, 1):
+                            block(walnut, (x, s * 0.066, high / 2), (0.032, 0.037, high))
+                    else:
+                        block(walnut, (x, 0, high / 2), (0.036, 0.166, high))
+                for s in (-1, 1):
+                    door_casing(a, b, high, s)
+                if kind == "entry":
+                    front_door(a, b, high)
+                elif kind in POCKETS:
+                    slider(kind, a, b, high)
             edge = b
         infill(edge, end, 0, top)
-        obstacle((edge+end)/2, 0, end-edge, .16)
-        if great:
-            infill(-6, 6, top, RIDGE+.02)
+        obstacle((edge + end) / 2, 0, end - edge, 0.16)
+
+
+def gable(z, rear=False):
+    # A radial fanlight in the south gable. Each interval is bounded by the
+    # curve below and the pitch of the roof above.
+    with at(0, z, EAVES, 0 if rear else 180, "Gable"):
+        radius = 1.63
+
+        def arch(i):
+            a = i * pi / 32
+            return -radius * cos(a), radius * sin(a)
+
+        def upper(x):
+            return x, 0, RIDGE - EAVES + 0.02 - abs(x) * (RIDGE - EAVES) / 6
+
+        pts = [(-6, 0), (0, 0), (6, 0)] if rear else [(-6, 0)] + [arch(i) for i in range(33)] + [(6, 0)]
+        for (l, low), (r, high) in zip(pts, pts[1:]):
+            quad(lodge, [(l, 0, low), (r, 0, high), upper(r), upper(l)])
+        if not rear:
+            windows.extend([-radius, EAVES, z - 0.15, radius, EAVES + radius, z + 0.15])
+            for scale, size, mat in [(1, 0.091, walnut), (0.936, 0.022, honey), (0.38, 0.042, cedar)]:
+                tube(mat, [(x * scale, 0.046, y * scale) for x, y in pts[1:-1]], size, 10)
+            for i in range(1, 8):
+                x, y = arch(i * 4)
+                rod(walnut, (0, 0.045, 0), (x, 0.045, y), 0.032, 10)
+            area((0, -0.25, 0.85), (0, 2, 0.2), 245, 2.6, SKY, 1.4)
+        block(walnut, (0, 0.05, -0.016), (11.84, 0.18, 0.145))
+        block(honey, (0, 0.104, -0.094), (11.84, 0.112, 0.037))
 
 
 WEST = [(-12.6, 2.1, 13.2, 16.2), (-12, 14, 12, 7.6), (-9, 18.65, 6, 1.7)]
 
 
+def roof():
+    with at(name="Roof"):
+        for x, z, w, d in WEST:
+            panel(chalk, (x - w / 2, z - d / 2, CEILING), (w, 0, 0), (0, d, 0))
+        for side in (-1, 1):
+            panel(
+                cedar,
+                (-6 if side < 0 else 0, 6, EAVES if side < 0 else RIDGE),
+                (6, 0, -side * (RIDGE - EAVES)),
+                (0, 13.5, 0),
+            )
+            for x in (1.8, 3.77, 5.84):
+                block(walnut, (x * side, 12.75, RIDGE - 0.129 - x * 0.3533), (0.22, 13.36, 0.279))
+        block(umber, (0, 12.75, 6.104), (0.34, 13.36, 0.51))
+    for z in (6.29, 10.29, 15.65, 19.21):
+        with at(0, z, name="Hammer beams"):
+            for side in (-1, 1):
+                beam(walnut, (side * 5.93, 0, 4.09), (0, 0, 6.175), 0.305, 0.278)
+                block(walnut, (4.96 * side, 0, 3.894), (1.94, 0.272, 0.34))
+                block(honey, (4.96 * side, 0, 3.731), (1.98, 0.294, 0.04))
+                block(cedar, (5.827 * side, 0, 1.871), (0.215, 0.255, 3.742))
+                beam(cedar, (side * 5.824, 0, 2.96), (side * 4.46, 0, 3.84), 0.182, 0.196)
+                block(cedar, (4.23 * side, 0, 4.238), (0.193, 0.194, 0.487))
+                for x, y in [(5.81, 3.87), (4.24, 3.87), (4.23, 4.45)]:
+                    rod(brass, (side * x, -0.153, y), (side * x, 0.153, y), 0.043, 12, mode="Solid")
+            block(cedar, (0, 0, 5.39), (4.61, 0.168, 0.19))
+            block(walnut, (0, 0, 5.677), (0.176, 0.201, 0.859))
+    with at(name="Gallery beams"):
+        for x in (-19, -17.24, -14.0, -11.4, -8.86, -6.18):
+            block(walnut, (x, 8.1, 3.512), (0.17, 4.1, 0.278))
+        for z in (6.21, 9.99):
+            block(cedar, (-12.6, z, 3.469), (13.08, 0.218, 0.357))
+        for z in (10.46, 11.75, 16.95):
+            block(walnut, (-12, z, 3.51), (11.9, 0.201, 0.28))
+        block(walnut, (-12.02, 14, 3.455), (0.206, 7.51, 0.371))
+
+
 def structure():
     with at(name="Floors"):
         for x, z, w, d in [(0, 12.75, 12, 13.5), *WEST]:
-            block(stone, (x, z, -1.51), (w, d, 3), mode="Solid")
-            panel(oak, (x-w/2, z+d/2, 0), (w, 0, 0), (0, -d, 0))
-    for wall_spec in WALLS:
-        wall(*wall_spec)
-
-    with at(name="Roof"):
-        for x, z, w, d in WEST:
-            block(chalk, (x, z, CEILING+.06), (w+.12, d, .12))
-        for side in (-1, 1):
-            beam(cedar, (side*6.1, 12.75, EAVES+.039), (0, 12.75, RIDGE+.071), .14, 13.62)
+            block(stone, (x, z, -1.504), (w, d, 3), mode="Solid")
+        for name, bounds in ROOMS.items():
+            if name != "Optics lab":
+                floor(name, *bounds)
+    # Give the shared service wall a deeper lining than the other partitions.
+    # Leaves overhanging the back of the old lab bookcase end at x=-6.167.
+    with at(name="Service wall"):
+        block(clay, (-6.132, 4.86, 1.818), (0.108, 2.28, 3.636))
+        block(umber, (-6.197, 4.86, 0.088), (0.025, 2.28, 0.176))
+        obstacle(-6.132, 4.86, 0.108, 2.28)
+    for spec in WALLS:
+        wall(*spec)
+    gable(6.08, True)
+    gable(19.42)
+    roof()

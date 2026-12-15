@@ -1,30 +1,35 @@
-import { Box3, Vector3 } from 'three';
+import { Box3, Frustum, Group, Matrix4, Vector3 } from 'three';
+import { lightHearth } from './hearth.js';
 
 const radius = 0.25;
 const inside = (x, z, left, back, right, front) =>
   x > left - radius && x < right + radius && z > back - radius && z < front + radius;
 
-function labDoors(room) {
-  const leaves = ['WestDoor', 'EastDoor'].map((name) => room.getObjectByName(name));
-  const hinge = leaves[1].position;
+function doubleDoors(model, label, names, alongX) {
+  const leaves = names.map((name) => model.getObjectByName(name));
+  const [left, right] = leaves;
+  if (!left || !right) throw new Error('The model is missing the ' + label + '. Reload to get the latest model.');
+  const reach = left.position.distanceTo(right.position) / 2;
+  const center = left.position.clone().lerp(right.position, 0.5);
+  center.y = 1.6;
   return {
-    leaves,
-    label: 'lab doors',
-    center: new Vector3(0, 1.6, hinge.z),
+    leaves, label, center,
     progress: 0,
     target: 0,
     apply(t) {
-      leaves[0].rotation.y = -t * Math.PI / 2;
-      leaves[1].rotation.y = t * Math.PI / 2;
+      const angle = (alongX ? -1 : 1) * t * Math.PI / 2;
+      left.rotation.y = angle;
+      right.rotation.y = -angle;
     },
     blocks(x, z, t) {
       // Reflect across the centre seam and rotate the walker into the nearer
       // leaf's local frame. Include the grip, which projects beyond the panels.
       const c = Math.cos(t * Math.PI / 2), s = Math.sin(t * Math.PI / 2);
-      const dx = hinge.x - Math.abs(x), dz = z - hinge.z;
+      const dx = reach - Math.abs(alongX ? x - center.x : z - center.z);
+      const dz = alongX ? z - center.z : x - center.x;
       const u = dx * c + dz * s, v = dz * c - dx * s;
-      return inside(u, v, 0, -0.104, hinge.x, 0.044) ||
-        inside(u, v, hinge.x - 0.12, -0.168, hinge.x - 0.03, 0.108);
+      return inside(u, v, 0, -0.104, reach, 0.07) ||
+        inside(u, v, reach - 0.12, -0.168, reach - 0.03, 0.14);
     },
   };
 }
@@ -56,10 +61,19 @@ const ease = (t) => t * t * (3 - 2 * t);
 
 export function createHouse(room, load, invalidate) {
   const bounds = room.getObjectByName('Architecture').userData.obstacles.slice();
-  const entrance = labDoors(room);
+  const entrance = doubleDoors(room, 'lab doors', ['WestDoor', 'EastDoor'], true);
   const doors = [entrance];
+  // The two wings meet the lab at this opening. Keep the leaves available on
+  // either side of it and skip the far interior when the viewer turns away.
+  const opening = new Box3(new Vector3(-1.5, 0, 5.8), new Vector3(1.5, 3.35, 6.15));
+  const frustum = new Frustum();
+  const projection = new Matrix4();
+  const interior = new Group();
+  interior.add(...room.children.filter((obj) => !entrance.leaves.includes(obj)));
+  room.add(interior);
   const windows = [];
-  let house, loading, failed, nearby;
+  const mirrors = [];
+  let house, loading, failed, nearby, fire;
   const projected = new Vector3();
 
   async function toggle(door = nearby) {
@@ -70,6 +84,9 @@ export function createHouse(room, load, invalidate) {
       try {
         const model = await load();
         const layout = model.getObjectByName('Walls').userData;
+        const porch = doubleDoors(model, 'porch doors', ['NorthDoor', 'SouthDoor'], false);
+        const sliders = model.children.filter((obj) => obj.userData.slide).map(pocketDoor);
+        fire = lightHearth(model);
         bounds.push(...layout.obstacles);
         for (let i = 0; i < layout.windows.length; i += 6) {
           windows.push(new Box3(
@@ -77,9 +94,8 @@ export function createHouse(room, load, invalidate) {
             new Vector3().fromArray(layout.windows, i + 3),
           ));
         }
-        for (const obj of model.children) {
-          if (obj.userData.slide) doors.push(pocketDoor(obj));
-        }
+        doors.push(porch, ...sliders);
+        mirrors.push(...model.children.filter((obj) => obj.isReflector));
         house = model;
         room.add(house);
       } catch (error) {
@@ -110,8 +126,8 @@ export function createHouse(room, load, invalidate) {
   // Test the line to the centre of the opening against the solid walls.
   // This keeps the prompt out of adjacent rooms and around blind corners.
   function behindWall(x, z, center) {
+    const dx = center.x - x || 1e-9, dz = center.z - z || 1e-9;
     for (let i = 0; i < bounds.length; i += 4) {
-      const dx = center.x - x || 1e-9, dz = center.z - z || 1e-9;
       const x1 = (bounds[i] - x) / dx, x2 = (bounds[i + 2] - x) / dx;
       const z1 = (bounds[i + 1] - z) / dz, z2 = (bounds[i + 3] - z) / dz;
       if (Math.max(0, Math.min(x1, x2), Math.min(z1, z2)) < Math.min(1, Math.max(x1, x2), Math.max(z1, z2)))
@@ -137,6 +153,7 @@ export function createHouse(room, load, invalidate) {
         Math.abs(door.target - door.progress), reduced ? 1 : dt / 0.85,
       );
       const steps = Math.ceil(Math.abs(delta) * 24);
+      const wasWaiting = door.waiting;
       door.waiting = false;
       for (let i = 1; i <= steps; i++) {
         if (door.blocks(position.x, position.z, ease(door.progress + delta * i / steps))) {
@@ -144,7 +161,11 @@ export function createHouse(room, load, invalidate) {
           break;
         }
       }
-      if (door.waiting) continue;
+      if (door.waiting) {
+        // Refresh the prompt once, even when the walker is standing still.
+        if (!wasWaiting) invalidate();
+        continue;
+      }
       door.progress += delta;
       door.apply(ease(door.progress));
       changed = true;
@@ -155,14 +176,21 @@ export function createHouse(room, load, invalidate) {
   function update(camera, button) {
     const { x, z } = camera.position;
     const inLab = x > -6 && z < 6;
-    if (house) house.visible = !inLab || entrance.progress > 0;
     camera.updateMatrixWorld();
+    if (house) {
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const seesEntrance = frustum.intersectsBox(opening);
+      house.visible = !inLab || (entrance.progress > 0 && seesEntrance);
+      interior.visible = inLab || (z >= 6 && seesEntrance);
+      // Only the occupied bathroom can request a reflection pass.
+      for (const mirror of mirrors) mirror.visible = inside(x, z, ...mirror.userData.mirrorRoom);
+    }
     nearby = null;
     let bestAim = Infinity;
     for (const door of doors) {
       if (door !== entrance && inLab) continue;
       const d = door.center.distanceTo(camera.position);
-      if (d > (door === entrance ? 4.5 : 2.25)) continue;
+      if (d > (door.leaves.length === 2 ? 4.5 : 2.25)) continue;
       projected.copy(door.center).project(camera);
       if (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1 || Math.abs(projected.z) > 1) continue;
       const aim = projected.x ** 2 + projected.y ** 2;
@@ -180,5 +208,9 @@ export function createHouse(room, load, invalidate) {
     return house?.visible ? windows : undefined;
   }
 
-  return { toggle, tap, blocked, animate, update };
+  function flicker(dt, position) {
+    return house?.visible && fire?.(dt, frustum, position);
+  }
+
+  return { toggle, tap, blocked, animate, update, flicker };
 }
