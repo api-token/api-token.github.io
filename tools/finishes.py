@@ -28,59 +28,44 @@ def grain():
     return Image.fromarray(value.clip(88, 255).astype("uint8"))
 
 
-def kilim():
-    rug = Image.new("RGB", (1248, 864))
-    draw = ImageDraw.Draw(rug)
-    brick, wine, ink, ivory, moss, ochre = "#b44731", "#752432", "#183640", "#ffdf9c", "#428482", "#ea973f"
-    for r, color in [
-        (0, wine),
-        (7, ivory),
-        (11, brick),
-        (24, ochre),
-        (28, ink),
-        (82, ochre),
-        (86, wine),
-        (99, ivory),
-        (103, brick),
-        (116, wine),
-        (120, brick),
+def rug():
+    w, h = 1248, 864
+    y, x = np.ogrid[:h, :w]
+    u, v = (x + 0.5 - w / 2) / 430, (y + 0.5 - h / 2) / 430
+    dye = noise(w, h, 36, 25)
+    yarn = noise(w, h, w, h)
+    warp = noise(w, h, 1, h)
+
+    tilt = v + 0.34 * u - 0.5 * np.sin(2.7 * u + v)
+    trefoil = 3 * u * v**2 - u**3
+    swell = np.exp(-((u - 0.55) ** 2 + (v - 0.27) ** 2) / 0.21)
+    phase = 2.7 * tilt + 0.18 * trefoil + 1.625 * swell
+    band = (phase + 0.007 * warp + 0.005 * dye + 0.004 * yarn) % 1
+    stops, colors = zip(
+        (0, "#672a36"), (0.17, "#8b3236"), (0.34, "#b85233"), (0.37, "#d68142"),
+        (0.40, "#f7d89a"), (0.43, "#763334"), (0.46, "#1e393e"), (0.61, "#306565"),
+        (0.68, "#87ab8b"), (0.71, "#32706c"), (0.77, "#153842"), (1, "#672a36"),
+    )
+    channels = zip(*map(ImageColor.getrgb, colors))
+    cloth = np.stack([np.interp(band, stops, c) for c in channels], axis=-1)
+    for thread in (0.1, 0.24, 0.52, 0.74, 0.89):
+        cloth[abs(band - thread) < 0.006] = ImageColor.getrgb("#b58553")
+
+    dx, dy = np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)
+    edge = np.minimum(dx, dy)
+    along = np.where(dx > dy, x, y)
+    for inset, color in [
+        (58, "#652736"), (54, "#c87c41"), (50, "#173c43"), (19, "#c87c41"),
+        (16, "#652736"), (10, "#af4930"), (5, "#672637"),
     ]:
-        draw.rectangle((r, r, 1247 - r, 863 - r), fill=color)
+        cloth[edge < inset] = ImageColor.getrgb(color)
+    diamond = abs((along + 0.5) % 48 - 24) * 0.68 + abs(edge - 34.5)
+    for r, color in [(14, "#d48e49"), (11, "#903632"), (7, "#d7af73"), (4, "#235660")]:
+        cloth[diamond < r] = ImageColor.getrgb(color)
 
-    def rosette(x, y, r, color):
-        points = []
-        for i in range(16):
-            a = i * pi / 8
-            d = r * (0.53 if i % 2 else 1)
-            points.append((x + d * cos(a), y + d * sin(a)))
-        draw.polygon(points, fill=color)
-
-    for i in range(2):
-        for x in range(48, 1248, 48):
-            rosette(x, 55 + i * 753, 23, ochre if x % 96 else ivory)
-            rosette(x, 55 + i * 753, 12, wine)
-        for y in range(96, 816, 48):
-            rosette(55 + i * 1137, y, 23, ivory if y % 96 else moss)
-            rosette(55 + i * 1137, y, 12, wine)
-    for x in range(144, 1110, 48):
-        for y in range(144, 727, 48):
-            rosette(x, y, 11, wine)
-            rosette(x, y, 6, ochre)
-    for y in (240, 432, 624):
-        for x in range(240, 1104, 192):
-            dark = ink if (x + y) % 384 else wine
-            for r, color in [(107, wine), (98, ochre), (92, dark), (71, ivory), (62, moss), (48, ink)]:
-                draw.polygon([(x - r, y), (x, y - r), (x + r, y), (x, y + r)], fill=color)
-            rosette(x, y, 44, ochre)
-            rosette(x, y, 28, brick)
-            rosette(x, y, 15, ivory)
-            for dx in (-46, 46):
-                for dy in (-46, 46):
-                    rosette(x + dx, y + dy, 18, ivory)
-                    rosette(x + dx, y + dy, 11, wine)
-    w, h = rug.size
-    wear = noise(w, h, 36, 25) * 0.095 + noise(w, h, w, h) * 0.09 + noise(w, h, 1, h) * 0.04
-    return Image.fromarray((np.asarray(rug) * (1 + wear[:, :, None])).clip(0, 255).astype("uint8"))
+    wear = 0.08 * dye + 0.08 * yarn + 0.04 * warp
+    wear += 0.07 * np.cos(pi * x / 2) + 0.06 * np.cos(pi * (x // 2 + y // 2))
+    return Image.fromarray((cloth * (1 + wear[:, :, None])).clip(0, 255).astype("uint8"))
 
 
 def california():
@@ -298,7 +283,7 @@ def plates():
 
 
 atlas.paste(grain(), (0, 0))
-atlas.paste(kilim(), (8, 552))
+atlas.paste(rug(), (8, 552))
 atlas.paste(california(), (1280, 544))
 atlas.paste(plates(), (8, 1496))
 atlas.save(Path(__file__).resolve().parents[1] / "public/models/finishes.webp", quality=79)
