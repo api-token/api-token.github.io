@@ -38,6 +38,8 @@ import {
 import './editor.css';
 import { openDesigns } from './designs.js';
 import { createFileMenu } from './files.js';
+import { createDesignTools } from './ai/tools.js';
+import { mountDesigner } from './ai/chat.js';
 
 const partName = (p) => parts[p.type]?.name ?? p.cad.codes.at(-1);
 const componentName = (p, i) => {
@@ -1180,6 +1182,8 @@ export function createEditor(scene, invalidate, resize) {
         panel.querySelector('[data-field=' + k + ']').value = p[k];
     }
   });
+  const designBoard = { layout: () => layout, apply: (next, id) => replace(next, id), readings };
+  mountDesigner(designBoard, createDesignTools({ board: designBoard, catalog }));
   simulate();
   return {
     scene: board.scene,
