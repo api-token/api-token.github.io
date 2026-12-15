@@ -48,8 +48,8 @@ const openings = {
   KM100: 23.876,
   'KM100-E02': 23.876,
   KS1: 23.876,
-  'BSH1/M': 25.4,
-  BSH1: 25.4,
+  BS013: 25.4,
+  PBS251: 25.4,
   CPS635R: 11,
   SM1D25: 25,
   'BT610/M': 11,
@@ -121,6 +121,26 @@ export const mounts = Object.assign(Object.create(null), parts, stages, {
     base: '1/4-20',
     center: 15.5,
     diameter: 31.8,
+    sockets: [],
+  },
+  // Neither cube has a hosted model. Each rests in a cube seat of its size,
+  // with the 35.921 mm diagonal splitting plane facing +X.
+  BS013: {
+    kind: 'mount',
+    name: 'Beamsplitter cube, 1″',
+    head: 'splitter',
+    size: 25.4,
+    center: 12.7,
+    diameter: 35.921,
+    sockets: [],
+  },
+  PBS251: {
+    kind: 'mount',
+    name: 'Polarizing beamsplitter cube, 1″',
+    head: 'pbs',
+    size: 25.4,
+    center: 12.7,
+    diameter: 35.921,
     sockets: [],
   },
 });
@@ -305,7 +325,6 @@ export const synthetic = (code) => code.startsWith('head:');
 
 export function mountOptics({ top, opening }) {
   if (!opening || top.part.head) return [];
-  if (top.part.optics) return top.part.optics;
   if (top.part.clearance) return ['mirror'];
   // Keep the illustrated one-inch filters and plates on one-inch seats.
   return opening === openings['LMR1/M'] ? cellOptics : ['lens'];
@@ -366,6 +385,11 @@ export function connection(parent, code, tap, port = 0, turn = 0, taken, inlet =
   )
     return null;
   if (part.sockets?.[0]?.type === 'fork' && parent.kind !== 'breadboard') return null;
+  // A cube rests only in a seat of its own size and turns with the platform.
+  if (part.size || socket.type === 'cubeSeat')
+    return socket.type === 'cubeSeat' && part.size === socket.size
+      ? { locked: true, depth: 0, screw: 'Clamping arm' }
+      : null;
   if (socket.type === 'dovetail') return carrierJoint(parent, socket, part);
   const axial = axialJoint(parent, socket, part, taken, inlet);
   if (axial !== undefined) return axial;
@@ -780,8 +804,7 @@ export function validMount(p) {
       cad.codes.length > 1 &&
       !!opening &&
       inserts.includes(p.type) &&
-      (!top.part.clearance || p.type === 'mirror') &&
-      (!top.part.optics || top.part.optics.includes(p.type))
+      (!top.part.clearance || p.type === 'mirror')
     );
   } catch {
     return false;
@@ -806,7 +829,7 @@ function canUseSavedTap(code) {
   return !builtIn.has(code);
 }
 
-const wrap = (angle) => Number(((((angle % 360) + 540) % 360) - 180).toFixed(6));
+export const wrap = (angle) => Number(((((angle % 360) + 540) % 360) - 180).toFixed(6));
 
 export function attach(base, child, port, parentIndex = base.cad?.codes.length - 1) {
   const a = base.cad;

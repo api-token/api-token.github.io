@@ -54,7 +54,7 @@ test('a bare mount, an empty kit and a mounted optic read differently', () => {
   for (const type of ['detector', 'stop', 'phase'])
     assert.match(byId.get('optic:' + type).description, /Includes a post and holder/, type);
   assert.match(byId.get('optic:iris').description, /Includes a mount, post and holder/);
-  for (const code of ['CPS635R', 'AD11F', 'SM1D25', 'DET36A2', 'BT610/M', 'EO-PM-NR-C1'])
+  for (const code of ['CPS635R', 'AD11F', 'SM1D25', 'DET36A2', 'BT610/M', 'EO-PM-NR-C1', 'BS013'])
     assert.equal(byId.get(code).kind, 'hardware', code);
 });
 
@@ -83,6 +83,27 @@ test('search finds parts by purpose', () => {
   assert.deepEqual(ids('no such part zz'), []);
 });
 
+test('search finds the beamsplitter platform and its cubes by name', () => {
+  assert.equal(byId.get('BSH1/M').name, 'Beamsplitter platform, 1″ cube');
+  assert.equal(byId.get('BS013').name, 'Beamsplitter cube, 1″');
+  assert.equal(byId.get('PBS251').name, 'Polarizing beamsplitter cube, 1″');
+  assert.equal(ids('beamsplitter platform')[0], 'BSH1/M');
+  assert.equal(ids('beamsplitter cube')[0], 'BS013');
+  assert.deepEqual(ids('cube').slice(0, 2), ['BS013', 'BSH1/M']);
+  assert.deepEqual(ids('splitter').slice(0, 2), ['optic:splitter', 'optic:pbs']);
+  assert.deepEqual(ids('pbs').slice(0, 2), ['optic:pbs', 'PBS251']);
+  const all = ids('');
+  assert.equal(all.indexOf('BSH1/M'), all.indexOf('BS013') + 1);
+  for (const [type, code] of [
+    ['splitter', 'BS013'],
+    ['pbs', 'PBS251'],
+  ]) {
+    const { part } = byId.get('optic:' + type);
+    assert.equal(part.type, type);
+    assert.deepEqual(part.cad.codes, ['PH40/M', 'TR30/M', 'BSH1/M', code]);
+  }
+});
+
 test('search matches part numbers exactly, by prefix and by token', () => {
   assert.equal(ids('KM100')[0], 'KM100');
   assert.equal(ids('km100')[0], 'KM100');
@@ -95,7 +116,15 @@ test('search matches part numbers exactly, by prefix and by token', () => {
 test('category filtering keeps counts for every category', () => {
   const { results, counts } = findParts(entries, '', 'optics');
   const loose = results.filter((e) => e.kind === 'hardware').map((e) => e.code);
-  assert.deepEqual(loose.sort(), ['BT610/M', 'CPS635R', 'DET36A2', 'EO-PM-NR-C1', 'SM1D25']);
+  assert.deepEqual(loose.sort(), [
+    'BS013',
+    'BT610/M',
+    'CPS635R',
+    'DET36A2',
+    'EO-PM-NR-C1',
+    'PBS251',
+    'SM1D25',
+  ]);
   assert.equal(results.length, Object.keys(parts).length + 2 + loose.length);
   assert.ok(results.every((e) => e.category === 'optics'));
   assert.equal(counts.all, entries.length);

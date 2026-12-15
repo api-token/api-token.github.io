@@ -12,6 +12,7 @@ import {
   tapAt,
   worldPoint,
   mounts,
+  wrap,
 } from './mounts.js';
 
 export { pitch };
@@ -128,9 +129,9 @@ const stock = {
   // An AD11F or SM1T2 in the LMR1/M thread holds the module or iris on the lens axis.
   laser: { codes: ['PH40/M', 'TR30/M', 'LMR1/M', 'AD11F', 'CPS635R'] },
   iris: { codes: ['PH40/M', 'TR30/M', 'LMR1/M', 'SM1T2', 'SM1D25'] },
-  // 40 mm holder + 30 mm post + 20.955 mm center − 25.857 mm insertion = 65.098 mm.
-  splitter: { codes: ['PH40/M', 'TR30/M', 'BSH1/M'], depth: 25.857 },
-  pbs: { codes: ['PH40/M', 'TR30/M', 'BSH1/M'], depth: 25.857 },
+  // 40 mm holder + 30 mm post + 19.05 mm cube center − 23.952 mm insertion = 65.098 mm.
+  splitter: { codes: ['PH40/M', 'TR30/M', 'BSH1/M', 'BS013'], depth: 23.952 },
+  pbs: { codes: ['PH40/M', 'TR30/M', 'BSH1/M', 'PBS251'], depth: 23.952 },
   // 30 mm holder + 30 mm post + 25 mm axis − 19.902 mm insertion = 65.098 mm.
   detector: { codes: ['PH30/M', 'TR30/M', 'DET36A2'], depth: 19.902 },
   stop: { codes: ['PH30/M', 'TR30/M', 'BT610/M'], depth: 19.902 },
@@ -139,8 +140,8 @@ const stock = {
 };
 
 // Attach each code above the post in turn. The last is the optic itself.
-function build(p, { codes }) {
-  let held = { ...p, type: 'hardware', cad: { codes: codes.slice(0, 2) } };
+function build(p, { codes, ...post }) {
+  let held = { ...p, type: 'hardware', cad: { codes: codes.slice(0, 2), ...post } };
   for (const code of codes.slice(2, -1)) held = attach(held, catalogPart(0, { codes: [code] }));
   return attach(held, { ...p, cad: { codes: codes.slice(-1) } });
 }
@@ -154,9 +155,9 @@ export function mountedOptic(p, centered = false) {
     const cad = { codes: ['PH30/M', 'TR30/M', 'KM100'], depth: 20.302 };
     return { ...p, angle: 180, cad };
   }
-  // A clamped module or threaded iris turns with its mount.
+  // A clamped module or cube, or a threaded iris, turns with its mount.
   if (p.type === 'laser') return build({ ...p, width: 10 }, stock.laser);
-  if (p.type === 'iris') return build(p, stock.iris);
+  if (['iris', 'splitter', 'pbs'].includes(p.type)) return build(p, stock[p.type]);
   const cad = structuredClone(
     stock[p.type] ?? kit(cellOptics.includes(p.type) ? 'LMR1/M' : 'head:' + p.type),
   );
@@ -173,7 +174,8 @@ export function mountedExample(name) {
 
 // Boards saved before the catalog parts drew each optic as a head on its
 // post, at the LMR1/M axis height. The parts that now sit above the stock
-// post take the head's place. The first with an aperture takes its clocking.
+// post take the head's place. The first mount takes its clocking, as its own
+// yaw when it holds the optic, or as a joint turn when the optic clamps into it.
 function replaceHead(p) {
   const { cad } = p;
   const last = Array.isArray(cad?.codes) ? cad.codes.length - 1 : 0;
@@ -189,22 +191,51 @@ function replaceHead(p) {
     const parent = stack(below).items[parentIndex];
     const socket = parent.part.sockets[port];
     const height = seatPosition(parent, { ...socket, y: socket.y + mounts['LMR1/M'].center }).y;
-    const yaw = (cad.turns?.[last - 1] ?? 0) + (cad.yaw ?? 0);
+    const yaw = wrap((cad.turns?.[last - 1] ?? 0) + (cad.yaw ?? 0));
     const [holder, , ...codes] = stock[p.type].codes;
-    const clocked = codes.find((code) => stack({ codes: [code] }).opening);
+    const clocked = codes.find((code) => mounts[code].kind === 'mount');
     let held = { ...p, type: 'hardware', cad: below };
     for (const [i, code] of codes.entries()) {
       const part = { ...catalogPart(0, { codes: [code] }), angle: 0 };
       if (code === clocked && yaw)
-        Object.assign(part, {
-          angle: p.angle + carriageAngle(parent),
-          cad: { codes: [code], yaw },
-        });
+        Object.assign(
+          part,
+          stack({ codes: [code] }).opening
+            ? { angle: p.angle + carriageAngle(parent), cad: { codes: [code], yaw } }
+            : { angle: yaw },
+        );
       held = i ? attach(held, part) : attach(held, part, port, parentIndex);
     }
     const next = { ...p, cad: lift(held.cad, height, holder) };
     if (p.type === 'laser') next.width = Math.min(p.width, held.width);
     return next;
+  } catch {
+    return p;
+  }
+}
+
+// Boards saved before the cubes were separate parts clocked the platform by
+// its own yaw and put the cube center 20.955 mm above its post face. The
+// platform's joint takes the yaw. A splitter gets its cube back, with the
+// post raised to the same beam height.
+function seatCube(p) {
+  const codes = p.cad?.codes;
+  if (!Array.isArray(codes) || !mounts[codes.at(-1)]?.sockets.some((s) => s.type === 'cubeSeat'))
+    return p;
+  try {
+    if (p.type !== 'hardware') {
+      const height = seatPosition(stack(p.cad).items.at(-1), { y: 20.955 }).y;
+      const cube = { ...p, cad: { codes: stock[p.type].codes.slice(-1) } };
+      const held = attach({ ...p, type: 'hardware' }, cube);
+      return { ...held, cad: lift(held.cad, height) };
+    }
+    const { yaw, ...cad } = p.cad;
+    if (!yaw) return p;
+    const last = codes.length - 1;
+    if (!last) return { ...p, angle: wrap(p.angle + yaw), cad };
+    const turns = cad.turns?.slice() ?? Array(last).fill(0);
+    turns[last - 1] = wrap(turns[last - 1] + yaw);
+    return { ...p, cad: { ...cad, turns } };
   } catch {
     return p;
   }
@@ -238,7 +269,7 @@ export function restoreBoard(saved) {
   const migrated = saved.map((p) => {
     if (!p || !Number.isInteger(p.x) || !Number.isInteger(p.y) || (p.type === 'hardware' && !p.cad))
       return null;
-    p = replaceHead(p);
+    p = seatCube(replaceHead(p));
     const cad = p.cad ?? kit(p.type === 'mirror' ? 'KM100' : 'LMR1/M');
     const next = {
       ...(p.type === 'mirror' && { tip: 0, tilt: 0 }),

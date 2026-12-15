@@ -28,6 +28,7 @@ const featured = [
   'KS1',
   'KCB1/M',
   'POLARIS-K1',
+  'BS013',
   'BSH1/M',
 ];
 
@@ -37,7 +38,7 @@ const optics = {
   laser: ['Emits a beam of light.', 'light source red'],
   lens: ['Focuses or spreads a beam.', 'focus optic'],
   mirror: ['Reflects a beam.', 'reflector optic'],
-  splitter: ['Splits a beam into two arms.', 'beamsplitter plate'],
+  splitter: ['Splits a beam into two arms.', 'beamsplitter cube'],
   phase: ['Delays one arm to move the fringes.', 'modulator delay'],
   polarizer: ['Passes one polarization.', 'polariser linear'],
   detector: ['Measures the power that reaches it.', 'sensor photodiode power meter'],
@@ -52,6 +53,8 @@ const purposes = [
   [/laser diode/i, 'Emits a collimated red beam.'],
   [/for Ø11 mm/i, 'Clamps a Ø11 mm laser module in an SM1 thread.'],
   [/beamsplitter platform/i, 'Holds a beamsplitter cube or prism on a post.'],
+  [/polarizing beamsplitter cube/i, 'Splits a beam by polarization.'],
+  [/beamsplitter cube/i, 'Splits a beam into two arms.'],
   [/fixed mirror mount/i, 'Holds a mirror without adjusters.'],
   [/mirror mount|kinematic mount/i, 'Tilts a mirror to steer a beam.'],
   [/lens mount/i, 'Holds a round optic with a retaining ring.'],

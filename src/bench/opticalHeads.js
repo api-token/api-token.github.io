@@ -178,12 +178,15 @@ export function addOpticalHead(group, part, assembly) {
   const pose = aperturePose(part.cad, assembly);
   // The dimensions below are in mm at the reference LMR1/M aperture, or a
   // 25.4 mm cube. Keep electronics near their catalog size even on an oversize
-  // cell, and at catalog size on their own part.
+  // cell, and at catalog size on their own part. A cube is drawn at its own
+  // size, or fills a legacy cell.
   const scale = ['detector', 'phase', 'stop'].includes(type)
     ? top.part.head
       ? 1
       : Math.min(1, top.part.center / 22)
-    : opening / (['splitter', 'pbs'].includes(type) ? 25.4 : 22.9108);
+    : ['splitter', 'pbs'].includes(type)
+      ? (top.part.size ?? opening) / 25.4
+      : opening / 22.9108;
   const seat = top.part.center / scale;
   const offset = new THREE.Vector3(pose.x, pose.height, pose.z);
   const rotation = pose.rotation;
@@ -369,7 +372,7 @@ export function addOpticalHead(group, part, assembly) {
         piece(box, edge, 18 * s, 0, 0, 0.35, 25.4, 0.35);
         piece(box, edge, 0, 0, 18 * s, 0.35, 25.4, 0.35);
       }
-      return false;
+      return !!top.part.head;
     case 'iris': {
       // The SM1D25 model has the housing and rings. Draw the leaves and lever
       // at the set opening, and the whole iris on a lens cell.

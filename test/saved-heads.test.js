@@ -17,7 +17,8 @@ const detectors = (y, extra) => [
   { id: 4, type: 'detector', x: -100, y: y + 150, angle: -90, cad: head('detector', extra) },
 ];
 const source = ['PH40/M', 'TR30/M', 'LMR1/M', 'AD11F', 'CPS635R'];
-const cube = ['PH40/M', 'TR30/M', 'BSH1/M'];
+const platform = ['PH40/M', 'TR30/M', 'BSH1/M'];
+const cube = (code) => [...platform, code];
 // A post that bottoms out in the PH40/M moves to the shorter PH30/M.
 const sensor = ['PH30/M', 'TR30/M', 'DET36A2'];
 const saved = {
@@ -27,7 +28,7 @@ const saved = {
       { id: 2, type: 'splitter', x: -100, y: -100, angle: -45, reflectance: 50, cad: head('splitter', { yaw: 0.3 }) },
       ...detectors(-100),
     ],
-    codes: [source, cube, sensor, sensor],
+    codes: [source, cube('BS013'), sensor, sensor],
     heights: [65.098, 65.098, 65.098, 65.098],
     angles: [0.4, -44.7, 180, -90],
     rays: { 3: 0.5, 4: 0.5 },
@@ -39,7 +40,7 @@ const saved = {
       { id: 2, type: 'pbs', x: -100, y: 0, angle: -45, cad: head('pbs', { depth: 20 }) },
       ...detectors(0, { depth: 20 }),
     ],
-    codes: [source, cube, ['PH40/M', 'TR30/M', 'DET36A2'], ['PH40/M', 'TR30/M', 'DET36A2']],
+    codes: [source, cube('PBS251'), ['PH40/M', 'TR30/M', 'DET36A2'], ['PH40/M', 'TR30/M', 'DET36A2']],
     heights: [72.098, 72.098, 72.098, 72.098],
     angles: [0, -45, 180, -90],
     rays: { 3: 0.5, 4: 0.5 },
@@ -77,7 +78,7 @@ const saved = {
     codes: [
       source,
       ['PH40/M', 'TR30/M', 'LMR1/M', 'SM1T2', 'SM1D25'],
-      cube,
+      cube('BS013'),
       ['PH30/M', 'TR30/M', 'AS4M25E', 'EO-PM-NR-C1'],
       sensor,
       ['PH30/M', 'TR30/M', 'BT610/M'],
@@ -105,6 +106,53 @@ const saved = {
     angles: [0, 0, 0, 180],
     absorbed: 1,
   },
+  // Before the cubes were parts, the platform was the splitter, clocked by its
+  // own yaw with the cube center 20.955 mm above it. An empty one stays hardware.
+  'platform splitter and an empty platform': {
+    layout: [
+      { id: 1, ...laser, x: -300, y: -100, angle: 0, cad: { codes: source, ports: [0, 0, 0, 1] } },
+      {
+        id: 2,
+        type: 'splitter',
+        x: -100,
+        y: -100,
+        angle: -45,
+        reflectance: 50,
+        cad: { codes: ['PH40/M', 'TR30/M', 'BSH1/M'], depth: 25.857, yaw: 0.3 },
+      },
+      { id: 3, type: 'detector', x: 100, y: -100, angle: 180, cad: { codes: sensor, depth: 19.902 } },
+      { id: 4, type: 'detector', x: -100, y: 50, angle: -90, cad: { codes: sensor, depth: 19.902 } },
+      { id: 5, type: 'hardware', x: 200, y: 100, angle: 0, cad: { codes: platform, yaw: 1.5 } },
+    ],
+    codes: [source, cube('BS013'), sensor, sensor, platform],
+    heights: [65.098, 65.098, 65.098, 65.098],
+    angles: [0, -44.7, 180, -90],
+    rays: { 3: 0.5, 4: 0.5 },
+    waves: { 3: 0.4999999366, 4: 0.4999999458 },
+    turns: { 5: [0, 1.5] },
+  },
+  'polarizing platform on a turned stage': {
+    layout: [
+      {
+        id: 1,
+        type: 'pbs',
+        x: -100,
+        y: 0,
+        angle: 0,
+        cad: {
+          codes: ['DTS25/M', 'RP01/M', 'PH40/M', 'TR2', 'BSH1'],
+          travel: [{ z: 2 }, { yaw: 30 }, null, null, null],
+          depths: [null, null, 30, null],
+          turns: [0, 0, 0, 90],
+          yaw: 0.5,
+        },
+      },
+    ],
+    codes: [['DTS25/M', 'RP01/M', 'PH40/M', 'TR2', 'BSH1', 'PBS251']],
+    heights: [117.884],
+    angles: [120.5],
+    faces: [{ x: -100, y: -2 }],
+  },
 };
 
 // Each face moves forward along its normal by its distance ahead of the post:
@@ -124,6 +172,7 @@ test('saved heads reopen as catalog parts on the same beam', () => {
       assert.deepEqual(p.cad.codes, old.codes[i], name);
       const below = cad.codes.length - 1;
       if (cad.travel) assert.deepEqual(p.cad.travel.slice(0, below), cad.travel.slice(0, -1));
+      if (old.turns?.[p.id]) assert.deepEqual(p.cad.turns, old.turns[p.id], name);
     }
     const optics = opticalLayout(layout);
     for (const [i, p] of optics.entries()) {
