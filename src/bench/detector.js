@@ -89,8 +89,7 @@ export function createDetectorViewer({
   let probe = null; // Fractional position [u, v] in the image, so it survives re-framing.
   let tabsKey = '';
   const last = new Map();
-  const offscreen = document.createElement('canvas');
-  let painted = { image: null, scale: null };
+  const rasters = new Map();
 
   root.hidden = true;
   root.setAttribute('role', 'region');
@@ -147,6 +146,7 @@ export function createDetectorViewer({
     meters = next;
     const ids = new Set(meters.map((m) => m.id));
     for (const id of last.keys()) if (!ids.has(id)) last.delete(id);
+    for (const id of rasters.keys()) if (!ids.has(id)) rasters.delete(id);
     for (const m of meters) if (m.image) last.set(m.id, m.image);
     if (focusId != null && ids.has(focusId)) {
       if (currentId !== focusId) probe = null;
@@ -347,23 +347,27 @@ export function createDetectorViewer({
     if (over > 0 && !(small && expanded)) fit(side - over);
   }
 
-  function paint(img) {
-    if (painted.image === img && painted.scale === scale && painted.lockedPeak === lockedPeak)
-      return;
-    painted = { image: img, scale, lockedPeak };
+  function raster(id, img) {
+    const peak = lockedPeak ?? img.peak;
+    const cached = rasters.get(id);
+    if (cached?.image === img && cached.scale === scale && cached.peak === peak) return cached;
+    const offscreen = cached?.canvas ?? document.createElement('canvas');
     const n = img.size;
-    offscreen.width = offscreen.height = n;
+    if (offscreen.width !== n || offscreen.height !== n) offscreen.width = offscreen.height = n;
     const octx = offscreen.getContext('2d');
     const data = octx.createImageData(n, n);
     const rgba = data.data;
     for (let i = 0; i < n * n; i++) {
-      const j = Math.round(255 * level(img.pixels[i], lockedPeak ?? img.peak, scale)) * 3;
+      const j = Math.round(255 * level(img.pixels[i], peak, scale)) * 3;
       rgba[i * 4] = LUT[j];
       rgba[i * 4 + 1] = LUT[j + 1];
       rgba[i * 4 + 2] = LUT[j + 2];
       rgba[i * 4 + 3] = 255;
     }
     octx.putImageData(data, 0, 0);
+    const result = { canvas: offscreen, image: img, scale, peak };
+    rasters.set(id, result);
+    return result;
   }
 
   function draw() {
@@ -377,10 +381,9 @@ export function createDetectorViewer({
     ctx.fillRect(0, 0, size, size);
     if (!img) return;
     if (img.peak > 0) {
-      paint(img);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(offscreen, 0, 0, size, size);
+      ctx.drawImage(raster(m.id, img).canvas, 0, 0, size, size);
     }
     // Detector clear aperture, centred on the detector axis (0, 0).
     const k = size / img.span;
@@ -542,5 +545,5 @@ export function createDetectorViewer({
   if (window.ResizeObserver) new ResizeObserver(() => render()).observe(stage);
   else window.addEventListener('resize', render);
 
-  return update;
+  return { update, raster };
 }

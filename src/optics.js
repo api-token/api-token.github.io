@@ -1,13 +1,5 @@
 import * as THREE from 'three';
 
-const profiles = {
-  Mixed: (x, y, r) =>
-    0.76 * (2 * r - 1) + 0.29 * (x * x - y * y) + 0.44 * (3 * r - 2) * x + 0.58 * x * y + 0.13 * y,
-  Defocus: (x, y, r) => 2 * r - 1,
-  Astigmatism: (x, y) => x * x - y * y,
-  Coma: (x, y, r) => (3 * r - 2) * x,
-};
-
 function display(mesh, width, height) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -19,79 +11,91 @@ function display(mesh, width, height) {
   return canvas.getContext('2d');
 }
 
-function renderFringes(ctx, shape) {
-  const size = ctx.canvas.width;
-  const image = ctx.createImageData(size, size);
-  const pixels = image.data;
-  let seed = 39;
-  for (let j = 0; j < size; j++) {
-    for (let i = 0; i < size; i++) {
-      const x = ((i + 0.5) * 2) / size - 1,
-        y = 1 - ((j + 0.5) * 2) / size;
-      const r = x * x + y * y;
-      if (r > 1) continue;
-      seed = (seed * 16807) % 2147483647;
-      const phase = 2 * Math.PI * 2.8 * profiles[shape](x, y, r);
-      const intensity = (0.53 + 0.47 * Math.cos(phase)) * (1 - 0.35 * r) + (0.07 * seed) / 2147483647;
-      const k = 4 * (j * size + i);
-      pixels[k] = 335 * Math.sqrt(intensity);
-      pixels[k + 1] = 125 * intensity ** 2;
-      pixels[k + 2] = 51 * Math.sqrt(intensity);
-      pixels[k + 3] = 255;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-}
-
-function renderMonitor(ctx, shape, disc) {
-  ctx.fillStyle = '#0b1822';
+function renderMonitor(ctx, meter, raster) {
+  ctx.fillStyle = '#050608';
   ctx.fillRect(0, 0, 768, 432);
+  if (!meter) return;
+  const { label, image, failed } = meter;
   ctx.fillStyle = '#cceafa';
-  ctx.font = '22px monospace';
-  ctx.fillText('01   /   ' + shape.toUpperCase(), 27, 42);
-  ctx.fillText('SIMULATION   /   X PROFILE', 397, 42);
+  ctx.font = 'bold 25px monospace';
+  ctx.fillText(label + '   /   IRRADIANCE', 28, 44);
+  if (!image) {
+    ctx.fillText(failed ? 'UNAVAILABLE' : 'CALCULATING', 434, 44);
+    return;
+  }
+  ctx.fillText('X PROFILE', 434, 44);
+  if (raster) ctx.drawImage(raster.canvas, 28, 72, 330, 330);
+  else ctx.fillText('NO LIGHT', 132, 245);
+
+  ctx.fillStyle = '#244153';
   for (let i = 0; i <= 10; i++) {
-    ctx.fillStyle = '#244153';
-    ctx.fillRect(390 + i * 33, 72, 1, 330);
-    ctx.fillRect(390, 72 + i * 33, 330, 1);
+    ctx.fillRect(434 + i * 30, 72, 1, 330);
+    ctx.fillRect(434, 72 + i * 33, 300, 1);
   }
-  ctx.drawImage(disc, 28, 72, 330, 330);
-  for (let i = -10; i <= 10; i++) {
-    ctx.strokeStyle = i === 0 ? '#ff634c' : '#7eb6ce';
-    ctx.lineWidth = i === 0 ? 5 : 1.5;
-    ctx.beginPath();
-    const y = i / 11;
-    for (let col = -165; col <= 165; col++) {
-      const x = col / 165;
-      const r = x * x + y * y;
-      if (r <= 1) ctx.lineTo(555 + col, 237 - 92 * profiles[shape](x, y, r));
-    }
-    ctx.stroke();
+  ctx.fillStyle = '#aac9db';
+  ctx.font = '18px monospace';
+  ctx.fillText('100%', 380, 84);
+  ctx.fillText('0%', 402, 402);
+  ctx.fillStyle = ctx.strokeStyle = '#ffb24f';
+  ctx.fillRect(13, 235, 15, 4);
+  ctx.fillRect(358, 235, 15, 4);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  const { pixels, size, peak } = image;
+  const start = Math.floor(size / 2) * size;
+  for (let col = 0; col < size; col++) {
+    const level = peak > 0 ? pixels[start + col] / peak : 0;
+    ctx.lineTo(434 + (300 * (col + 0.5)) / size, 402 - 330 * level);
   }
+  ctx.stroke();
 }
 
-export function installOptics(room, button, invalidate) {
+export function installOptics(room, button, editor, invalidate, mobile) {
   const screen = room.getObjectByName('Readout');
   const disc = room.getObjectByName('Fringes');
-  const image = display(disc, 512, 512);
-  image.canvas.setAttribute('aria-hidden', 'true');
-  button.prepend(image.canvas);
+  const size = mobile ? 256 : 512;
+  const face = display(disc, size, size);
+  face.textAlign = 'center';
+  face.font = `bold ${size / 16}px monospace`;
+  face.canvas.setAttribute('aria-hidden', 'true');
+  button.prepend(face.canvas);
   const monitor = display(screen, 768, 432);
-  const shapes = Object.keys(profiles);
-  let index = 0;
-  function draw() {
-    const shape = shapes[index];
-    renderFringes(image, shape);
-    renderMonitor(monitor, shape, image.canvas);
+  let selectedId;
+  let drawn = {};
+
+  function update(advance = false) {
+    const meters = editor.detectors;
+    const index = meters.findIndex((m) => m.id === selectedId);
+    const meter = meters[advance ? index + 1 : index] ?? meters[0];
+    selectedId = meter?.id;
+    const { label, image, failed } = meter ?? {};
+    const raster = image?.peak > 0 ? editor.detectorRaster(meter.id, image) : null;
+    button.disabled = meters.length < 2;
+    button.title = button.disabled ? '' : 'Next detector (Space)';
+    if (
+      drawn.label === label &&
+      drawn.raster === raster &&
+      drawn.image === image &&
+      drawn.failed === failed
+    ) return;
+    drawn = { label, raster, image, failed };
+    button.querySelector('output').value = label || 'None';
+    face.fillStyle = '#050608';
+    face.fillRect(0, 0, size, size);
+    if (raster) face.drawImage(raster.canvas, 0, 0, size, size);
+    if (label) {
+      face.fillStyle = '#cceafa';
+      face.fillText(label, size / 2, size * 0.14);
+    }
+    renderMonitor(monitor, meter, raster);
     disc.material.map.needsUpdate = screen.material.map.needsUpdate = true;
-    button.querySelector('output').value = shape;
-    invalidate();
   }
   function cycle() {
-    index = (index + 1) % shapes.length;
-    draw();
+    if (button.disabled) return;
+    update(true);
+    invalidate();
   }
-  draw();
   button.onclick = cycle;
   window.addEventListener('keydown', (e) => {
     if (
@@ -104,7 +108,10 @@ export function installOptics(room, button, invalidate) {
       cycle();
     }
   });
-  return (hit) => {
-    if (hit === disc) cycle();
+  return {
+    update,
+    tap(hit) {
+      if (hit === disc || hit === screen) cycle();
+    },
   };
 }
