@@ -32,7 +32,7 @@ test('accessories snap onto compatible posts and restore as mechanical parts', (
       if (!allowed) continue;
       const { top, center } = stack(assembly.cad);
       assert.equal(top.y, mounts[post].length, code);
-      const optic = profile.optics || profile.head;
+      const optic = profile.head;
       assert.equal(center, optic ? top.y + profile.center : null, code);
       assert.equal(validMount({ type: 'lens', cad: assembly.cad }), false, code);
       assert.deepEqual(restoreBoard([assembly]), [assembly], code);

@@ -83,10 +83,12 @@ test('the catalog laser and cubes stay on the 65.098 mm row and feed both arms',
   ]);
   for (const type of ['laser', 'splitter', 'pbs'])
     check(stack(mounted(1, type, 0, 0).cad).center, 65.098);
-  for (const type of ['splitter', 'pbs']) {
+  for (const [type, code] of [
+    ['splitter', 'BS013'],
+    ['pbs', 'PBS251'],
+  ]) {
     const cube = mounted(2, type, 0, 0, -45);
-    assert.deepEqual(cube.cad.codes, ['PH40/M', 'TR30/M', 'BSH1/M']);
-    assert.deepEqual(mountOptics(stack(cube.cad)), ['splitter', 'pbs']);
+    assert.deepEqual(cube.cad.codes, ['PH40/M', 'TR30/M', 'BSH1/M', code]);
     const layout = [
       { ...mounted(1, 'laser', -200, 0), axis: 45 },
       cube,
@@ -131,12 +133,38 @@ test('each catalog optic stands alone, takes its stock post and leaves it when r
   }
 });
 
-test('an empty beamsplitter platform takes either cube and nothing else', () => {
-  const empty = makePart(1, 'hardware', 0, 0, { cad: kit('BSH1/M') });
+test('a BSH1/M platform is hardware until a matching cube clamps into its seat', () => {
+  const part = (code) => catalogPart(0, { codes: [code] });
+  const post = (...codes) =>
+    makePart(1, 'hardware', 0, 0, { cad: { codes: ['PH40/M', 'TR30/M', ...codes] } });
+  const empty = post('BSH1/M');
+  assert.equal(part('BSH1/M').type, 'hardware');
   assert.ok(validLayout([empty]));
-  for (const type of Object.keys(parts)) {
-    const fits = validLayout([{ ...makePart(1, type, 0, 0), cad: empty.cad }]);
-    assert.equal(fits, ['splitter', 'pbs'].includes(type), type);
+  for (const type of Object.keys(parts))
+    assert.equal(validLayout([{ ...makePart(1, type, 0, 0), cad: empty.cad }]), false, type);
+  for (const code of ['TR30/M', 'LMR1/M', 'KM100', 'BSH1/M', 'CPS635R'])
+    assert.equal(attach(empty, part(code)), null, code);
+  for (const base of [post(), post('LMR1/M'), post('LMR1/M', 'AD11F'), post('KM100')])
+    assert.equal(attach(base, part('BS013')), null, base.cad.codes.at(-1));
+  for (const [code, type] of [
+    ['BS013', 'splitter'],
+    ['PBS251', 'pbs'],
+  ]) {
+    assert.equal(part(code).type, type);
+    const cube = attach(empty, part(code));
+    assert.equal(cube.type, type);
+    assert.deepEqual(cube.cad.codes, ['PH40/M', 'TR30/M', 'BSH1/M', code]);
+    assert.ok(validLayout([cube]), code);
+    assert.deepEqual(restoreBoard(JSON.parse(JSON.stringify([cube]))), [cube]);
+    // The cube sits in the pocket 6.35 mm above the post, and the seat holds one cube.
+    check(stack(cube.cad).center, stack(empty.cad).top.y + 19.05);
+    assert.equal(attach(cube, part('BS013')), null);
+    // Removing the cube leaves the platform. Removing the platform takes the cube.
+    const bare = splitComponent(cube, 3).remaining;
+    assert.deepEqual([bare.type, bare.cad], ['hardware', empty.cad]);
+    assert.deepEqual(attach(bare, part(code)), cube);
+    const holder = splitComponent(cube, 2).remaining;
+    assert.deepEqual([holder.type, holder.cad.codes], ['hardware', ['PH40/M', 'TR30/M']]);
   }
 });
 

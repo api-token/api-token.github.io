@@ -35,7 +35,7 @@ for (const [code, part] of Object.entries(mounts)) {
     (part.kind === 'carrier' && !part.cage)
   )
     illustrated.set(code, part);
-  if (part.optics)
+  if (/^BSH1(?:\/M)?$/.test(code))
     illustrated.set(code, { ...part, kind: 'cubePlatform', width: 38.1, height: 8.255 });
   if (/^BA[12](?:\/M)?$/.test(code)) illustrated.set(code, { ...part, kind: 'slotted' });
   if (code === 'MB1015/M' || code === 'MB4') illustrated.set(code, { ...part, kind: 'board' });
@@ -136,8 +136,8 @@ illustrated.set('BT610/M', {
   length: 107.29,
   opening: 11,
 });
-// Neither has a hosted model. The optical head drawing is the part.
-for (const code of ['DET36A2', 'EO-PM-NR-C1'])
+// None has a hosted model. The optical head drawing is the part.
+for (const code of ['DET36A2', 'EO-PM-NR-C1', 'BS013', 'PBS251'])
   illustrated.set(code, { ...mounts[code], kind: 'head' });
 
 export function benchCatalog() {

@@ -140,17 +140,19 @@ tapped('DLM1/M', 'Dual rotation mount', [0, -25, 0]);
 for (const code of ['K10CR1', 'K10CR2'])
   pair(code, 'Motorized rotation mount', [0, 40, 1.5], undefined, [180, 0, 0]);
 
-// Use the central tapped hole, not either of the platform counterbores.
-pair('BSH1', 'Beamsplitter platform', [0, -4.1275, 0]);
-// A 25.4 mm cube sits on the 8.255 mm platform over the tap. Its faces are
-// square to the platform, at 45° to the splitting plane normal (+X). The
-// diagonal plane is 35.921 mm wide.
+// Use the central tapped hole, not either of the platform counterbores. The
+// clamping arm holds a 1″ cube against the pocket floor, 6.35 mm above the
+// post and centered over the tap. The pocket is turned 45° so the diagonal
+// splitting plane of a seated cube faces +X.
+pair('BSH1', 'Beamsplitter platform, 1″ cube', [0, -4.1275, 0], undefined, [0, -45, 0]);
 for (const code of ['BSH1', 'BSH1/M'])
-  Object.assign(accessoryMounts[code], {
-    center: 20.955,
-    diameter: 35.921,
-    optics: ['splitter', 'pbs'],
-    rotationXYZ: [0, -45, 0],
+  accessoryMounts[code].sockets.push({
+    type: 'cubeSeat',
+    size: 25.4,
+    x: 0,
+    y: 6.35,
+    z: 0,
+    label: 'Top · 1″ cube clamp',
   });
 pair('BSH2', 'Beamsplitter platform', [0, -5.715, 0]);
 tapped('BSH20/M', 'Beamsplitter platform', [0, -4.1275, 3.302]);

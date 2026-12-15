@@ -54,7 +54,7 @@ test('a bare mount, an empty kit and a mounted optic read differently', () => {
   for (const type of ['detector', 'stop', 'phase'])
     assert.match(byId.get('optic:' + type).description, /Includes a post and holder/, type);
   assert.match(byId.get('optic:iris').description, /Includes a mount, post and holder/);
-  for (const code of ['CPS635R', 'AD11F', 'SM1D25', 'DET36A2', 'BT610/M', 'EO-PM-NR-C1'])
+  for (const code of ['CPS635R', 'AD11F', 'SM1D25', 'DET36A2', 'BT610/M', 'EO-PM-NR-C1', 'BS013'])
     assert.equal(byId.get(code).kind, 'hardware', code);
 });
 
@@ -95,7 +95,15 @@ test('search matches part numbers exactly, by prefix and by token', () => {
 test('category filtering keeps counts for every category', () => {
   const { results, counts } = findParts(entries, '', 'optics');
   const loose = results.filter((e) => e.kind === 'hardware').map((e) => e.code);
-  assert.deepEqual(loose.sort(), ['BT610/M', 'CPS635R', 'DET36A2', 'EO-PM-NR-C1', 'SM1D25']);
+  assert.deepEqual(loose.sort(), [
+    'BS013',
+    'BT610/M',
+    'CPS635R',
+    'DET36A2',
+    'EO-PM-NR-C1',
+    'PBS251',
+    'SM1D25',
+  ]);
   assert.equal(results.length, Object.keys(parts).length + 2 + loose.length);
   assert.ok(results.every((e) => e.category === 'optics'));
   assert.equal(counts.all, entries.length);

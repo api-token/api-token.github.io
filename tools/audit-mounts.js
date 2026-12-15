@@ -100,6 +100,7 @@ export function checkMount(code, part, info, contacts = []) {
     !part.pillarOnly &&
     !(part.platformOnly && reviewed.get(code)?.placement === 'platform') &&
     !part.pedestal &&
+    !part.size &&
     !pattern &&
     !part.cage &&
     !(kind === 'riser' && /^(AV[12456]|BMF[14])(\/M)?$/.test(code)) &&
