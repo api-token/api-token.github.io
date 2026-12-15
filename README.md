@@ -162,7 +162,7 @@ To reduce local transfer and decompression costs, run `node tools/step/boards.js
 
 Choose **Walk lab** or open `/#lab` directly to enter the observatory at twilight. Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
 
-Tap the optical table or press B to edit the experiment. The rear display is a separate wavefront study. Tap the round display, use the **Wavefront** button or press Space while the lab has focus to cycle through four patterns and their horizontal profiles.
+Tap the optical table or press B to edit the experiment. Both desk screens show the selected detector image using the workbench’s color scale. The monitor plots irradiance across its center row as a fraction of the image peak. Tap either screen, use **Detector** or press Space to cycle through the detectors on the board. The screens go dark when the board has no detectors.
 
 ## Run locally
 
@@ -177,7 +177,7 @@ Run `npm test` to check the optical laws, example readings and layout constraint
 
 ## Edit the room
 
-Open [the editable scene](artwork/observatory.blend) in Blender 5.2 to inspect the room, lights and entry camera. The sky and surface textures are packed into the file. The live wavefront screens, movable parts and rays come from Three.js.
+Open [the editable scene](artwork/observatory.blend) in Blender 5.2 to inspect the room, lights and entry camera. The sky and surface textures are packed into the file. The live detector screens, movable parts and rays come from Three.js.
 
 To change the web model, edit `tools/observatory.py`. The script builds the room in meters, bakes lighting into a texture for the architecture and vertex colors for furnishings, and exports the display UVs, lamp positions and collision boxes. Run it at the repository root. The optional `BLEND_FILE` saves a copy before materials are combined for the web.
 

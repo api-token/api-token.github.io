@@ -106,14 +106,12 @@ async function loadLab(scene, renderer, reflections, mobile, invalidate) {
   shell.material = walls;
   furnishings.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   scene.add(room);
-  const tap = installOptics(room, document.querySelector('#mode'), invalidate);
   lightRoom(scene, renderer, reflections);
   addChandelierDetails(scene, shell.userData.glows);
   addLampGlow(scene, shell.userData.glows);
   const updateSteam = addSteam(scene, shell.userData.steam, mobile.matches);
   return {
     room,
-    tap,
     table: shell.userData.table,
     bounds: shell.userData.obstacles,
     updateLandscape: (camera) => landscape?.(camera),
@@ -138,6 +136,8 @@ function start() {
     status.textContent = 'Opening observatory…';
     try {
       lab = await loadLab(scene, renderer, supportsReflections(), mobile, invalidate);
+      const mode = document.querySelector('#mode');
+      lab.optics = installOptics(lab.room, mode, editor, invalidate, mobile.matches);
       invalidate();
     } catch (error) {
       showError('The lab could not open.', error);
@@ -211,13 +211,13 @@ function start() {
   const input = createInput(canvas, document.querySelector('#stick'), (clientX, clientY) => {
     if (!help.hidden) return helpButton.click();
     if (!lab) return;
-    const { room, table: [xMin, zMin, xMax, zMax], tap } = lab;
+    const { room, table: [xMin, zMin, xMax, zMax], optics } = lab;
     ray.setFromCamera({ x: (clientX / innerWidth) * 2 - 1, y: 1 - (clientY / innerHeight) * 2 }, camera);
     const hit = ray.intersectObjects([room, editor.group]).find((hit) => hit.object.isMesh);
     if (!hit) return;
     const { x, y, z } = hit.point;
     if (x >= xMin && x <= xMax && z >= zMin && z <= zMax && y >= 0.75 && y <= 1.55) editor.enter();
-    else tap(hit.object);
+    else optics.tap(hit.object);
   });
   function blocked(x, z) {
     const { bounds } = lab;
@@ -254,6 +254,7 @@ function start() {
       if (!requested) openLab();
       return;
     }
+    if (dirty) lab.optics.update();
     const idle = !dirty && !forward && !right && !dx && !dy && !turn;
     const animating = !document.hidden && !reducedMotion.matches;
     const rippling = animating && advanceLake?.(dt);

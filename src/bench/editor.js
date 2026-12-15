@@ -129,7 +129,7 @@ export function createEditor(scene, invalidate, resize) {
 
   const files = createFileMenu(designs, () => layout, (next) => {
     history.length = 0;
-    viewer([]);
+    viewer.update([]);
     $('undo').disabled = true;
     preview = null;
     layout = next;
@@ -397,7 +397,8 @@ export function createEditor(scene, invalidate, resize) {
     const input = laserPower();
     const status = fieldStatus();
     for (const meter of detectors) meter.warning = status;
-    viewer(waveError ? [] : detectors);
+    if (!active()) invalidate();
+    viewer.update(waveError ? [] : detectors);
     $('readings').innerHTML =
       '<h3>Detectors</h3>' +
       (detectors.length
@@ -739,7 +740,7 @@ export function createEditor(scene, invalidate, resize) {
     if (button) {
       const id = +button.dataset.id;
       select(id);
-      if (!waveError) viewer(detectors, id);
+      if (!waveError) viewer.update(detectors, id);
     }
   };
 
@@ -1205,5 +1206,12 @@ export function createEditor(scene, invalidate, resize) {
     fitCamera,
     enter: () => toggle(true),
     group: board.group,
+    get detectors() {
+      if (!preview && !waveError && !field.pending) return detectors;
+      return detectors
+        .filter((m) => !m.preview)
+        .map(({ id, label }) => ({ id, label, image: null, failed: waveError }));
+    },
+    detectorRaster: viewer.raster,
   };
 }
