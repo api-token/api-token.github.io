@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { DoubleSide, Raycaster, Vector3 } from 'three';
+import { DoubleSide, Group, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { deckBounds } from '../src/bench/mounts.js';
+import { addChandelierDetails } from '../src/chandelier.js';
 
 const file = await readFile(new URL('../public/models/observatory.glb', import.meta.url));
 const { scene } = await new GLTFLoader().parseAsync(
@@ -11,6 +12,30 @@ const { scene } = await new GLTFLoader().parseAsync(
   '',
 );
 const shell = scene.getObjectByName('Architecture');
+
+test('the chandelier arms and shades align with the seven globes above the table', () => {
+  const fittings = new Group();
+  const { glows } = shell.userData;
+  addChandelierDetails(fittings, glows);
+  fittings.updateMatrixWorld();
+  let shades = 0;
+  for (let i = 0; i < glows.length; i += 4) {
+    const [x, y, z, radius] = glows.slice(i, i + 4);
+    const start = new Vector3(x + 0.45 * radius, y + 1.3 * radius, z);
+    const ray = new Raycaster(start, new Vector3(0, -1, 0), 0, 0.6 * radius);
+    const shaded = ray.intersectObject(fittings).length > 0;
+    const distance = Math.hypot(x, z);
+    assert.equal(shaded, distance < 2, `lamp at ${x}, ${y}, ${z}`);
+    if (!shaded) continue;
+    shades++;
+    if (distance > 0) {
+      const aboveArm = new Vector3(0.75 * x, 4.1, 0.75 * z);
+      const arm = new Raycaster(aboveArm, new Vector3(0, -1, 0), 0, 0.5);
+      assert.ok(arm.intersectObject(fittings).length, `missing arm at ${x}, ${z}`);
+    }
+  }
+  assert.equal(shades, 7);
+});
 
 test('only glass spans the opening of the mounted eyepiece and the three spares', () => {
   // Probe through each lens, including any coincident faces behind the first hit.
