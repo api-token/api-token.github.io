@@ -539,7 +539,8 @@ export function createDetectorViewer({
     expanded = !expanded;
     render();
   });
-  new ResizeObserver(() => render()).observe(stage);
+  if (window.ResizeObserver) new ResizeObserver(() => render()).observe(stage);
+  else window.addEventListener('resize', render);
 
   return update;
 }

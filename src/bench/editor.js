@@ -266,26 +266,33 @@ export function createEditor(scene, invalidate, resize) {
 
   // readings() callers waiting for the wave field to finish its pending jobs.
   const waiting = new Set();
+  function fieldError(error) {
+    console.error('Detector worker failed.', error);
+    worker?.terminate();
+    worker = null;
+    clearTimeout(staleTimer);
+    waveError = true;
+    detectorReadings();
+    field.fail(dispatched);
+    releaseWaiting();
+  }
+
   const field = createFieldScheduler({
     dispatch({ id, parts, limits, size }) {
-      if (!worker) {
-        worker = new Worker(new URL('./field.worker.js', import.meta.url), { type: 'module' });
-        worker.onmessage = ({ data }) => {
-          field.setFullInteractive(data.backend === 'webgpu');
-          if (data.type !== 'ready') field.complete(data.id, data);
-        };
-        worker.onerror = () => {
-          worker.terminate();
-          worker = null;
-          clearTimeout(staleTimer);
-          waveError = true;
-          detectorReadings();
-          field.fail(dispatched);
-          releaseWaiting();
-        };
-      }
       dispatched = id;
-      worker.postMessage({ id, parts, limits, size });
+      try {
+        if (!worker) {
+          worker = new Worker(new URL('./field.worker.js', import.meta.url), { type: 'module' });
+          worker.onmessage = ({ data }) => {
+            field.setFullInteractive(data.backend === 'webgpu');
+            if (data.type !== 'ready') field.complete(data.id, data);
+          };
+          worker.onerror = fieldError;
+        }
+        worker.postMessage({ id, parts, limits, size });
+      } catch (error) {
+        fieldError(error);
+      }
     },
     onResult(data, job) {
       waveResult = data;
@@ -1183,8 +1190,13 @@ export function createEditor(scene, invalidate, resize) {
         panel.querySelector('[data-field=' + k + ']').value = p[k];
     }
   });
-  const designBoard = { layout: () => layout, apply: (next, id) => replace(next, id), readings };
-  mountDesigner(designBoard, createDesignTools({ board: designBoard, catalog }));
+  try {
+    const designBoard = { layout: () => layout, apply: (next, id) => replace(next, id), readings };
+    mountDesigner(designBoard, createDesignTools({ board: designBoard, catalog }));
+  } catch (error) {
+    console.error('AI designer failed to start.', error);
+    $('designer').textContent = 'AI designer unavailable. ' + error.message;
+  }
   simulate();
   return {
     scene: board.scene,

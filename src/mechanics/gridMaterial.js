@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 export function gridMaterial({ pitch, radius, top }) {
   const material = new THREE.MeshStandardMaterial({
+    name: 'TapGrid',
     color: 0x8c96a0,
     metalness: 0.68,
     roughness: 0.38,

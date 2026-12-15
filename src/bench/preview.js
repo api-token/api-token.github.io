@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createWebGLRenderer } from '../rendering.js';
 import { softboxes } from '../softboxes.js';
 import { assemblyGroup } from './model.js';
 import { synthetic } from './mounts.js';
@@ -56,9 +57,9 @@ function assemblyObject(part, models) {
 
 // A single WebGL context draws the interactive view and the small stills in the list.
 function createRenderer(canvas) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const { renderer, draw: render, supportsReflections } = createWebGLRenderer(document.createElement('canvas'), true);
   const scene = new THREE.Scene();
-  scene.environment = softboxes();
+  if (supportsReflections()) scene.environment = softboxes();
   const key = new THREE.DirectionalLight(0xfff5e8, 2.7);
   key.position.set(3, 5, 4);
   const rim = new THREE.DirectionalLight(0xb7dcff, 3);
@@ -107,7 +108,7 @@ function createRenderer(canvas) {
       renderer.setSize(Math.max(width, buffer.width), Math.max(height, buffer.height), false);
     renderer.setViewport(0, 0, width, height);
     try {
-      renderer.render(scene, view);
+      render(scene, view);
     } finally {
       scene.remove(object, ...markers);
     }
@@ -135,7 +136,8 @@ function createRenderer(canvas) {
     redraw();
   }
   resize();
-  new ResizeObserver(resize).observe(canvas);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+  else window.addEventListener('resize', resize);
   $('resetPreview').onclick = fit;
   return {
     mark(holes) {
@@ -162,7 +164,7 @@ export function createPreview(models, onSelect) {
   const subjects = new WeakMap();
   const components = new Map();
   let renderer, selected, active, job, timer;
-  const visible = new IntersectionObserver(
+  const visible = window.IntersectionObserver && new IntersectionObserver(
     (entries) => {
       for (const { target, isIntersecting } of entries) {
         if (isIntersecting && target.isConnected) shown.add(target);
@@ -186,7 +188,7 @@ export function createPreview(models, onSelect) {
   }
   function clear() {
     release();
-    visible.disconnect();
+    visible?.disconnect();
     shown.clear();
   }
   function close() {
@@ -252,7 +254,7 @@ export function createPreview(models, onSelect) {
         object = model && hardwareMesh(model.fitted ?? model);
       }
       if (controller.signal.aborted) return;
-      visible.unobserve(target);
+      visible?.unobserve(target);
       if (!object) {
         target.hidden = true;
         if (button) {
@@ -278,7 +280,7 @@ export function createPreview(models, onSelect) {
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        visible.unobserve(target);
+        visible?.unobserve(target);
         target.hidden = true;
         if (button) status.textContent = 'Preview unavailable. ' + error.message;
       }
@@ -289,8 +291,8 @@ export function createPreview(models, onSelect) {
         $('partsDialog').open &&
         !target.hidden
       ) {
-        visible.unobserve(target);
-        visible.observe(target);
+        visible?.unobserve(target);
+        visible?.observe(target);
       }
       if (model && model !== active && model !== models.get(code)) model.geometry.dispose();
       if (job === controller) {
@@ -313,7 +315,7 @@ export function createPreview(models, onSelect) {
     mark: (holes) => renderer?.mark(holes),
     watch(target, entry) {
       subjects.set(target, entry);
-      visible.observe(target);
+      visible?.observe(target);
     },
     take(code) {
       if (active?.info.code === code) {

@@ -70,10 +70,13 @@ const far = 4;
 
 // Soft steam over the coffee at [x, y, z] (surface centre) with the cup's inner radius r.
 // One camera-facing quad composites every wisp in its shader: one draw call, one layer of overdraw.
-export function addSteam(scene, [x, y, z, r], lite) {
+export function addSteam(scene, coordinates, lite) {
+  if (!coordinates) return () => {};
+  const [x, y, z, r] = coordinates;
   const height = 0.34;
   const geometry = new THREE.PlaneGeometry(r * 2.6, height).translate(0, height / 2, 0);
   const material = new THREE.ShaderMaterial({
+    name: 'Steam',
     defines: { WISPS: lite ? 2 : 3, OCTAVES: lite ? 3 : 4 },
     uniforms: {
       time: { value: 7 },
@@ -98,7 +101,7 @@ export function addSteam(scene, [x, y, z, r], lite) {
   const projection = new THREE.Matrix4();
   const advance = (dt) => {
     material.uniforms.time.value += dt;
-    return true;
+    return material.visible;
   };
 
   return (camera) => {
