@@ -26,8 +26,8 @@ export function createWebGLRenderer(canvas, alpha = false) {
   const context = webglContext(canvas, alpha);
   const renderer = new THREE.WebGLRenderer({ canvas, context, alpha });
   const failed = new Set();
-  let reflections = renderer.extensions.has('EXT_color_buffer_float') &&
-    renderer.extensions.has('OES_texture_float_linear');
+  let reflections =
+    renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
   renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
     const shader = renderer.info.programs.find((p) => p.program === program);
     const name = shader?.name || shader?.type || 'unknown';
