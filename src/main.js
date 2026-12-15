@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createInput } from './input.js';
 import { installOptics } from './optics.js';
 import { installLandscape } from './landscape.js';
+import { addSteam } from './steam.js';
 import './style.css';
 import { connectLibrary } from './mechanics/library.js';
 import { createMechanics } from './mechanics/workspace.js';
@@ -89,6 +90,8 @@ async function start() {
   const updateLandscape = installLandscape(scene, sky, textures, invalidate);
   lightRoom(scene, renderer);
   addLampGlow(scene, shell.userData.glows);
+  const mobile = matchMedia('(max-width: 810px), (any-pointer: coarse)');
+  const updateSteam = addSteam(scene, shell.userData.steam, mobile.matches);
 
   const camera = new THREE.PerspectiveCamera(64, 1, 0.03, 150);
   camera.rotation.order = 'YXZ';
@@ -174,8 +177,7 @@ async function start() {
     return false;
   }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const mobile = matchMedia('(max-width: 810px), (any-pointer: coarse)');
-  let advanceLake;
+  let advanceLake, advanceSteam;
   let lakeFrameTime = 0;
   let previous = 0;
   renderer.setAnimationLoop((now) => {
@@ -193,9 +195,11 @@ async function start() {
       return;
     }
     const idle = !dirty && !forward && !right && !dx && !dy && !turn;
-    const rippling = !document.hidden && !reducedMotion.matches && advanceLake?.(dt);
+    const animating = !document.hidden && !reducedMotion.matches;
+    const rippling = animating && advanceLake?.(dt);
+    const steaming = animating && advanceSteam?.(dt);
     if (idle) {
-      if (!rippling) return;
+      if (!rippling && !steaming) return;
       const interval = 1000 / (mobile.matches ? 30 : 60);
       const nextFrame = lakeFrameTime + interval;
       const dueBy = now + 1;
@@ -216,6 +220,7 @@ async function start() {
       if (!blocked(x, p.z)) p.x = x;
       if (!blocked(p.x, z)) p.z = z;
       advanceLake = updateLandscape(camera);
+      advanceSteam = updateSteam(camera);
     }
     renderer.render(scene, camera);
   });

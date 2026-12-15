@@ -875,6 +875,16 @@ export function attach(base, child, port, parentIndex = base.cad?.codes.length -
   return validMount(next) ? next : null;
 }
 
+export function attachDroppingSupport(base, child, port, parentIndex) {
+  const { items } = stack(child.cad);
+  for (let i = 0; i < items.length; i++) {
+    const upper = i ? { ...child, cad: subset(child.cad, items.slice(i)) } : child;
+    const next = attach(base, upper, port, parentIndex);
+    if (next) return next;
+  }
+  return null;
+}
+
 function subset(cad, group) {
   const next = { codes: group.map((item) => item.code) };
   if (!group.length) return next;

@@ -6,7 +6,7 @@ Ryan Brown’s portfolio opens on a 3D optical breadboard. Place optics anywhere
 
 A new bench starts empty. The B60120L Nexus board has 48 × 24 M6 mounting holes on a 25 mm pitch. The public site loads the [parts catalog](https://models.apitoken.dev/v1/catalog.json) automatically and fetches individual viewer models as needed. If the catalog is unavailable, you can still use the illustrated board and common hardware. The bench uses movable illustrations for supported stages and kinematic mounts because the imported mesh is rigid.
 
-Open **Add part** and search for **mirror** or **lens**. Choose the mounted optic and tap a free hole. A mirror comes in a **KM100** kinematic mount and a lens in an **LMR1/M** lens mount. Both include a post and holder. You can also place an empty mount and install an optic later.
+Open **Add part** and search for **mirror** or **lens**. Choose the mounted optic and tap a free hole. A mirror comes in a **KM100** kinematic mount and a lens in an **LMR1/M** lens mount. Both include a post and holder. To use a post that is already on the board, tap the post instead of a hole. The optic goes on that post without the extra post and holder. You can also place an empty mount and install an optic later.
 
 Place a **Laser** to the left of a **Detector** on the same row to measure a 1 mW beam. Select the laser barrel to change power, wavelength, beam width or polarization. Setting power to zero switches off the beam. A new mirror on that row faces the laser and sends the beam back. Its reflecting face is about 16 mm ahead of the post, so check alignment when you rotate it.
 

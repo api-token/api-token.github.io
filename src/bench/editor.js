@@ -25,6 +25,7 @@ import { createCatalog } from './catalog.js';
 import { icon } from './partIcons.js';
 import {
   attach,
+  attachDroppingSupport,
   splitComponent,
   stack,
   seatPosition,
@@ -101,6 +102,8 @@ export function createEditor(scene, invalidate, resize) {
   const inferable = (p) =>
     !!p && p.cad.codes.length === 1 && !tapAt(p.cad, 0) && p.cad.face === undefined;
   const nextId = () => Math.max(0, ...layout.map((p) => p.id)) + 1;
+  const attachOrDropSupport = (base, child, port, index) =>
+    (placing ? attachDroppingSupport : attach)(base, child, port, index);
 
   const catalog = createCatalog(
     models,
@@ -428,7 +431,7 @@ export function createEditor(scene, invalidate, resize) {
       placing.angle = angle;
       showTargets(placing);
       if (join?.next) {
-        join.next = attach(join.base, placing, join.port, join.parentIndex);
+        join.next = attachOrDropSupport(join.base, placing, join.port, join.parentIndex);
         board.highlight(placing, !!join.next, join.seat);
         if (join.next) board.previewJoint(join, placing.id);
         invalidate();
@@ -546,8 +549,8 @@ export function createEditor(scene, invalidate, resize) {
     clearHover();
     clearPreview();
     join = null;
-    showTargets(part);
     placing = part;
+    showTargets(part);
     allowLoose = !!part && looseOnly(part.cad);
     drag = null;
     catalog.sync(placing ? [...layout, placing] : layout);
@@ -718,7 +721,7 @@ export function createEditor(scene, invalidate, resize) {
         for (const parent of stack(base.cad).items) {
           for (const [port, socket] of (parent.part?.sockets ?? []).entries()) {
             if (parent.used.has(socket)) continue;
-            const next = attach(base, child, port, parent.index);
+            const next = attachOrDropSupport(base, child, port, parent.index);
             if (!next) continue;
             const assembly = stack(next.cad).items;
             const { pair } = assembly[base.cad.codes.length];
@@ -756,7 +759,7 @@ export function createEditor(scene, invalidate, resize) {
       if (distance > (base ? 22 : 9) * scale) continue;
       if (!best || distance < best.distance) best = { ...target, distance };
     }
-    const next = best && attach(best.base, p, best.port, best.parentIndex);
+    const next = best && attachOrDropSupport(best.base, p, best.port, best.parentIndex);
     if (next) return { ...best, next };
     if (!base) return null;
     return {
