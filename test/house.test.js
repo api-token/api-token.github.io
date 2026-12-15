@@ -111,6 +111,22 @@ test('swing and pocket doors wait for the walker, including with reduced motion'
   assert.equal(face(-10.2, 0.65, -12.5, 1.2), null);
 });
 
+test('the walk to the record player follows the curved side of the grand piano', async () => {
+  const { walk, enter } = fixture();
+  await enter();
+  // Approach from the lab doors and walk along the face of the music cabinet.
+  for (let x = 1.8; x <= 4.6; x += 0.05) {
+    for (let z = 7.05; z <= 7.9; z += 0.05) {
+      assert.ok(!walk.blocked(x, z), 'blocked aisle at ' + [x, z]);
+    }
+  }
+  assert.ok(!walk.blocked(3.4, 8), 'space in the bend opposite the turntable');
+  assert.ok(walk.blocked(3.4, 6.9), 'music cabinet');
+  assert.ok(walk.blocked(2.8, 8), 'rounded tail');
+  assert.ok(walk.blocked(3.4, 8.2), 'curved rim');
+  assert.ok(walk.blocked(4.9, 8.8), 'keyboard');
+});
+
 test('the house has continuous walkable routes through every room and back to the lab', async () => {
   const { face, step, walk, room, enter } = fixture();
   await enter();
@@ -143,7 +159,8 @@ test('the house has continuous walkable routes through every room and back to th
     queue.push([u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]);
   }
   for (const [name, x, z] of [
-    ['lab threshold', 0, 6], ['great room', 0, 8], ['lake seat', 0, 18], ['lake windows', -2.8, 18.85],
+    ['lab threshold', 0, 6], ['great room', 0, 8], ['record player', 3.4, 7.65],
+    ['lake seat', 0, 18], ['lake windows', -2.8, 18.85],
     ['covered porch', -20.5, 7.47], ['gallery center', -13.43, 8.13], ['gallery turn', -11.4, 8],
     ['entrance', -18.2, 7.5], ['dining passage', -6, 17.3],
     ['dining', -7.1, 16.2], ['kitchen', -15.6, 11.3], ['hall', -11.4, 3.62],

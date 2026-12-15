@@ -56,7 +56,9 @@ if stage not in ("shell", "mass", "finished"):
 
 def place(item):
     name, _, _, _, w, d, h = item
-    obstacle(0, 0, w, d)
+    # The finished grand supplies its own bounds along the bent rim.
+    if stage == "mass" or name != "Grand piano":
+        obstacle(0, 0, w, d)
     if stage == "mass":
         mat = pine if "chair" in name or "bed" in name or name == "Sofa" else reed if h > 2 else walnut
         block(mat, (0, 0, h / 2), (w, d, h))
