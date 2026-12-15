@@ -1,13 +1,17 @@
+import 'core-js/modules/es.object.has-own.js';
 import { simulateWaves } from '../waves.js';
 import { createGpuWaveSolver } from '../gpuWaves.js';
 
 let solver;
 createGpuWaveSolver()
+  .catch((error) => {
+    console.warn('WebGPU initialization failed. Using the CPU.', error);
+    return null;
+  })
   .then((gpu) => {
     solver = gpu;
     self.postMessage({ type: 'ready', backend: solver ? 'webgpu' : 'cpu' });
-  })
-  .catch((error) => console.warn('WebGPU initialization failed. Using the CPU.', error));
+  });
 
 async function solve(parts, limits, size) {
   if (solver) {

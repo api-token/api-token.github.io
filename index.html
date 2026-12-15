@@ -6,6 +6,17 @@
     <meta name="theme-color" content="#090b10" />
     <title>Ryan Brown · Optical Observatory</title>
     <link rel="icon" href="/mark.svg" />
+    <script>
+      window.addEventListener('error', (event) => {
+        if (event.target.tagName !== 'SCRIPT') return;
+        console.error('Could not load the observatory script.', event.target.src);
+        const failed = () => {
+          document.getElementById('status').textContent = 'The observatory script failed to load. Reload to try again.';
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', failed);
+        else failed();
+      }, true);
+    </script>
   </head>
   <body>
     <main>

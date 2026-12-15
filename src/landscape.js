@@ -246,6 +246,7 @@ function groundMaterial(soil, detail, contact) {
   // Restrict the pine litter to the high ground beside the lab. The entire
   // shoreline uses neutral stone grain, including the shadows under trees.
   return new THREE.ShaderMaterial({
+    name: 'Landscape',
     vertexColors: true,
     uniforms: {
       soil: { value: soil },
@@ -287,6 +288,7 @@ function lake(sky, detail, geometry) {
   // Ripple the reflected view direction in world space. Only the distant
   // skyline is sampled, so the water needs no render target or second pass.
   const material = new THREE.ShaderMaterial({
+    name: 'Landscape',
     uniforms: { sky: { value: sky }, detail: { value: detail }, time: { value: 0 } },
     vertexShader: `
       varying vec3 world;
@@ -350,6 +352,7 @@ function lakeBreeze(water) {
   };
 
   function advance(dt) {
+    if (!water.material.visible) return false;
     if (visible === null && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
       visible = gl.getQueryParameter(query, gl.QUERY_RESULT);
     }
@@ -378,6 +381,7 @@ function rocks(stones, detail, shore = false) {
   }
   geometry.computeVertexNormals();
   const material = new THREE.ShaderMaterial({
+    name: 'Landscape',
     uniforms: { detail: { value: detail } },
     vertexShader: `
       varying vec3 world;
@@ -449,6 +453,7 @@ function scatterCobbles(vertices, random) {
 
 function forest(group, bough, grove, trees, random) {
   const material = new THREE.MeshBasicMaterial({
+    name: 'Landscape',
     map: grove,
     alphaTest: 0.21,
     alphaToCoverage: true,
@@ -495,6 +500,7 @@ function forest(group, bough, grove, trees, random) {
 
 function createLandscape(sky, [bough, detail, grove, soil]) {
   const group = new THREE.Group();
+  group.name = 'Landscape';
   group.renderOrder = 1;
   bough.colorSpace = grove.colorSpace = THREE.SRGBColorSpace;
   soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
@@ -542,10 +548,10 @@ export function installLandscape(scene, sky, textures, invalidate) {
     if (started) return landscape?.resetLakeVisibility();
     started = true;
     Promise.all([
-      textures.loadAsync('/models/bough.webp'),
-      textures.loadAsync('/models/scree.webp'),
-      textures.loadAsync('/models/grove.webp'),
-      textures.loadAsync('/models/ground.webp'),
+      textures.loadAsync('bough.webp'),
+      textures.loadAsync('scree.webp'),
+      textures.loadAsync('grove.webp'),
+      textures.loadAsync('ground.webp'),
     ])
       .then((maps) => {
         landscape = createLandscape(sky, maps);

@@ -76,6 +76,7 @@ export function addSteam(scene, coordinates, lite) {
   const height = 0.34;
   const geometry = new THREE.PlaneGeometry(r * 2.6, height).translate(0, height / 2, 0);
   const material = new THREE.ShaderMaterial({
+    name: 'Steam',
     defines: { WISPS: lite ? 2 : 3, OCTAVES: lite ? 3 : 4 },
     uniforms: {
       time: { value: 7 },
@@ -100,7 +101,7 @@ export function addSteam(scene, coordinates, lite) {
   const projection = new THREE.Matrix4();
   const advance = (dt) => {
     material.uniforms.time.value += dt;
-    return true;
+    return material.visible;
   };
 
   return (camera) => {

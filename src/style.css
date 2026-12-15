@@ -91,6 +91,10 @@ header span {
 }
 #status {
   inset: 45% 12% auto;
+  z-index: 5;
+  background: #090b10e6;
+  padding: 12px;
+  overflow-wrap: anywhere;
   text-align: center;
 }
 .tools {

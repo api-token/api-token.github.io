@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { softboxes } from '../softboxes.js';
 import { customPart } from '../mechanics/cad.js';
 import { gridMaterial } from '../mechanics/gridMaterial.js';
 import { matchesModel } from './mountingPoints.js';
@@ -176,7 +175,6 @@ export function createBoard(room, models) {
   key.shadow.normalBias = 0.001;
   scene.add(deck, key, new THREE.HemisphereLight(0xe4efff, 0x5c6377, 1.4));
   function edit(open) {
-    if (open && !scene.environment) scene.environment = softboxes();
     (open ? scene : room).add(group);
   }
 

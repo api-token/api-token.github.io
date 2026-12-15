@@ -1,3 +1,9 @@
+import 'core-js/modules/es.array.at.js';
+import 'core-js/modules/es.object.has-own.js';
+import 'core-js/modules/es.string.match-all.js';
+import 'core-js/modules/es.string.replace-all.js';
+import { createWebGLRenderer } from './rendering.js';
+import { softboxes } from './softboxes.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createInput } from './input.js';
@@ -15,12 +21,13 @@ const status = document.querySelector('#status');
 const help = document.querySelector('#help');
 const helpButton = document.querySelector('#helpButton');
 
-function lightRoom(scene, renderer) {
+function lightRoom(scene, renderer, reflections) {
   const ceiling = new THREE.DirectionalLight(0xffd4a1, 1.7);
   ceiling.position.set(-3, 6, 2);
   const skyLight = new THREE.DirectionalLight(0x88adff, 0.92);
   skyLight.position.set(4, 3, -6);
   scene.add(ceiling, skyLight, new THREE.HemisphereLight(0xffeed7, 0x855345, 1));
+  if (!reflections) return;
   const reflection = new THREE.WebGLCubeRenderTarget(128);
   const probe = new THREE.CubeCamera(0.08, 150, reflection);
   probe.position.set(-0.4, 1.85, 0.6);
@@ -54,46 +61,88 @@ function addLampGlow(scene, bulbs) {
   }
 }
 
-async function start() {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  const textures = new THREE.TextureLoader();
-  const [{ scene: room }, light, finishes, sky] = await Promise.all([
-    new GLTFLoader().loadAsync('/models/observatory.glb'),
-    textures.loadAsync('/models/architecture.webp'),
-    textures.loadAsync('/models/finishes.webp'),
-    textures.loadAsync('/models/twilight.webp'),
-  ]);
-  const scene = new THREE.Scene();
-  sky.colorSpace = THREE.SRGBColorSpace;
-  for (const map of [light, finishes]) {
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.flipY = false;
-    map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+function showError(stage, error) {
+  console.error(stage, error);
+  status.textContent = stage + ' ' + (error.message || String(error));
+  status.hidden = false;
+}
+
+async function loadLab(scene, renderer, reflections, mobile, invalidate) {
+  const base = import.meta.env.BASE_URL + 'models/';
+  const textures = new THREE.TextureLoader().setPath(base);
+  const walls = new THREE.MeshBasicMaterial({ lightMapIntensity: Math.PI * 0.86 });
+  function texture(file, apply) {
+    textures.loadAsync(file).then((map) => {
+      map.colorSpace = THREE.SRGBColorSpace;
+      apply(map);
+      invalidate();
+    }).catch((error) => console.warn('Could not use ' + file, error));
   }
   // UV0 holds the Cycles bake. UV1 keeps wood grain, prints and textiles sharp.
-  finishes.channel = 1;
+  function wallMap(file, slot, channel) {
+    texture(file, (map) => {
+      map.flipY = false;
+      map.channel = channel;
+      map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      walls[slot] = map;
+      walls.needsUpdate = true;
+    });
+  }
+  wallMap('architecture.webp', 'lightMap', 0);
+  wallMap('finishes.webp', 'map', 1);
+  let landscape;
+  texture('twilight.webp', (sky) => {
+    landscape = installLandscape(scene, sky, textures, invalidate);
+  });
+  const { scene: room } = await new GLTFLoader().loadAsync(base + 'observatory.glb').catch((error) => {
+    const detail = error.response ? 'HTTP ' + error.response.status : error.message;
+    throw new Error('Could not load observatory.glb. ' + detail, { cause: error });
+  });
   const shell = room.getObjectByName('Architecture');
-  shell.material = new THREE.MeshBasicMaterial({
-    map: finishes,
-    lightMap: light,
-    lightMapIntensity: Math.PI * 0.86,
-  });
-  room.getObjectByName('Furnishings').material = new THREE.MeshBasicMaterial({
-    vertexColors: true,
-    side: THREE.DoubleSide,
-  });
+  const furnishings = room.getObjectByName('Furnishings');
+  if (!shell?.userData.table || !shell.userData.obstacles || !furnishings)
+    throw new Error('The room model observatory.glb is missing its layout. Reload to get the latest model.');
+  shell.material = walls;
+  furnishings.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   scene.add(room);
+  const tap = installOptics(room, document.querySelector('#mode'), invalidate);
+  lightRoom(scene, renderer, reflections);
+  addChandelierDetails(scene, shell.userData.glows);
+  addLampGlow(scene, shell.userData.glows);
+  const updateSteam = addSteam(scene, shell.userData.steam, mobile.matches);
+  return {
+    room,
+    tap,
+    table: shell.userData.table,
+    bounds: shell.userData.obstacles,
+    updateLandscape: (camera) => landscape?.(camera),
+    updateSteam,
+  };
+}
+
+function start() {
+  const { renderer, draw, supportsReflections } = createWebGLRenderer(canvas);
+  const scene = new THREE.Scene();
+  const gl = renderer.getContext();
+  const limit = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+  const mobile = matchMedia('(max-width: 810px), (any-pointer: coarse)');
   let dirty = true;
   const invalidate = () => {
     dirty = true;
   };
-  const tap = installOptics(room, document.querySelector('#mode'), invalidate);
-  const updateLandscape = installLandscape(scene, sky, textures, invalidate);
-  lightRoom(scene, renderer);
-  addChandelierDetails(scene, shell.userData.glows);
-  addLampGlow(scene, shell.userData.glows);
-  const mobile = matchMedia('(max-width: 810px), (any-pointer: coarse)');
-  const updateSteam = addSteam(scene, shell.userData.steam, mobile.matches);
+  let lab;
+  let requested = false;
+  async function openLab() {
+    requested = true;
+    status.textContent = 'Opening observatory…';
+    try {
+      lab = await loadLab(scene, renderer, supportsReflections(), mobile, invalidate);
+      invalidate();
+    } catch (error) {
+      showError('The lab could not open.', error);
+      status.hidden = editor.active();
+    }
+  }
 
   const camera = new THREE.PerspectiveCamera(64, 1, 0.03, 150);
   camera.rotation.order = 'YXZ';
@@ -104,7 +153,9 @@ async function start() {
   function resize() {
     invalidate();
     const editing = editor.active();
-    renderer.shadowMap.enabled = editing || mechanics.active();
+    const workspace = editing ? editor : mechanics.active() ? mechanics : null;
+    renderer.shadowMap.enabled = !!workspace;
+    if (workspace && supportsReflections()) workspace.scene.environment ??= softboxes();
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const { left, top, width, height } = mechanics.active()
       ? fixture.getBoundingClientRect()
@@ -112,7 +163,7 @@ async function start() {
         ? stage.getBoundingClientRect()
         : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     Object.assign(canvas.style, { left: left + 'px', top: top + 'px' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6, limit / Math.max(width, height)));
     renderer.setSize(width, height);
     if (mechanics.active()) return mechanics.resize(width, height);
     if (editing) return editor.fitCamera(width, height);
@@ -130,18 +181,20 @@ async function start() {
     document.body.classList.toggle('editing', open);
     resize();
   }
-  new ResizeObserver(() => {
-    if (mechanics.active()) resize();
-  }).observe(fixture);
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (mechanics.active()) resize();
+    }).observe(fixture);
+    new ResizeObserver(() => {
+      if (editor.active()) resize();
+    }).observe(stage);
+  }
   document.getElementById('rigBench').onclick = () => {
     hardware(false);
     editor.enter();
   };
   reset();
   window.addEventListener('resize', resize);
-  new ResizeObserver(() => {
-    if (editor.active()) resize();
-  }).observe(stage);
   document.querySelector('#reset').onclick = reset;
   helpButton.onclick = () => {
     help.hidden = !help.hidden;
@@ -153,10 +206,11 @@ async function start() {
     if (e.key === 'Escape' && !help.hidden) helpButton.click();
   });
 
-  const [xMin, zMin, xMax, zMax] = shell.userData.table;
   const ray = new THREE.Raycaster();
   const input = createInput(canvas, document.querySelector('#stick'), (clientX, clientY) => {
     if (!help.hidden) return helpButton.click();
+    if (!lab) return;
+    const { room, table: [xMin, zMin, xMax, zMax], tap } = lab;
     ray.setFromCamera({ x: (clientX / innerWidth) * 2 - 1, y: 1 - (clientY / innerHeight) * 2 }, camera);
     const hit = ray.intersectObjects([room, editor.group]).find((hit) => hit.object.isMesh);
     if (!hit) return;
@@ -164,8 +218,8 @@ async function start() {
     if (x >= xMin && x <= xMax && z >= zMin && z <= zMax && y >= 0.75 && y <= 1.55) editor.enter();
     else tap(hit.object);
   });
-  const bounds = shell.userData.obstacles;
   function blocked(x, z) {
+    const { bounds } = lab;
     const radius = 0.25;
     for (let i = 0; i < bounds.length; i += 4) {
       if (
@@ -182,18 +236,21 @@ async function start() {
   let advanceLake, advanceSteam;
   let lakeFrameTime = 0;
   let previous = 0;
-  renderer.setAnimationLoop((now) => {
+  function frame(now) {
     const dt = Math.min(0.06, (now - previous) / 1000);
     previous = now;
     const { forward, right, dx, dy, turn } = input();
-    if (mechanics.active()) {
-      if (dirty) renderer.render(mechanics.scene, mechanics.camera);
+    if (mechanics.active() || editor.active()) {
+      const workspace = mechanics.active() ? mechanics : editor;
+      if (!dirty) return;
+      draw(workspace.scene, workspace.camera);
+      status.hidden = true;
       dirty = false;
       return;
     }
-    if (editor.active()) {
-      if (dirty) renderer.render(editor.scene, editor.camera);
-      dirty = false;
+    if (!lab) {
+      if (status.hidden) status.hidden = false;
+      if (!requested) openLab();
       return;
     }
     const idle = !dirty && !forward && !right && !dx && !dy && !turn;
@@ -221,21 +278,39 @@ async function start() {
       const z = p.z - speed * (forward * cos + right * sin);
       if (!blocked(x, p.z)) p.x = x;
       if (!blocked(p.x, z)) p.z = z;
-      advanceLake = updateLandscape(camera);
-      advanceSteam = updateSteam(camera);
+      advanceLake = lab.updateLandscape(camera);
+      advanceSteam = lab.updateSteam(camera);
     }
-    renderer.render(scene, camera);
-  });
+    draw(scene, camera);
+    if (!status.hidden) status.hidden = true;
+  }
   connectLibrary();
-  status.hidden = true;
   if (location.hash === '#lab') {
     document.querySelector('#hud').hidden = false;
     resize();
   } else if (location.hash === '#hardware' || document.getElementById('local-models')) hardware(true);
   else editor.enter();
+
+  canvas.addEventListener('webglcontextlost', () => {
+    showError('Rendering paused.', new Error('The browser lost the WebGL 2 context. Waiting for it to recover.'));
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    status.textContent = 'Opening observatory…';
+    resize();
+  });
+  renderer.setAnimationLoop((now) => {
+    if (gl.isContextLost()) return;
+    try {
+      frame(now);
+    } catch (error) {
+      renderer.setAnimationLoop(null);
+      showError('Rendering failed.', error);
+    }
+  });
 }
 
-start().catch((error) => {
-  console.error(error);
-  status.textContent = 'The lab couldn’t load. Check your connection and enable WebGL 2, then reload.';
-});
+try {
+  start();
+} catch (error) {
+  showError('The observatory could not start.', error);
+}

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { softboxes } from '../softboxes.js';
 import { parts, threads, starter, joint, place, detach } from './joints.js';
 import { makePart, screwFor } from './models.js';
 import { catalog, library, readModel } from './library.js';
@@ -518,7 +517,6 @@ export function createMechanics(invalidate) {
     camera.aspect = w / h;
     if (!ready) {
       ready = true;
-      scene.environment = softboxes();
       focus(selected, port);
       if (catalog.size) installModels();
     }
