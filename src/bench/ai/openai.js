@@ -81,6 +81,14 @@ export async function* parseSSE(body) {
   yield* line('');
 }
 
+const tokenUsage = (usage) => ({
+  input: usage.input_tokens ?? 0,
+  cached: usage.input_tokens_details?.cached_tokens ?? 0,
+  output: usage.output_tokens ?? 0,
+  reasoning: usage.output_tokens_details?.reasoning_tokens ?? 0,
+  total: usage.total_tokens ?? (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0),
+});
+
 /** Turns a Responses API event stream into provider events. Throws on a failed response. */
 export async function* responseEvents(body) {
   for await (const { event, data } of parseSSE(body)) {
@@ -94,6 +102,8 @@ export async function* responseEvents(body) {
     const type = payload.type ?? event;
     if (type === 'response.output_text.delta') yield { type: 'text', delta: payload.delta };
     else if (type === 'response.output_item.done') yield { type: 'item', item: payload.item };
+    else if (type === 'response.completed' && payload.response?.usage)
+      yield { type: 'usage', usage: tokenUsage(payload.response.usage) };
     else if (type === 'error')
       throw new Error(
         'OpenAI error: ' + (payload.message ?? payload.error?.message ?? 'unknown error'),
@@ -152,6 +162,7 @@ export function createOpenAIProvider({
   const saved = settings(storage);
   let key = saved.get(KEY);
   let listed = null;
+  let cacheKey = null;
 
   async function request(path, init = {}, token = key) {
     let response;
@@ -187,7 +198,7 @@ export function createOpenAIProvider({
       saved.set(KEY, token);
     },
     signOut() {
-      key = listed = null;
+      key = listed = cacheKey = null;
       saved.remove(KEY);
     },
     async models() {
@@ -201,6 +212,7 @@ export function createOpenAIProvider({
     },
     chooseModel: (model) => saved.set(MODEL, model),
     async *stream({ model, instructions, input, tools, signal }) {
+      cacheKey ??= 'observatory-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
       const response = await request('/responses', {
         method: 'POST',
         signal,
@@ -211,6 +223,7 @@ export function createOpenAIProvider({
           tools,
           stream: true,
           store: false,
+          prompt_cache_key: cacheKey,
           // Older chat models have no reasoning to carry between requests.
           ...(!/^gpt-4/.test(model) && { include: ['reasoning.encrypted_content'] }),
         }),

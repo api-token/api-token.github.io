@@ -68,6 +68,22 @@ test('responseEvents yields text deltas and finished items', async () => {
   assert.deepEqual(events[3].item, call);
 });
 
+test('responseEvents reports token usage when the response completes', async () => {
+  const usage = {
+    input_tokens: 2400,
+    input_tokens_details: { cached_tokens: 1920 },
+    output_tokens: 180,
+    output_tokens_details: { reasoning_tokens: 64 },
+    total_tokens: 2580,
+  };
+  const body = sse([{ type: 'response.completed', response: { id: 'resp_1', usage } }]);
+  const [event] = await collect(responseEvents(stream(body)));
+  assert.deepEqual(event, {
+    type: 'usage',
+    usage: { input: 2400, cached: 1920, output: 180, reasoning: 64, total: 2580 },
+  });
+});
+
 test('responseEvents throws readable errors for error and failed events', async () => {
   const error = sse([{ type: 'error', code: 'server_error', message: 'Something broke' }]);
   await assert.rejects(collect(responseEvents(stream(error))), /OpenAI error: Something broke/);
@@ -187,6 +203,29 @@ test('stream posts a stateless streaming request and yields its events', async (
     name: 'read_design',
     arguments: '{}',
   });
+});
+
+test('every request of a session shares one prompt cache key until sign out', async () => {
+  const { fetch, requests } = fakeFetch({
+    '/v1/models': modelList,
+    '/v1/responses': () =>
+      new Response(stream(canned), { headers: { 'Content-Type': 'text/event-stream' } }),
+  });
+  const provider = createOpenAIProvider({ fetch, storage: fakeStorage() });
+  await provider.signIn('sk-one');
+  const request = { model: 'gpt-5', instructions: '', input: [], tools: [] };
+  await collect(provider.stream(request));
+  await collect(provider.stream(request));
+  provider.signOut();
+  await provider.signIn('sk-two');
+  await collect(provider.stream(request));
+  const keys = requests
+    .filter((r) => r.url.endsWith('/responses'))
+    .map((r) => r.body.prompt_cache_key);
+  assert.equal(keys.length, 3);
+  assert.equal(keys[0], keys[1]);
+  assert.notEqual(keys[1], keys[2]);
+  assert.ok(keys.every((key) => typeof key === 'string' && key.length > 0 && key.length <= 64));
 });
 
 test('broken storage does not stop the provider', async () => {

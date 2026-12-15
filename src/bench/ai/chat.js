@@ -4,6 +4,12 @@ import { createOpenAIProvider } from './openai.js';
 
 const $ = (id) => document.getElementById(id);
 const UNDO_HINT = 'Undo, or Ctrl+Z on the board, steps back one AI edit at a time.';
+const USAGE_KEYS = ['requests', 'input', 'cached', 'output', 'reasoning', 'total'];
+const count = (n) => n.toLocaleString('en-US');
+const usageText = (u) =>
+  `${count(u.requests)} ${u.requests === 1 ? 'request' : 'requests'} · ${count(u.input)} in` +
+  (u.cached ? ` (${count(u.cached)} cached)` : '') +
+  ` · ${count(u.output)} out`;
 
 function element(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -127,6 +133,7 @@ export function mountDesigner(board, tools, provider = createOpenAIProvider()) {
     model.add(new Option('Loading models…', ''));
     const forget = element('button', { type: 'button', textContent: 'Forget key' });
     const log = element('div', { className: 'aiLog', role: 'log' });
+    const sessionUsage = Object.fromEntries(USAGE_KEYS.map((key) => [key, 0]));
     const input = element('textarea', {
       rows: 2,
       placeholder: 'Describe a setup…',
@@ -263,6 +270,21 @@ export function mountDesigner(board, tools, provider = createOpenAIProvider()) {
       running = null;
       send.textContent = 'Send';
       model.disabled = forget.disabled = false;
+      if (result.usage) {
+        for (const key of USAGE_KEYS) sessionUsage[key] += result.usage[key];
+        add(
+          element('p', {
+            className: 'aiUsage',
+            textContent: usageText(result.usage),
+            title: 'This session: ' + usageText(sessionUsage),
+          }),
+        );
+        console.info('[AI designer]', {
+          model: model.value,
+          turn: result.usage,
+          session: { ...sessionUsage },
+        });
+      }
       if (result.status === 'error') problem(result.error, turn);
       else if (result.status === 'stopped') note('Stopped.');
       else if (result.status === 'limit')

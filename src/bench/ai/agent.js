@@ -20,34 +20,32 @@ import { limits, pitch } from '../layout.js';
  *   input: object[],
  *   tools: object[],
  *   signal?: AbortSignal,
- * }) => AsyncIterable<{type: 'text', delta: string} | {type: 'item', item: object}>} stream
- *   Yields text deltas as they arrive and each output item once it is complete.
+ * }) => AsyncIterable<
+ *   {type: 'text', delta: string} | {type: 'item', item: object} | {type: 'usage', usage: Usage}
+ * >} stream
+ *   Yields text deltas as they arrive, each output item once it is complete, and
+ *   the request's token usage at the end.
  *   Throws a readable Error on failure, or the AbortError when signal aborts.
  */
 
+/**
+ * @typedef {{input: number, cached: number, output: number, reasoning: number, total: number}} Usage
+ */
+
 export const MAX_ROUNDS = 30;
+export const BEAM_HEIGHT = 65.1;
+const MAX_OUTPUT_CHARS = 12000;
+const RECENT_TURNS = 2;
 const x = [pitch - limits.x, limits.x].join(' to ');
 const y = [pitch - limits.y, limits.y].join(' to ');
 
-export const instructions = `You design optical layouts on a virtual optical breadboard and build them with tools.
-
-The board
-- Coordinates are in mm: +x is right and +y is up (toward the back of the board). Every assembly bolts to an M6 hole on a ${pitch} mm grid, so base x and y are multiples of ${pitch}: x runs ${x} and y runs ${y}.
-- The board holds at most 48 assemblies. An assembly is a stack of components listed bottom first; a component's index is its position in that list.
-- Angles are whole degrees counterclockwise from +x and set an optic's surface normal. A laser emits along its normal. A detector or mirror must face the incoming beam. A mirror's normal bisects the reversed incoming direction and the outgoing direction: a beam travelling +y turns to +x off a mirror at -45°. A beam splitter at -45° splits a beam travelling +x into +x and +y. A detector at 180° faces a beam travelling +x.
-- Beams travel parallel to the board at the laser's height. An optic acts on a beam only where the beam crosses its clear aperture.
-- An optic's face can sit off its base hole: a kinematic mirror mount holds the mirror about 16 mm in front of its post. Align beams with the optic face position that read_design reports, not with the base hole.
-
-How to work
-1. Call read_design to see what is already on the board.
-2. Call search_parts to find entry ids. Mounted optics come complete with a post and holder.
-3. Use place_part on free holes, or mount_part to add a component to a bare hardware assembly. Use set_property for settings such as laser power, focal length or reflection.
-4. Call read_design again. Follow the chief ray: each segment names the part it ends at, and stops means the beam ended there. Check incident_mW on each optic and the detector readings.
-5. Fix problems with move_part, rotate_part, set_property or remove_part, then read again.
-
-Never say a design works until read_design shows the beam reaching where it should and the detectors reading the power you expect. When a tool returns an error, follow its advice instead of repeating the call. Keep the user's existing parts unless they ask for changes.
-
-Reply in short plain text without Markdown. Say what you built and what the readings show.`;
+export const instructions = `You build optical layouts on a virtual breadboard with tools.
+- +x is right, +y is up. Parts bolt to holes on a ${pitch} mm grid: x ${x}, y ${y}, at most 48.
+- Angles are whole degrees counterclockwise from +x and set the optic normal. A laser emits along its normal; mirrors and detectors face the incoming beam. A mirror normal bisects the reversed incoming and the outgoing beam: a beam going +y turns to +x off a mirror at -45°. A splitter at -45° splits a beam going +x into +x and +y. A detector at 180° faces a beam going +x.
+- Beams run level at the laser height (${BEAM_HEIGHT} mm unless h differs) and act only inside an optic’s clear aperture.
+- A face can sit off its base hole: a mirror face is about 16 mm ahead of its post. Align beams to face [x, y, normal], not to at [x, y, angle].
+Work: read_design, search_parts, build, then read_design and follow chief_ray. Batch independent calls. Never say a design works until the detector readings show the expected power. On a tool error, follow its advice. Keep the user's parts unless asked.
+Reply briefly in plain text without Markdown: what you built and what the readings show.`;
 
 export const toolSpecs = (tools) =>
   Object.entries(tools).map(([name, tool]) => ({
@@ -79,6 +77,56 @@ async function run(tools, call) {
   }
 }
 
+const isUser = (item) => item.type === 'message' && item.role === 'user';
+
+function logLine(name, output) {
+  let result;
+  try {
+    result = JSON.parse(output);
+  } catch {
+    result = { ok: false, error: String(output) };
+  }
+  if (result?.ok === false) return `${name} failed: ${String(result.error ?? '').slice(0, 160)}`;
+  const ids = Array.isArray(result?.results) && ': ' + result.results.map((r) => r.id).join(', ');
+  return `${name}: ${result?.summary ?? 'done'}${ids || ''}`;
+}
+
+/**
+ * The input a request sends for history. The current turn goes verbatim, so
+ * each round extends the last request and hits the prompt cache. Completed
+ * turns keep their messages and lose their reasoning. In the last
+ * RECENT_TURNS, the tool calls fold into one note of one line per call.
+ */
+export function compactHistory(history) {
+  const starts = history.flatMap((item, i) => (isUser(item) ? [i] : []));
+  const current = starts.at(-1) ?? 0;
+  const recent = starts.at(-1 - RECENT_TURNS) ?? 0;
+  const names = new Map();
+  const input = [];
+  let note = null;
+  history.forEach((item, i) => {
+    if (i >= current) {
+      input.push(
+        item.type === 'function_call_output' && item.output.length > MAX_OUTPUT_CHARS
+          ? { ...item, output: item.output.slice(0, MAX_OUTPUT_CHARS) + '…' }
+          : item,
+      );
+    } else if (item.type === 'message') {
+      note = null;
+      input.push(item);
+    } else if (i >= recent && item.type === 'function_call') {
+      names.set(item.call_id, item.name);
+    } else if (i >= recent && item.type === 'function_call_output') {
+      if (!note) {
+        note = { type: 'input_text', text: 'Tool results:' };
+        input.push({ type: 'message', role: 'developer', content: [note] });
+      }
+      note.text += '\n' + logLine(names.get(item.call_id), item.output);
+    }
+  });
+  return input;
+}
+
 // Every function call needs an output before the next request.
 function answerPending(history, error) {
   const answered = new Set(
@@ -96,7 +144,8 @@ function answerPending(history, error) {
 /**
  * Runs one user turn: stream a response, run its function calls in order, and
  * repeat until a response makes no calls. Appends every item to history.
- * Never throws. Resolves to {status: 'done' | 'stopped' | 'limit' | 'error', error?}.
+ * Never throws. Resolves to {status: 'done' | 'stopped' | 'limit' | 'error', error?, usage?},
+ * with usage summed over the turn's requests when the provider reports it.
  * A tool event carries `before`, the layout snapshot, when the call changed the board.
  */
 export async function runTurn({
@@ -109,23 +158,30 @@ export async function runTurn({
   snapshot,
 }) {
   const specs = toolSpecs(tools);
+  const usage = { requests: 0, input: 0, cached: 0, output: 0, reasoning: 0, total: 0 };
+  const finish = (result) => (usage.requests ? { ...result, usage } : result);
+  for (const tool of Object.values(tools)) tool.onTurnStart?.();
   try {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const calls = [];
       for await (const event of provider.stream({
         model,
         instructions,
-        input: history,
+        input: compactHistory(history),
         tools: specs,
         signal,
       })) {
         if (event.type === 'item') {
           history.push(event.item);
           if (event.item.type === 'function_call') calls.push(event.item);
+        } else if (event.type === 'usage') {
+          usage.requests++;
+          for (const key of ['input', 'cached', 'output', 'reasoning', 'total'])
+            usage[key] += event.usage[key] ?? 0;
         }
         onEvent(event);
       }
-      if (!calls.length) return { status: 'done' };
+      if (!calls.length) return finish({ status: 'done' });
       for (const call of calls) {
         signal?.throwIfAborted();
         const before = tools[call.name]?.mutates ? snapshot?.() : undefined;
@@ -139,14 +195,14 @@ export async function runTurn({
         onEvent({ type: 'tool', call, result, ...(changed && { before }) });
       }
     }
-    return { status: 'limit' };
+    return finish({ status: 'limit' });
   } catch (error) {
     const stopped = signal?.aborted;
     answerPending(
       history,
       stopped ? 'Stopped by the user.' : 'Not run because the request failed.',
     );
-    if (stopped) return { status: 'stopped' };
-    return { status: 'error', error: error?.message ?? String(error) };
+    if (stopped) return finish({ status: 'stopped' });
+    return finish({ status: 'error', error: error?.message ?? String(error) });
   }
 }
