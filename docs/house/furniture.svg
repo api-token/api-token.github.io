@@ -556,7 +556,7 @@
 <g transform="translate(188.67 504.73) rotate(180) scale(31.4)">
 <rect x="-0.770" y="-0.305" width="1.540" height="0.610" rx="0.03" fill="#d6ab7a" stroke="#4c4f48" stroke-width=".033"/>
 </g>
-<g transform="translate(274.71 501.59) rotate(180) scale(31.4)">
+<g transform="translate(283.82 497.51) rotate(90) scale(31.4)">
 <ellipse cx="0" cy="0" rx="0.255" ry="0.430" fill="#fbf8ef" stroke="#4c4f48" stroke-width=".033"/>
 <rect x="-0.275" y="-0.425" width="0.550" height="0.270" rx="0.03" fill="#fbf8ef" stroke="#4c4f48" stroke-width=".033"/>
 </g>
