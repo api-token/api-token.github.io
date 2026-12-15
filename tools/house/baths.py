@@ -562,8 +562,8 @@ def bath_details():
     ]:
         with at(x, z, y, angle, "Towels"):
             towel_rail(w, h, colors)
-    for x, z in [(-13.28, 5.091), (-6.186, 4.761)]:
-        with at(x, z, 0.669, 90, "Paper"):
+    for x, z, angle in [(-14.16, 5.92, 180), (-6.186, 4.761, 90)]:
+        with at(x, z, 0.669, angle, "Paper"):
             pin((-0.083, 0, 0), (-0.083, 0.146, 0), 0.016)
             pin((-0.091, 0.119, 0), (0.083, 0.119, 0), 0.012)
             rod(chalk, (-0.058, 0.119, 0), (0.058, 0.119, 0), 0.071, 20)
