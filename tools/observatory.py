@@ -322,13 +322,24 @@ def chandelier():
     light((0, 0, 2.79), (0, 0, 1), 172, (1, 0.84, 0.67), 3.4, 1.7)
 
 
-def bench():
+def rug():
     panel(canvas, (-3.38, -2.34, 0.012), (6.76, 0, 0), (0, 4.68, 0), (9, 553, 1246, 862))
-    for side in (-1, 1):
-        for i in range(98):
-            block(
-                linen, (side * 3.413, -2.3 + i * 0.0474, 0.008), (rng.uniform(0.06, 0.106), 0.024, 0.008)
-            )
+    bm = mesh(rust)
+    corners = [Vector((x, y)) for x, y in [(-3.38, -2.34), (3.38, -2.34), (3.38, 2.34), (-3.38, 2.34)]]
+    binding = []
+    for i, start in enumerate(corners):
+        count = 58 if i % 2 == 0 else 40
+        for j in range(count):
+            x, y = start.lerp(corners[(i + 1) % 4], j / count)
+            width = rng.uniform(0.008, 0.012)
+            top = bm.verts.new((x, y, 0.012))
+            foot = bm.verts.new((x + width * x / 3.38, y + width * y / 2.34, 0))
+            binding.append((top, foot))
+    for (a, b), (c, d) in pairwise(binding + binding[:1]):
+        bm.faces.new((a, b, d, c))
+
+
+def bench():
     # Same 48 x 24 grid and origin as the editor, at four times actual size.
     bounds = obstacle(0.05, 0.05, 4.8, 2.4)
     for x in (-1.79, 1.89):
@@ -1579,6 +1590,7 @@ def make_object(name, bm, materials):
 
 architecture()
 chandelier()
+rug()
 table_bounds = bench()
 workstation()
 telescope()

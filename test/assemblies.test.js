@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boardHoles, fits, makePart, restoreBoard, validLayout } from '../src/bench/layout.js';
+import {
+  boardHoles,
+  catalogPart,
+  fits,
+  makePart,
+  restoreBoard,
+  validLayout,
+} from '../src/bench/layout.js';
 import {
   attach,
   detachTop,
@@ -229,13 +236,10 @@ test('SM joints match size and sex, consume both faces, and preserve the mount c
   roundTrip(build('TR30/M', 'CP02/M', 'SM1A2', 'SM2L10', 'SM2T2', 'SM2M20'));
   for (const [code, p] of Object.entries(axialParts)) {
     if (p.kind !== 'tube' || !p.thread) continue;
-    const clamp = part(p.thread + 'RC/M');
-    const fits = attach(clamp, part(code));
-    assert.equal(
-      !!fits,
-      !p.sleeved && p.length >= mounts[p.thread + 'RC/M'].sockets[0].width,
-      code,
-    );
+    const holder = p.thread === 'Ø11' ? 'AD11F' : p.thread + 'RC/M';
+    const clamp = mounts[holder].sockets.find((s) => s.type === 'tubeClamp');
+    const fits = attach(part(holder), catalogPart(1, { codes: [code] }));
+    assert.equal(!!fits, !p.sleeved && p.length >= clamp.width, code);
   }
 });
 

@@ -42,7 +42,8 @@ test('example detectors have the expected power and illuminated width', () => {
       [0.5, 0],
       [0.25, 30],
     ],
-    'Thin lens': [[1, 0]],
+    // The lens focuses on a mounted DET36A2 sensor, 10.7 mm ahead of this bare detector.
+    'Thin lens': [[1, (50 * 10.7) / 339.3]],
     'Crossed polarizers': [[0, 0]],
     'Quarter-wave plate': [
       [0.5, 30],

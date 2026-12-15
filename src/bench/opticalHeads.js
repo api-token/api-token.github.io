@@ -6,7 +6,7 @@ import { aperturePose, mirrorAdjustment } from './mounts.js';
 // The illustrations use these Thorlabs drawing references. The optical
 // model still uses the selected mount's seat and clear aperture.
 const references = {
-  laser: 'LDM635',
+  laser: 'CPS635R',
   detector: 'DET36A2',
   lens: 'LA1461-A',
   mirror: 'BB1-E02',
@@ -14,10 +14,10 @@ const references = {
   polarizer: 'LPVISE100-A',
   quarter: 'WPQ10M-633',
   half: 'WPH10M-633',
-  splitter: 'BSW10R',
+  splitter: 'BS013',
   pbs: 'PBS251',
-  iris: 'ID25Z/M',
-  stop: 'LB1/M',
+  iris: 'SM1D25',
+  stop: 'BT610/M',
 };
 
 export function opticalReference({ type, focal, cad }) {
@@ -50,6 +50,7 @@ const glass = (color, opacity) =>
   });
 const clear = glass(0x9feaff, 0.3);
 const film = glass(0x54ddcb, 0.36);
+const partial = glass(0xdce6ef, 0.5);
 const edge = metal(0x94e6ef, 0.25, 0.15);
 const tinted = glass(0x17263f, 0.83);
 const violet = glass(0xaf92ff, 0.48);
@@ -175,11 +176,14 @@ export function addOpticalHead(group, part, assembly) {
   const type = emptyMirror ? 'mirror' : part.type;
   if (!references[type]) return false;
   const pose = aperturePose(part.cad, assembly);
-  // The dimensions below are in mm at the reference LMR1/M aperture.
-  // Keep electronics near their catalog size even on an oversize cell.
+  // The dimensions below are in mm at the reference LMR1/M aperture, or a
+  // 25.4 mm cube. Keep electronics near their catalog size even on an oversize
+  // cell, and at catalog size on their own part.
   const scale = ['detector', 'phase', 'stop'].includes(type)
-    ? Math.min(1, top.part.center / 22)
-    : opening / 22.9108;
+    ? top.part.head
+      ? 1
+      : Math.min(1, top.part.center / 22)
+    : opening / (['splitter', 'pbs'].includes(type) ? 25.4 : 22.9108);
   const seat = top.part.center / scale;
   const offset = new THREE.Vector3(pose.x, pose.height, pose.z);
   const rotation = pose.rotation;
@@ -225,33 +229,19 @@ export function addOpticalHead(group, part, assembly) {
   }
 
   switch (type) {
-    case 'laser': {
-      // LDM-style shutter, vent slots and power indicator. The window ends
-      // precisely at x=0, where the ray tracer launches the beam.
-      const on = part.power > 0;
-      tube(on ? lit : matte, -0.25, Math.min(opening, part.width) / (2 * scale), 0.5);
-      tube(black, -5.25, 11.7, 9.5);
-      tube(graphite, -11, 17.6, 2);
-      tube(red, -14, 17.8, 4);
-      const end = THREE.MathUtils.clamp(128 / scale, 64, 180);
-      tube(black, -(end + 16) / 2, 17.6, end - 16);
-      tube(graphite, -end - 1.5, 17.7, 3);
-      tube(steel, -end - 5, 5, 4, -5, 6);
-      tube(matte, -end - 7, 3.6, 1, -5, 6);
-      piece(cylinder, brass, -14, 0, 19, 2.3, 8, 2.3, Math.PI / 2);
-      for (const x of [-22, -27, -32]) piece(rounded, matte, x, 17.1, 0, 2.5, 1.2, 13);
-      mark('LASER', -46, 17.69, 0, 22, 6);
-      upright(steel, -end + 5, 17.5, 0, 3.2, 1.2);
-      upright(on ? lit : matte, -end + 5, 18.2, 0, 2.5, 0.8);
-      if (top.part.head) {
-        piece(rounded, black, 0, -(seat + 11) / 2, 0, 10, seat - 11, 12);
-        piece(bezel, black, -5, 0, 0, 8);
-      }
-      return !!top.part.head;
-    }
+    case 'laser':
+      // The 0.2 mm window ends at x=0, where the ray tracer launches the beam.
+      tube(
+        part.power > 0 ? lit : matte,
+        -0.1 / scale,
+        Math.min(opening, part.width) / (2 * scale),
+        0.2 / scale,
+      );
+      return false;
     case 'detector': {
       // Biased Si head, top BNC and battery cap, front sensor and side switch.
-      const h = Math.min(25, seat - 5.5);
+      // A DET36A2 sits on its own tap. On a lens cell a block reaches the seat.
+      const h = top.part.head ? seat : Math.min(25, seat - 5.5);
       piece(rounded, black, -11, 29.65 - h, 0, 20.3, 59.3, 49.8);
       piece(rounded, graphite, -0.8, 29.65 - h, 0, 0.6, 54, 45);
       piece(rounded, black, -0.48, 29.65 - h, 0, 0.3, 53, 44);
@@ -267,7 +257,7 @@ export function addOpticalHead(group, part, assembly) {
       upright(graphite, -11, y + 7, 8, 5.3, 0.4);
       piece(rounded, matte, -11, 16, 25, 8, 12, 2);
       piece(rounded, red, -11, 16, 26, 5, 8, 2);
-      piece(rounded, graphite, -6, -(seat + h) / 2, 0, 25, seat - h, 17);
+      if (seat > h) piece(rounded, graphite, -6, -(seat + h) / 2, 0, 25, seat - h, 17);
       return true;
     }
     case 'lens':
@@ -318,6 +308,8 @@ export function addOpticalHead(group, part, assembly) {
       return true;
     }
     case 'phase':
+      // The EO-PM input is 8 mm from the side opposite its SMA, over the post.
+      if (top.part.head) offset.add(new THREE.Vector3(0, 0, 7.9).applyQuaternion(rotation));
       piece(rounded, brass, 0, -13.1, 0, 66, 4.8, 31.8);
       piece(rounded, black, 0, 2.8, 0, 49, 27, 31.8);
       piece(rounded, brass, 0, 2, 15.95, 46, 25, 0.7);
@@ -366,17 +358,10 @@ export function addOpticalHead(group, part, assembly) {
       return false;
     }
     case 'splitter':
-      piece(box, film, 0, 0, 0, 1, 25, 36);
-      piece(box, edge, 0, 12.5, 0, 1.1, 0.4, 36);
-      for (const z of [-17.9, 17.9]) piece(box, edge, 0, 0, z, 1, 25, 0.3);
-      piece(rounded, black, 0, -15, 0, 14, 7, 38);
-      for (const z of [-13, 13]) tube(steel, 7, 1.5, 1.2, -15, z);
-      foot(18.5);
-      return true;
     case 'pbs':
       // The diagonal interface, not a cube face, is the splitting plane.
       piece(box, clear, 0, 0, 0, 25.4, 25.4, 25.4, 0, Math.PI / 4);
-      piece(box, film, 0, 0, 0, 0.35, 25.4, 35.9);
+      piece(box, type === 'pbs' ? film : partial, 0, 0, 0, 0.35, 25.4, 35.9);
       piece(box, graphite, 0, 12.73, 0, 0.55, 0.15, 35.9);
       for (const s of [-1, 1]) {
         piece(box, edge, 9 * s, 12.7, -9 * s, 0.35, 0.4, 25.4, 0, Math.PI / 4);
@@ -384,26 +369,31 @@ export function addOpticalHead(group, part, assembly) {
         piece(box, edge, 18 * s, 0, 0, 0.35, 25.4, 0.35);
         piece(box, edge, 0, 0, 18 * s, 0.35, 25.4, 0.35);
       }
-      piece(rounded, black, 0, -15, 0, 29, 4.6, 29, 0, Math.PI / 4);
-      foot(17.3);
-      return true;
+      return false;
     case 'iris': {
+      // The SM1D25 model has the housing and rings. Draw the leaves and lever
+      // at the set opening, and the whole iris on a lens cell.
+      const cell = !top.part.head;
       const fraction = Math.min(1, part.opening / opening);
-      piece(irisBody, black, 0, 0, 0, 6.4);
+      if (cell) piece(irisBody, black, 0, 0, 0, 6.4);
       const leaves = piece(blades, bladeFinish, 0, 0, 0);
       leaves.morphTargetInfluences[0] = fraction;
-      piece(rim, graphite, 3.2, 0, 0, 0.65, 1.1, 1.1);
-      for (let i = 0; i < 6; i++) {
-        const t = (i * Math.PI) / 3;
-        tube(matte, 3.2, 1.2, 0.3, 16 * Math.sin(t), 16 * Math.cos(t));
+      if (cell) {
+        piece(rim, graphite, 3.2, 0, 0, 0.65, 1.1, 1.1);
+        for (let i = 0; i < 6; i++) {
+          const t = (i * Math.PI) / 3;
+          tube(matte, 3.2, 1.2, 0.3, 16 * Math.sin(t), 16 * Math.cos(t));
+        }
+        foot(21.85);
       }
       const a = (fraction - 0.5) * 1.9;
       handle('opening', cylinder, steel, 0, 25 * Math.cos(a), 25 * Math.sin(a), 1, 11, 1, a);
       handle('opening', cylinder, graphite, 0, 31 * Math.cos(a), 31 * Math.sin(a), 1.7, 7, 1.7, a);
-      foot(21.85);
-      return true;
+      return cell;
     }
     case 'stop':
+      // The BT610/M model is the whole trap.
+      if (top.part.head) return false;
       piece(box, steel, 0, 0, 0, 20, 17, 40);
       for (const side of [-1, 1]) {
         piece(box, matte, side * 10.5, 0, 0, 1.3, 17, 36);

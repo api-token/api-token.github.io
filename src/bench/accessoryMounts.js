@@ -142,6 +142,16 @@ for (const code of ['K10CR1', 'K10CR2'])
 
 // Use the central tapped hole, not either of the platform counterbores.
 pair('BSH1', 'Beamsplitter platform', [0, -4.1275, 0]);
+// A 25.4 mm cube sits on the 8.255 mm platform over the tap. Its faces are
+// square to the platform, at 45° to the splitting plane normal (+X). The
+// diagonal plane is 35.921 mm wide.
+for (const code of ['BSH1', 'BSH1/M'])
+  Object.assign(accessoryMounts[code], {
+    center: 20.955,
+    diameter: 35.921,
+    optics: ['splitter', 'pbs'],
+    rotationXYZ: [0, -45, 0],
+  });
 pair('BSH2', 'Beamsplitter platform', [0, -5.715, 0]);
 tapped('BSH20/M', 'Beamsplitter platform', [0, -4.1275, 3.302]);
 for (const code of ['VBC1', 'VBC2']) pair(code, 'Band V-clamp', [0, -12.7, 0]);
@@ -333,6 +343,15 @@ tapped('SHM05', 'Shutter mount', [0, -23.71706, 0]);
 pair('SHM1', 'Shutter mount', [0, -36.56078, -1.27]);
 pair('MFF001', 'Motorized mirror flipper', [-8.80045, -19.9808, -22.29773]);
 for (const code of ['BT600', 'BT610']) pair(code, 'Beam trap', [0, 0, 35]);
+// The entrance faces -Z in the STEP. Its Ø11 mm bore is 25 mm above the M4
+// tap and its 40 × 50 mm front plate is 38 mm ahead of it.
+Object.assign(accessoryMounts['BT610/M'], {
+  head: 'stop',
+  rotationXYZ: [0, -90, 0],
+  center: 25,
+  faceOffset: 38,
+  diameter: 40,
+});
 for (const code of ['NLCH1', 'NLCH2']) pair(code, 'Crystal oven', [0, -0.0188, 1.875]);
 for (const code of ['FW6', 'FW12']) pair(code, 'Motorized filter wheel', [0, -52.76362, 2.5]);
 pair('FW103', 'Motorized filter wheel', [12.46516, -41.44753, 37.86053]);

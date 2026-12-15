@@ -129,13 +129,18 @@
           <div id="detectorViewer" hidden></div>
           <div id="hint" role="status"></div>
         </div>
-        <div id="panel">
+        <div id="panel" data-tab="inspector">
+          <nav id="panelTabs" role="tablist" aria-label="Side panel">
+            <button id="inspectorTab" role="tab" data-tab="inspector" aria-selected="true" aria-controls="properties">Inspector</button>
+            <button id="designerTab" role="tab" data-tab="ai" aria-selected="false" aria-controls="designer" tabindex="-1">AI designer</button>
+          </nav>
           <div id="modelShelf">
             <output id="cadStatus" role="status"></output>
           </div>
-          <div id="properties"></div>
+          <div id="properties" role="tabpanel" aria-labelledby="inspectorTab"></div>
           <div id="readings" aria-label="Detector readings"></div>
           <div id="balance"></div>
+          <section id="designer" role="tabpanel" aria-labelledby="designerTab"></section>
         </div>
         <div id="benchTools" role="group" aria-label="Board tools">
           <button id="openParts" aria-haspopup="dialog">

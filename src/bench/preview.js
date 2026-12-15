@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createWebGLRenderer } from '../rendering.js';
 import { softboxes } from '../softboxes.js';
 import { assemblyGroup } from './model.js';
-import { mounts } from './mounts.js';
+import { synthetic } from './mounts.js';
 import { prepareBenchModel, previewRotation, readBenchModel } from './models.js';
 
 const $ = (id) => document.getElementById(id);
@@ -215,7 +215,7 @@ export function createPreview(models, onSelect) {
   async function assembly(part, read, signal) {
     const loaded = new Map();
     for (const code of part.cad.codes) {
-      if (mounts[code]?.head) continue;
+      if (synthetic(code)) continue;
       let model = models.get(code) ?? components.get(code);
       if (!model) {
         model = await read(code);

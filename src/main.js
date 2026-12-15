@@ -2,6 +2,7 @@ import 'core-js/modules/es.array.at.js';
 import 'core-js/modules/es.object.has-own.js';
 import 'core-js/modules/es.string.match-all.js';
 import 'core-js/modules/es.string.replace-all.js';
+import 'core-js/modules/web.structured-clone.js';
 import { createWebGLRenderer } from './rendering.js';
 import { softboxes } from './softboxes.js';
 import * as THREE from 'three';

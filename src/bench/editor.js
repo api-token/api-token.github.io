@@ -11,8 +11,6 @@ import {
   examples,
   fits,
   limits,
-  makePart,
-  mountedOptic,
   nearbyCopy,
   parts,
   pitch,
@@ -36,16 +34,19 @@ import {
   validMount,
   tapAt,
   mounts,
+  synthetic,
 } from './mounts.js';
 import './editor.css';
 import { openDesigns } from './designs.js';
 import { createFileMenu } from './files.js';
+import { createDesignTools } from './ai/tools.js';
+import { mountDesigner } from './ai/chat.js';
 
 const partName = (p) => parts[p.type]?.name ?? p.cad.codes.at(-1);
 const componentName = (p, i) => {
   const { codes } = p.cad;
   const name = i === codes.length - 1 ? parts[p.type]?.name : null;
-  const code = mounts[codes[i]]?.head ? null : codes[i];
+  const code = synthetic(codes[i]) ? null : codes[i];
   return [name, code, codes.length > 1 && `${i + 1}/${codes.length}`].filter(Boolean).join(' · ');
 };
 const $ = (id) => document.getElementById(id);
@@ -121,10 +122,7 @@ export function createEditor(scene, invalidate, resize) {
       if ($('mountPanel')) catalog.inspect(current(), component);
     },
     current,
-    {
-      hardware: (cad) => select(null, makePart(nextId(), 'hardware', 0, 0, { cad })),
-      optic: (type) => select(null, mountedOptic(makePart(nextId(), type, 0, 0))),
-    },
+    (part) => select(null, { ...part, id: nextId() }),
     replacePart,
     update,
   );
@@ -157,7 +155,7 @@ export function createEditor(scene, invalidate, resize) {
   function replace(next, id = null, index) {
     if (!validLayout(next)) {
       $('hint').textContent = 'Check the mounting points, orientation and available board holes.';
-      return;
+      return false;
     }
     preview = null;
     const before = JSON.stringify(layout);
@@ -165,6 +163,7 @@ export function createEditor(scene, invalidate, resize) {
     simulate();
     select(id, null, index);
     record(before);
+    return true;
   }
   function copySelection() {
     const p = current();
@@ -265,6 +264,8 @@ export function createEditor(scene, invalidate, resize) {
     invalidate();
   }
 
+  // readings() callers waiting for the wave field to finish its pending jobs.
+  const waiting = new Set();
   function fieldError(error) {
     console.error('Detector worker failed.', error);
     worker?.terminate();
@@ -273,6 +274,7 @@ export function createEditor(scene, invalidate, resize) {
     waveError = true;
     detectorReadings();
     field.fail(dispatched);
+    releaseWaiting();
   }
 
   const field = createFieldScheduler({
@@ -304,13 +306,52 @@ export function createEditor(scene, invalidate, resize) {
         if (settled) meter.stale = false;
       }
       detectorReadings();
+      releaseWaiting();
     },
     onIdle() {
       clearTimeout(staleTimer);
       worker?.terminate();
       worker = null;
+      releaseWaiting();
     },
   });
+  function releaseWaiting() {
+    if (field.pending) return;
+    for (const done of waiting) done();
+  }
+  function readings() {
+    const mw = (value) => Number(value.toFixed(4));
+    const reading = () => {
+      const rays = (id) => result.readings.get(id);
+      return {
+        settled: !field.pending,
+        detectors: detectors.map(({ id, label }) => ({
+          id,
+          label,
+          power_mW: waveResult?.images.has(id) ? mw(waveResult.images.get(id).power) : null,
+          incident_mW: mw(rays(id).incident),
+          detected_mW: mw(rays(id).detected),
+        })),
+        totals: {
+          input_mW: mw(laserPower()),
+          detected_mW: mw(detectors.reduce((sum, p) => sum + rays(p.id).detected, 0)),
+          absorbed_mW: mw(result.absorbed),
+          escaped_mW: mw(result.escaped),
+        },
+        warning: fieldStatus(),
+      };
+    };
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        waiting.delete(done);
+        resolve(reading());
+      };
+      const timer = setTimeout(done, 5000);
+      waiting.add(done);
+      releaseWaiting();
+    });
+  }
   function simulate({ interactive = false } = {}) {
     const trial = experiment();
     const optics = opticalLayout(trial);
@@ -342,15 +383,19 @@ export function createEditor(scene, invalidate, resize) {
     simulate(options);
     measurements();
   }
-  function detectorReadings() {
-    const input = experiment().reduce((sum, p) => sum + (p.type === 'laser' ? p.power : 0), 0);
-    const status = waveError
+  const fieldStatus = () =>
+    waveError
       ? 'Field calculation failed.'
       : waveResult?.limited
         ? 'Wave tracing limit reached. Readings are incomplete.'
         : waveResult?.undersampled && !waveResult.draft
           ? 'Sampling or angle limit. Fine detail and peak values may be inaccurate.'
           : '';
+  const laserPower = () =>
+    experiment().reduce((sum, p) => sum + (p.type === 'laser' ? p.power : 0), 0);
+  function detectorReadings() {
+    const input = laserPower();
+    const status = fieldStatus();
     for (const meter of detectors) meter.warning = status;
     viewer(waveError ? [] : detectors);
     $('readings').innerHTML =
@@ -520,7 +565,7 @@ export function createEditor(scene, invalidate, resize) {
       if (placing) {
         const code = placing.cad.codes.at(-1);
         const label = parts[placing.type]?.name ?? catalog.partName(code);
-        $('placingName').textContent = [label, !mounts[code]?.head && code]
+        $('placingName').textContent = [label, !synthetic(code) && code]
           .filter(Boolean)
           .join(' · ');
       }
@@ -1145,6 +1190,13 @@ export function createEditor(scene, invalidate, resize) {
         panel.querySelector('[data-field=' + k + ']').value = p[k];
     }
   });
+  try {
+    const designBoard = { layout: () => layout, apply: (next, id) => replace(next, id), readings };
+    mountDesigner(designBoard, createDesignTools({ board: designBoard, catalog }));
+  } catch (error) {
+    console.error('AI designer failed to start.', error);
+    $('designer').textContent = 'AI designer unavailable. ' + error.message;
+  }
   simulate();
   return {
     scene: board.scene,
