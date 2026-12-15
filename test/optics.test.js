@@ -5,7 +5,7 @@ import { installOptics } from '../src/optics.js';
 
 function canvas() {
   const ctx = {
-    canvas: { setAttribute() {}, getContext: () => ctx },
+    canvas: { getContext: () => ctx },
     fillRect(x, y, width, height) {
       if (width === this.canvas.width && height === this.canvas.height) {
         this.source = null;
@@ -34,15 +34,13 @@ function setup(t, detectors) {
   disc.name = 'Fringes';
   monitor.name = 'Readout';
   room.add(disc, monitor);
-  const output = {};
-  const button = { prepend() {}, querySelector: () => output };
   const editor = { detectors, detectorRaster: (id, image) => image.raster };
-  const optics = installOptics(room, button, editor, () => {});
+  const optics = installOptics(room, editor, () => {});
   optics.update();
   const maps = [disc.material.map, monitor.material.map];
   const [face, screen] = maps.map((map) => map.image.getContext('2d'));
   const versions = () => maps.map((map) => map.version);
-  return { editor, optics, disc, monitor, face, screen, output, button, versions };
+  return { editor, optics, disc, monitor, face, screen, versions };
 }
 
 const image = {
@@ -76,25 +74,24 @@ test('the screens share a late detector image and plot its center row relative t
 test('either screen cycles the same selection and edits preserve it by id until removal', (t) => {
   const first = { id: 19, label: 'D1', image };
   const second = { id: 5, label: 'D2', image: { ...image, raster: { canvas: canvas() } } };
-  const { editor, optics, disc, monitor, output, face, screen, button } = setup(t, [first, second]);
+  const { editor, optics, disc, monitor, face, screen } = setup(t, [first, second]);
   assert.equal(face.source, image.raster.canvas);
   optics.tap(monitor);
-  assert.equal(output.value, 'D2');
   assert.deepEqual(face.labels, ['D2']);
   assert.equal(face.source, second.image.raster.canvas);
   assert.equal(screen.source, second.image.raster.canvas);
   optics.tap(disc);
-  assert.equal(output.value, 'D1');
+  assert.deepEqual(face.labels, ['D1']);
   editor.detectors = [{ ...second, label: 'D1' }, { ...first, label: 'D2' }];
   optics.update();
-  assert.equal(output.value, 'D2');
   assert.deepEqual(face.labels, ['D2']);
   assert.equal(face.source, first.image.raster.canvas);
   assert.ok(screen.labels.some((label) => label.includes('D2')));
   editor.detectors.pop();
   optics.update();
   assert.equal(face.source, second.image.raster.canvas);
-  assert.equal(button.disabled, true);
+  optics.tap(disc);
+  assert.equal(face.source, second.image.raster.canvas, 'a lone detector stays selected');
   editor.detectors = [];
   optics.update();
   assert.equal(face.source, null);

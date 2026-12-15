@@ -76,8 +76,7 @@ header img {
   width: 40px;
   filter: brightness(0) saturate(100%) invert(85%) sepia(24%) saturate(740%) hue-rotate(332deg);
 }
-header span,
-.meter-title {
+header span {
   display: block;
   font:
     600 10px/1.3 system-ui,
@@ -154,9 +153,6 @@ button:focus-visible {
   stroke-linejoin: round;
   flex-shrink: 0;
 }
-#mode svg {
-  color: #ffd596;
-}
 #help {
   position: absolute;
   z-index: 2;
@@ -215,36 +211,6 @@ kbd {
 #hud #openBench:hover {
   background: #ffebc7;
 }
-#mode {
-  gap: 11px;
-  padding: 0 17px 0 10px;
-  height: 52px;
-  border-radius: 28px;
-  font-size: 14px;
-  text-align: left;
-}
-#mode:disabled {
-  cursor: default;
-}
-#mode:disabled svg {
-  display: none;
-}
-#mode canvas {
-  position: static;
-  width: 32px;
-  height: 32px;
-  pointer-events: none;
-  border-radius: 50%;
-  box-shadow: 0 0 12px #fd812142;
-}
-#mode svg {
-  margin-left: 5px;
-  width: 16px;
-}
-.meter-title {
-  font-size: 9px;
-  letter-spacing: 0.13em;
-}
 #doorAction {
   position: absolute;
   bottom: calc(var(--bottom) + 70px);
@@ -273,15 +239,6 @@ kbd {
     height: 44px;
     padding: 0 15px;
   }
-  #mode {
-    padding: 0 12px 0 8px;
-    gap: 7px;
-    height: 44px;
-  }
-  #mode canvas {
-    width: 26px;
-    height: 26px;
-  }
 }
 @media (max-width: 540px) {
   header {
@@ -298,17 +255,11 @@ kbd {
   .tools {
     gap: 5px;
   }
-  #mode svg {
-    display: none;
-  }
 }
 @media (max-width: 380px) {
   #openBench svg,
   header img {
     display: none;
-  }
-  #mode {
-    font-size: 12px;
   }
 }
 @media (any-pointer: coarse) {

@@ -51,15 +51,13 @@ function renderMonitor(ctx, meter, raster) {
   ctx.stroke();
 }
 
-export function installOptics(room, button, editor, invalidate, mobile) {
+export function installOptics(room, editor, invalidate, mobile) {
   const screen = room.getObjectByName('Readout');
   const disc = room.getObjectByName('Fringes');
   const size = mobile ? 256 : 512;
   const face = display(disc, size, size);
   face.textAlign = 'center';
   face.font = `bold ${size / 16}px monospace`;
-  face.canvas.setAttribute('aria-hidden', 'true');
-  button.prepend(face.canvas);
   const monitor = display(screen, 768, 432);
   let selectedId;
   let drawn = {};
@@ -71,8 +69,6 @@ export function installOptics(room, button, editor, invalidate, mobile) {
     selectedId = meter?.id;
     const { label, image, failed } = meter ?? {};
     const raster = image?.peak > 0 ? editor.detectorRaster(meter.id, image) : null;
-    button.disabled = meters.length < 2;
-    button.title = button.disabled ? '' : 'Next detector (Space)';
     if (
       drawn.label === label &&
       drawn.raster === raster &&
@@ -80,7 +76,6 @@ export function installOptics(room, button, editor, invalidate, mobile) {
       drawn.failed === failed
     ) return;
     drawn = { label, raster, image, failed };
-    button.querySelector('output').value = label || 'None';
     face.fillStyle = '#050608';
     face.fillRect(0, 0, size, size);
     if (raster) face.drawImage(raster.canvas, 0, 0, size, size);
@@ -92,11 +87,10 @@ export function installOptics(room, button, editor, invalidate, mobile) {
     disc.material.map.needsUpdate = screen.material.map.needsUpdate = true;
   }
   function cycle() {
-    if (button.disabled) return;
+    if (editor.detectors.length < 2) return;
     update(true);
     invalidate();
   }
-  button.onclick = cycle;
   window.addEventListener('keydown', (e) => {
     if (
       !document.body.classList.contains('editing') &&
