@@ -196,13 +196,14 @@ function hardware(code, info) {
 function optic(type) {
   const assembly = mountedOptic(makePart(0, type, 0, 0));
   const mount = assembly.cad.codes.at(-1);
-  const head = synthetic(mount);
   const [use, terms] = optics[type] ?? ['', ''];
   const mountName = mounts[mount]?.name ?? '';
   // List the optic, then the hardware that holds it above the post.
   const held = assembly.cad.codes
     .filter((code) => !synthetic(code) && !['holder', 'post'].includes(mounts[code]?.kind))
     .reverse();
+  // A detector or trap is its own mount. A thread adapter is not a mount.
+  const bare = held.every((code) => mounts[code].head || mounts[code].kind === 'adapter');
   return entry({
     id: 'optic:' + type,
     kind: 'optic',
@@ -211,7 +212,7 @@ function optic(type) {
     name: 'Mounted ' + parts[type].name.toLowerCase(),
     codes: [...new Set([opticalReference(assembly), ...held])],
     category: 'optics',
-    description: [use, head ? 'Includes a post and holder.' : 'Includes a mount, post and holder.']
+    description: [use, bare ? 'Includes a post and holder.' : 'Includes a mount, post and holder.']
       .join(' ')
       .trim(),
     keywords: ['assembly', 'optic', ...words(terms), ...inches(mountName)],

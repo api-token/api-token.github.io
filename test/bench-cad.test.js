@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  catalogPart,
   example,
   makePart,
   mountedExample,
@@ -20,6 +21,7 @@ import {
   onBoard,
   looseMount,
   deckBounds,
+  splitComponent,
 } from '../src/bench/mounts.js';
 import { trace } from '../src/physics.js';
 import { simulateWaves } from '../src/waves.js';
@@ -99,6 +101,33 @@ test('the catalog laser and cubes stay on the 65.098 mm row and feed both arms',
       check(rays.readings.get(id).detected, 0.5);
       check(waves.images.get(id).power, 0.5, 1e-4);
     }
+  }
+});
+
+test('each catalog optic stands alone, takes its stock post and leaves it when removed', () => {
+  for (const [type, code] of [
+    ['iris', 'SM1D25'],
+    ['detector', 'DET36A2'],
+    ['stop', 'BT610/M'],
+    ['phase', 'EO-PM-NR-C1'],
+  ]) {
+    const lone = catalogPart(1, { codes: [code] });
+    assert.equal(lone.type, type);
+    assert.ok(validLayout([lone]), code);
+    const mounted = mountedOptic(lone);
+    assert.equal(mounted.cad.codes.at(-1), code);
+    check(stack(mounted.cad).center, 65.098);
+    assert.ok(validLayout([mounted]), code);
+    const top = mounted.cad.codes.length - 1;
+    const { remaining } = splitComponent(mounted, top);
+    assert.equal(remaining.type, 'hardware');
+    assert.deepEqual(remaining.cad.codes, mounted.cad.codes.slice(0, top));
+    assert.ok(validLayout([remaining]), code);
+    const back = attach(remaining, catalogPart(0, { codes: [code] }));
+    assert.equal(back.type, type);
+    assert.deepEqual(back.cad.codes, mounted.cad.codes);
+    check(stack(back.cad).center, 65.098);
+    assert.equal(attach(remaining, makePart(0, 'hardware', 0, 0, { cad: { codes: [code] } })), null);
   }
 });
 

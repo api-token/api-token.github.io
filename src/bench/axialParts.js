@@ -389,6 +389,22 @@ axialParts.CPS635R = {
   sockets: [],
 };
 
+// SM1 internal threads at both faces of the Ø40.64 × 11.43 mm housing. STEP
+// axis is Z. The leaves are 2.057 mm ahead of the housing center.
+axialParts.SM1D25 = {
+  kind: 'tube',
+  name: 'SM1 lever-actuated iris',
+  head: 'iris',
+  origin: [0, 27.91805, -38.21469],
+  rotationXYZ: [0, 90, 0],
+  diameter: 40.64,
+  rest: 20.32,
+  length: 11.43,
+  center: 0,
+  faceOffset: 2.057,
+  sockets: [end('SM1', -5.715, 0), end('SM1', 5.715, 0)],
+};
+
 axialParts['SM1F1-250'] = {
   kind: 'tube',
   name: 'SM1 fiber clamp',

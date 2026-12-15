@@ -72,9 +72,28 @@ function seatsOnly({ geometry, info }, { origin, rotateX }) {
   throw Error('Missing kinematic seats in ' + info.code);
 }
 
+// The SM1D25 export has its leaves at one fixed opening. The housing and
+// rings come first and stay outside the Ø25 mm bore around the Z axis.
+function withoutLeaves({ geometry, info }, { origin: [x, y] }) {
+  const positions = geometry.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) {
+    if (Math.hypot(positions.getX(i) - x, positions.getY(i) - y) >= 12.4) continue;
+    const end = Math.floor(i / 3) * 9;
+    const housing = new BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes))
+      housing.setAttribute(name, new BufferAttribute(attribute.array.subarray(0, end), 3));
+    return housing;
+  }
+  throw Error('Missing iris leaves in ' + info.code);
+}
+
 export function fittedModel(model, part) {
-  if (!part?.bracket && !part?.referenceBoard) return;
-  const geometry = part.bracket ? withBracket(model.geometry, part) : seatsOnly(model, part);
+  if (!part?.bracket && !part?.referenceBoard && part?.head !== 'iris') return;
+  const geometry = part.bracket
+    ? withBracket(model.geometry, part)
+    : part.referenceBoard
+      ? seatsOnly(model, part)
+      : withoutLeaves(model, part);
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox;
   const info = { ...model.info, min: min.toArray(), max: max.toArray() };

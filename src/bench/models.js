@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { datum } from '../mechanics/cad.js';
 import { catalog as files, readModel } from '../mechanics/library.js';
 import { makePart } from '../mechanics/models.js';
-import { mounts } from './mounts.js';
+import { mounts, stack } from './mounts.js';
+import { addOpticalHead } from './opticalHeads.js';
 import { stageMounts } from './stageMounts.js';
 import { motions } from './travel.js';
 import { categorize } from './categories.js';
@@ -26,7 +27,8 @@ for (const [code, part] of Object.entries(mounts)) {
       (half ? [-half, half].flatMap((x) => [-half, half].map((z) => [x, z])) : []);
     illustrated.set(code, { ...part, kind: 'platform', bolts });
   }
-  if (part.kind === 'tube' && part.head) illustrated.set(code, { ...part, kind: 'module' });
+  if (part.kind === 'tube' && part.head === 'laser')
+    illustrated.set(code, { ...part, kind: 'module' });
   else if (
     part.kind === 'tube' ||
     ['rod', 'rail'].includes(part.kind) ||
@@ -125,6 +127,18 @@ for (const code of ['KM100', 'KS1']) {
   const { diameter, center, faceOffset } = mounts[code];
   plate(code, diameter, diameter, center, (faceOffset - 2) / 1.5, 23.876, 'kinematic');
 }
+// Offline, the BT610/M is its 40 × 50 × 107.29 mm body behind the Ø11 mm entrance.
+illustrated.set('BT610/M', {
+  ...mounts['BT610/M'],
+  kind: 'trap',
+  width: 40,
+  height: 50,
+  length: 107.29,
+  opening: 11,
+});
+// Neither has a hosted model. The optical head drawing is the part.
+for (const code of ['DET36A2', 'EO-PM-NR-C1'])
+  illustrated.set(code, { ...mounts[code], kind: 'head' });
 
 export function benchCatalog() {
   const catalog = new Map();
@@ -179,10 +193,25 @@ export function prepareBenchModel(code, model) {
   model.geometry.addEventListener('dispose', () => model.articulated.geometry.dispose());
 }
 
+// Copy the head's meshes without the printed marks, which need their texture.
+function headDrawing(code) {
+  const root = new THREE.Group();
+  const cad = { codes: [code] };
+  addOpticalHead(root, { type: mounts[code].head, cad }, stack(cad));
+  for (const mesh of [...root.children]) {
+    if (mesh.material.map) root.remove(mesh);
+    else mesh.geometry = mesh.geometry.clone();
+  }
+  return root;
+}
+
 function illustratedModel(code) {
   const part = mounts[code];
   const axes = motions(code);
-  const root = makePart({ ...illustrated.get(code), axes });
+  const root =
+    illustrated.get(code).kind === 'head'
+      ? headDrawing(code)
+      : makePart({ ...illustrated.get(code), axes });
   root.updateMatrixWorld();
   // Flatten the illustration once so it shares the single-mesh preview,
   // picking and disposal path used for imported models. A stage also keeps

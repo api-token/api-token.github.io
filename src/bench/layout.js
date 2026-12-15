@@ -1,6 +1,7 @@
 import {
   attach,
   carriageAngle,
+  seatPosition,
   kit,
   cellOptics,
   stack,
@@ -87,7 +88,8 @@ export const examples = {
   ],
   'Thin lens': [
     ['laser', -425, 0, { width: 50 }],
-    ['lens', -25, 0, { focal: 350 }],
+    // The DET36A2 sensor is 10.7 mm ahead of its post, at the focus.
+    ['lens', -25, 0, { focal: 339.3 }],
     ['detector', 325, 0],
   ],
   'Crossed polarizers': [
@@ -121,6 +123,28 @@ export function example(name) {
   return examples[name].map((args, i) => makePart(i + 1, ...args));
 }
 
+// Each optic's catalog parts on the 65.098 mm row, above its holder and post.
+const stock = {
+  // An AD11F or SM1T2 in the LMR1/M thread holds the module or iris on the lens axis.
+  laser: { codes: ['PH40/M', 'TR30/M', 'LMR1/M', 'AD11F', 'CPS635R'] },
+  iris: { codes: ['PH40/M', 'TR30/M', 'LMR1/M', 'SM1T2', 'SM1D25'] },
+  // 40 mm holder + 30 mm post + 20.955 mm center − 25.857 mm insertion = 65.098 mm.
+  splitter: { codes: ['PH40/M', 'TR30/M', 'BSH1/M'], depth: 25.857 },
+  pbs: { codes: ['PH40/M', 'TR30/M', 'BSH1/M'], depth: 25.857 },
+  // 30 mm holder + 30 mm post + 25 mm axis − 19.902 mm insertion = 65.098 mm.
+  detector: { codes: ['PH30/M', 'TR30/M', 'DET36A2'], depth: 19.902 },
+  stop: { codes: ['PH30/M', 'TR30/M', 'BT610/M'], depth: 19.902 },
+  // 30 mm holder + 30 mm post + 10.922 mm adapter + 15.5 mm axis − 21.324 mm insertion = 65.098 mm.
+  phase: { codes: ['PH30/M', 'TR30/M', 'AS4M25E', 'EO-PM-NR-C1'], depth: 21.324 },
+};
+
+// Attach each code above the post in turn. The last is the optic itself.
+function build(p, { codes }) {
+  let held = { ...p, type: 'hardware', cad: { codes: codes.slice(0, 2) } };
+  for (const code of codes.slice(2, -1)) held = attach(held, catalogPart(0, { codes: [code] }));
+  return attach(held, { ...p, cad: { codes: codes.slice(-1) } });
+}
+
 export function mountedOptic(p, centered = false) {
   // A KM100 projects the reflecting face 15.9893 mm in front of the post.
   // Use a shorter holder to match the source height. Start facing the source
@@ -130,18 +154,12 @@ export function mountedOptic(p, centered = false) {
     const cad = { codes: ['PH30/M', 'TR30/M', 'KM100'], depth: 20.302 };
     return { ...p, angle: 180, cad };
   }
-  // An AD11F in the LMR1/M thread clamps the module on the lens axis.
-  if (p.type === 'laser') {
-    const cell = { ...p, type: 'hardware', cad: kit('LMR1/M') };
-    const adapter = attach(cell, catalogPart(0, { codes: ['AD11F'] }));
-    return attach(adapter, { ...p, width: 10, cad: { codes: ['CPS635R'] } });
-  }
-  // A BSH1/M cube: 40 mm holder + 30 mm post + 20.955 mm center − 25.857 mm insertion = 65.098 mm.
-  const cad = cellOptics.includes(p.type)
-    ? kit('LMR1/M')
-    : mounts['BSH1/M'].optics.includes(p.type)
-      ? { ...kit('BSH1/M'), depth: 25.857 }
-      : kit('head:' + p.type);
+  // A clamped module or threaded iris turns with its mount.
+  if (p.type === 'laser') return build({ ...p, width: 10 }, stock.laser);
+  if (p.type === 'iris') return build(p, stock.iris);
+  const cad = structuredClone(
+    stock[p.type] ?? kit(cellOptics.includes(p.type) ? 'LMR1/M' : 'head:' + p.type),
+  );
   // Keep the base on whole degrees and expose fine alignment in Mount rotation.
   const angle = Math.round(p.angle);
   if (angle !== p.angle) cad.yaw = Number((p.angle - angle).toFixed(6));
@@ -153,14 +171,13 @@ export function mountedExample(name) {
   return example(name).map((p) => mountedOptic(p, true));
 }
 
-// Boards saved before the catalog laser and splitters drew them as heads
-// on the post, at the LMR1/M axis height. Each moves to this mount.
-const retired = { laser: 'LMR1/M', splitter: 'BSH1/M', pbs: 'BSH1/M' };
-
+// Boards saved before the catalog parts drew each optic as a head on its
+// post, at the LMR1/M axis height. The parts that now sit above the stock
+// post take the head's place. The first with an aperture takes its clocking.
 function replaceHead(p) {
   const { cad } = p;
   const last = Array.isArray(cad?.codes) ? cad.codes.length - 1 : 0;
-  if (last < 1 || cad.codes[last] !== 'head:' + p.type || !Object.hasOwn(retired, p.type)) return p;
+  if (last < 1 || cad.codes[last] !== 'head:' + p.type || !Object.hasOwn(stock, p.type)) return p;
   try {
     const below = { codes: cad.codes.slice(0, -1) };
     for (const key of ['parents', 'ports', 'turns', 'inlets', 'depths', 'taps', 'travel'])
@@ -168,37 +185,50 @@ function replaceHead(p) {
     if (below.travel && !below.travel.some(Boolean)) delete below.travel;
     if (cad.depth !== undefined) below.depth = cad.depth;
     const parentIndex = cad.parents?.[last - 1] ?? last - 1;
+    const port = cad.ports?.[last - 1] ?? 0;
     const parent = stack(below).items[parentIndex];
-    const base = { ...p, type: 'hardware', cad: below };
-    // The head's joint turn and fine yaw both clock the new mount.
+    const socket = parent.part.sockets[port];
+    const height = seatPosition(parent, { ...socket, y: socket.y + mounts['LMR1/M'].center }).y;
     const yaw = (cad.turns?.[last - 1] ?? 0) + (cad.yaw ?? 0);
-    const code = retired[p.type];
-    const mount = yaw
-      ? { type: 'hardware', angle: p.angle + carriageAngle(parent), cad: { codes: [code], yaw } }
-      : { type: 'hardware', angle: 0, cad: { codes: [code] } };
-    const held = attach(base, mount, cad.ports?.[last - 1] ?? 0, parentIndex);
-    if (p.type === 'laser') {
-      const adapter = attach(held, catalogPart(0, { codes: ['AD11F'] }));
-      const source = catalogPart(0, { codes: ['CPS635R'] });
-      return attach(adapter, { ...p, width: Math.min(p.width, source.width), cad: source.cad }) ?? p;
+    const [holder, , ...codes] = stock[p.type].codes;
+    const clocked = codes.find((code) => stack({ codes: [code] }).opening);
+    let held = { ...p, type: 'hardware', cad: below };
+    for (const [i, code] of codes.entries()) {
+      const part = { ...catalogPart(0, { codes: [code] }), angle: 0 };
+      if (code === clocked && yaw)
+        Object.assign(part, {
+          angle: p.angle + carriageAngle(parent),
+          cad: { codes: [code], yaw },
+        });
+      held = i ? attach(held, part) : attach(held, part, port, parentIndex);
     }
-    return { ...p, cad: lift(held.cad, mounts['LMR1/M'].center - mounts[code].center) };
+    const next = { ...p, cad: lift(held.cad, height, holder) };
+    if (p.type === 'laser') next.width = Math.min(p.width, held.width);
+    return next;
   } catch {
     return p;
   }
 }
 
-// Raise the optic at the nearest post insertion, within the post's travel.
-function lift(cad, height) {
-  const { items } = stack(cad);
+// Set the optic at `height` with the nearest post insertion, within the
+// post's travel. A post that cannot sink far enough moves to `holder`.
+function lift(cad, height, holder) {
+  const { items, center } = stack(cad);
+  if (Math.abs(center - height) < 1e-9) return cad;
   for (let item = items.at(-1); item.index; item = items[item.parentIndex]) {
     const { insertion, pair } = item;
     if (!insertion || pair.slide) continue;
     const { minimum, maximum } = insertion;
-    const depth = Math.min(maximum, Math.max(minimum, insertion.depth - height));
+    const depth = insertion.depth + center - height;
     const { depth: _, ...rest } = cad;
-    const depths = items.slice(1).map((i) => (i === item ? depth : (i.insertion?.depth ?? null)));
-    return { ...rest, depths };
+    const depths = (d) =>
+      items.slice(1).map((i) => (i === item ? d : (i.insertion?.depth ?? null)));
+    const parent = items[item.parentIndex];
+    if (depth > maximum && parent.part.kind === 'holder' && parent.code !== holder) {
+      const codes = cad.codes.map((code, i) => (i === parent.index ? holder : code));
+      return lift({ ...rest, codes, depths: depths(minimum) }, height, holder);
+    }
+    return { ...rest, depths: depths(Math.min(maximum, Math.max(minimum, depth))) };
   }
   return cad;
 }

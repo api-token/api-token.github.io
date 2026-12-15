@@ -146,7 +146,10 @@ test('every mirror insert has both knobs and a reflecting face at the traced pos
   const up = new Vector3(0, 1, 0);
   const rad = Math.PI / 180;
   for (const code of Object.keys(mounts)) {
-    if (!stack({ codes: [code] }).opening || mounts[code].kind === 'tube') continue;
+    // Skip parts that are optics themselves, like the DET36A2.
+    const optic = mounts[code].head ?? 'mirror';
+    if (!stack({ codes: [code] }).opening || mounts[code].kind === 'tube' || optic !== 'mirror')
+      continue;
     const cad = { ...kit(code), yaw: 27 };
     const p = part('mirror', { cad, angle: 0, tip: 2, tilt: -3 });
     assert.equal(opticalReference(p), code.startsWith('LMR') ? 'KM100-E02' : 'BB1-E02');

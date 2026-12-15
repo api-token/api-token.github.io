@@ -51,6 +51,12 @@ const openings = {
   'BSH1/M': 25.4,
   BSH1: 25.4,
   CPS635R: 11,
+  SM1D25: 25,
+  'BT610/M': 11,
+  // The DET36A2 sensor is 3.6 mm square and the EO-PM clear aperture Ø2 mm.
+  // Both keep the earlier heads' aperture, so a 10 mm example beam is not clipped.
+  DET36A2: 22.9108,
+  'EO-PM-NR-C1': 22.9108,
 };
 
 export const mounts = Object.assign(Object.create(null), parts, stages, {
@@ -92,6 +98,29 @@ export const mounts = Object.assign(Object.create(null), parts, stages, {
     base: 'M4',
     center: 20.32,
     diameter: 40.64,
+    sockets: [],
+  },
+  // Neither has a hosted model. The DET36A2 sensor is flush with the front of
+  // the 49.8 mm wide housing, 25.0 mm above and 10.7 mm ahead of the bottom
+  // tap, which takes 8-32 or M4. The EO-PM input is 15.5 mm above the base
+  // and centered along the 66 mm flange, over the 1/4"-20 tap.
+  DET36A2: {
+    kind: 'mount',
+    name: 'Si biased detector',
+    head: 'detector',
+    base: 'M4',
+    center: 25,
+    faceOffset: 10.7,
+    diameter: 49.8,
+    sockets: [],
+  },
+  'EO-PM-NR-C1': {
+    kind: 'mount',
+    name: 'Electro-optic phase modulator',
+    head: 'phase',
+    base: '1/4-20',
+    center: 15.5,
+    diameter: 31.8,
     sockets: [],
   },
 });
@@ -138,8 +167,9 @@ for (const [size, aperture, diameter, center, depth, clear] of [
   };
   openings[code] = clear;
 }
+// A catalog optic is its own SKU. The imperial BT610 stays plain hardware.
 for (const code of Object.keys(openings)) {
-  if (!code.endsWith('/M')) continue;
+  if (!code.endsWith('/M') || mounts[code].head) continue;
   const imperial = code.slice(0, -2);
   mounts[imperial] = { ...mounts[code], base: '8-32' };
   openings[imperial] = openings[code];
@@ -257,15 +287,18 @@ mounts['TR20V/M'] = { ...mounts['TR20/M'], origin: [0, 0, 0], rotateX: 180 };
 Object.assign(mounts, breadboards, rails);
 Object.assign(mounts, cageProfiles(mounts));
 
-// Self-contained heads sit directly on the post. Their illustrations use
-// the original reference beam height and aperture, without a hidden lens cell.
 export const cellOptics = ['lens', 'polarizer', 'quarter', 'half'];
-for (const type of ['detector', 'mirror', 'phase', 'iris', 'stop']) {
-  const code = 'head:' + type;
-  const { center, diameter } = mounts['LMR1/M'];
-  mounts[code] = { kind: 'mount', head: type, base: 'M4', center, diameter, sockets: [] };
-  openings[code] = openings['LMR1/M'];
-}
+// The example mirrors turn beams on the post axis. No catalog mount puts a
+// mirror face there, so this one is drawn at the LMR1/M axis height.
+mounts['head:mirror'] = {
+  kind: 'mount',
+  head: 'mirror',
+  base: 'M4',
+  center: mounts['LMR1/M'].center,
+  diameter: mounts['LMR1/M'].diameter,
+  sockets: [],
+};
+openings['head:mirror'] = openings['LMR1/M'];
 
 // Illustrated heads have no catalog code or model.
 export const synthetic = (code) => code.startsWith('head:');

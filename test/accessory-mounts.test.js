@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Euler, MathUtils, Vector3 } from 'three';
 import { accessoryMounts } from '../src/bench/accessoryMounts.js';
-import { makePart, restoreBoard } from '../src/bench/layout.js';
+import { catalogPart, makePart, restoreBoard } from '../src/bench/layout.js';
 import { attach, connection, mounts, onBoard, stack, validMount } from '../src/bench/mounts.js';
 
 const posts = {
@@ -26,13 +26,14 @@ test('accessories snap onto compatible posts and restore as mechanical parts', (
     assert.ok(profile.clearance || posts[profile.base], code);
     assert.equal(onBoard({ codes: [code] }), profile.base === 'M6', code);
     for (const [thread, post] of Object.entries(posts)) {
-      const assembly = attach(hardware(1, post), hardware(2, code));
+      const assembly = attach(hardware(1, post), catalogPart(2, { codes: [code] }));
       const allowed = profile.clearance ? ['8-32', 'M4'].includes(thread) : thread === profile.base;
       assert.equal(!!assembly, allowed, code + ' on ' + post);
       if (!allowed) continue;
       const { top, center } = stack(assembly.cad);
       assert.equal(top.y, mounts[post].length, code);
-      assert.equal(center, profile.optics ? top.y + profile.center : null, code);
+      const optic = profile.optics || profile.head;
+      assert.equal(center, optic ? top.y + profile.center : null, code);
       assert.equal(validMount({ type: 'lens', cad: assembly.cad }), false, code);
       assert.deepEqual(restoreBoard([assembly]), [assembly], code);
     }

@@ -274,6 +274,11 @@ export function makePart(part, cad) {
     root.children[0].rotation.z = -Math.PI / 2;
     round(root, dark, 2.4, 8, -a - 4, 0, 0).rotation.z = Math.PI / 2;
     round(root, dark, 1.5, 20, -a - 18, 0, 0).rotation.z = Math.PI / 2;
+  } else if (kind === 'trap') {
+    // The body runs back from the entrance plate, faceOffset ahead of the tap.
+    const { width, height, length, faceOffset } = part;
+    plate(root, black, width, height, length, 0, []).position.z = faceOffset - length / 2;
+    round(root, dark, part.opening / 2, 1, 0, part.center, faceOffset, true);
   } else if (kind === 'cubePlatform') {
     // The platform is square to the cube, at 45° to the mount's +X axis.
     plate(root, black, part.width, part.height, part.width, 0, [[0, 0, 1.7]]);

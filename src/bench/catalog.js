@@ -44,7 +44,8 @@ function describeJoint(profile, tap) {
     );
   if (profile?.inferredThread) return profile.base + ' inferred · verify post thread';
   if (profile?.projection) return 'SM1 external · empty SM1L10 or longer tube';
-  if (profile?.head) return profile.thread + ' mm housing · fits a matching clamp';
+  if (profile?.head && profile.thread)
+    return profile.thread + ' mm housing · fits a matching clamp';
   if (profile?.kind === 'tube')
     return profile.sockets
       .map((s) => s.thread + (s.type === 'tubeClamp' ? ' clamp' : s.male ? ' external' : ' internal'))
@@ -504,9 +505,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     const model = models.get(item.code);
     const tap = tapAt(p.cad, index);
     const title = synthetic(item.code)
-      ? item.part.head === 'mirror'
-        ? 'Centered reference mirror'
-        : 'Post-mounted ' + parts[p.type].name.toLowerCase()
+      ? 'Centered reference mirror'
       : name(item.code) || model?.info.title;
     if (title) note(title);
     if (model?.articulated) note('Bench motion uses an articulated illustration.');
@@ -705,6 +704,12 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
           'BSH1/M',
           'AD11F',
           'CPS635R',
+          'SM1T2',
+          'SM1D25',
+          'DET36A2',
+          'BT610/M',
+          'AS4M25E',
+          'EO-PM-NR-C1',
           'MS1/M',
           'RP01/M',
           'RP005/M',
