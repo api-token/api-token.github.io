@@ -64,6 +64,8 @@ BLEND_FILE="$PWD/artwork/house.blend" blender -b --factory-startup -t 3 --python
 
 The finished bake uses a 4096 × 4096 light map and 512 Cycles samples, with twice as many samples for vertex colors. The default device is the CPU. Set `OPTIX=1` on a supported NVIDIA system. Set `SAMPLES=24` for a quick study. Omit `BLEND_FILE` to export only the web assets.
 
+The finished build runs [Blender's cloth solver](../../tools/house/scarves.py) for 90 frames to drape the two scarves over the hall tree. It attaches the fringe to the settled hems and saves the final pose in both the Blender scene and the web model.
+
 For an empty or blocked-out study, direct the output to a separate directory. Change `shell` to `mass` to include furniture volumes. Keep the downloaded repository in place so the saved study can resolve its link to the lab.
 
 ```sh
