@@ -1,11 +1,15 @@
 import { simulateWaves } from '../waves.js';
 import { createGpuWaveSolver } from '../gpuWaves.js';
 
-let gpu = createGpuWaveSolver().catch(() => null);
-gpu.then((solver) => self.postMessage({ type: 'ready', backend: solver ? 'webgpu' : 'cpu' }));
+let solver;
+createGpuWaveSolver()
+  .then((gpu) => {
+    solver = gpu;
+    self.postMessage({ type: 'ready', backend: solver ? 'webgpu' : 'cpu' });
+  })
+  .catch((error) => console.warn('WebGPU initialization failed. Using the CPU.', error));
 
 async function solve(parts, limits, size) {
-  const solver = await gpu;
   if (solver) {
     try {
       const result = await solver.solve(parts, limits, size);
@@ -13,7 +17,7 @@ async function solve(parts, limits, size) {
     } catch (error) {
       console.warn('WebGPU field solver failed. Using the CPU.', error);
       solver.dispose();
-      gpu = Promise.resolve(null);
+      solver = null;
     }
   }
   return { result: simulateWaves(parts, limits, size), backend: 'cpu' };

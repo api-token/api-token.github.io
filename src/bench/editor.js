@@ -265,25 +265,32 @@ export function createEditor(scene, invalidate, resize) {
     invalidate();
   }
 
+  function fieldError(error) {
+    console.error('Detector worker failed.', error);
+    worker?.terminate();
+    worker = null;
+    clearTimeout(staleTimer);
+    waveError = true;
+    detectorReadings();
+    field.fail(dispatched);
+  }
+
   const field = createFieldScheduler({
     dispatch({ id, parts, limits, size }) {
-      if (!worker) {
-        worker = new Worker(new URL('./field.worker.js', import.meta.url), { type: 'module' });
-        worker.onmessage = ({ data }) => {
-          field.setFullInteractive(data.backend === 'webgpu');
-          if (data.type !== 'ready') field.complete(data.id, data);
-        };
-        worker.onerror = () => {
-          worker.terminate();
-          worker = null;
-          clearTimeout(staleTimer);
-          waveError = true;
-          detectorReadings();
-          field.fail(dispatched);
-        };
-      }
       dispatched = id;
-      worker.postMessage({ id, parts, limits, size });
+      try {
+        if (!worker) {
+          worker = new Worker(new URL('./field.worker.js', import.meta.url), { type: 'module' });
+          worker.onmessage = ({ data }) => {
+            field.setFullInteractive(data.backend === 'webgpu');
+            if (data.type !== 'ready') field.complete(data.id, data);
+          };
+          worker.onerror = fieldError;
+        }
+        worker.postMessage({ id, parts, limits, size });
+      } catch (error) {
+        fieldError(error);
+      }
     },
     onResult(data, job) {
       waveResult = data;
