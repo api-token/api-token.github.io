@@ -36,6 +36,12 @@ from plan import ENTRY_SPAN, POCKETS, PORCH, ROOMS, WALLS, room_at
 EAVES = 4.23
 RIDGE = 6.35
 CEILING = 3.64
+# The east posts fit between the window casings and the bookcase. Across
+# the room the south post needs a little more room to clear the stone hearth.
+EAST_POSTS = (6.22, 10.84, 14.72, 19.28)
+WEST_POSTS = (6.22, 10.84, 14.98, 19.28)
+POST_WIDTH = 0.20
+BAY_CASING = 0.088
 SKY = (0.22, 0.43, 1)
 honey = finish("Honey oak", "b77e50")
 cherry = finish("Cherry", "9c583c")
@@ -79,7 +85,7 @@ def hardwood(left, back, right, front):
             x += w
 
 
-def window(a, b, sill, head, side):
+def window(a, b, sill, head, side, *, east_bay=False):
     width = b - a
     mid, h = (a + b) / 2, (sill + head) / 2
     x, z, r, t = footprint(mid, 0, width, 0.25)
@@ -89,8 +95,9 @@ def window(a, b, sill, head, side):
     if width > 4 and count % 2 == 0:
         count += 1
     gap = width / count
+    jamb_height = head - sill - (0.085 if east_bay else 0)
     for i in range(count + 1):
-        block(walnut, (a + gap * i, 0, h), (0.083, 0.207, head - sill))
+        block(walnut, (a + gap * i, 0, h), (0.083, 0.207, jamb_height))
     for y in (head, sill):
         block(walnut, (mid, 0, y), (width + 0.083, 0.207, 0.085))
     # Narrow lights across the top of each pane. Keep the broad central view open.
@@ -100,6 +107,16 @@ def window(a, b, sill, head, side):
         for s in (-1, 1):
             block(walnut, (l + gap / 2 + s * gap * 0.294, 0, head - 0.24), (0.027, 0.068, 0.395))
     if width < 0.5:
+        return
+    if east_bay:
+        # A narrow casing with a reveal at the jamb. The ends of the stool
+        # and head cap stop 10 mm short of the timber beside the bookcase.
+        for x in (a - BAY_CASING + 0.04, b + BAY_CASING - 0.04):
+            block(cedar, (x, 0.102, h + 0.042), (0.08, 0.042, head - sill - 0.036))
+        block(cedar, (mid, 0.102, head + 0.064), (width + 2 * BAY_CASING, 0.042, 0.08))
+        block(oak, (mid, 0.115, head + 0.117), (width + 0.2, 0.069, 0.026))
+        block(oak, (mid, 0.058, sill + 0.042), (width + 0.2, 0.28, 0.036))
+        block(cedar, (mid, 0.101, sill - 0.017), (width + 2 * BAY_CASING, 0.04, 0.082))
         return
     for x in (a - 0.066, b + 0.066):
         block(cedar, (x, side * 0.108, h), (0.114, 0.052, head - sill + 0.042))
@@ -244,7 +261,7 @@ def trim(a, b, side, top, mat, base=True, crown=True):
     if base and mat in (lodge, skyline, plaster) and top > 0.91:
         strip(walnut, 0.504, 0.029, 0.616)
         strip(oak, 0.842, 0.054, 0.06)
-        n = max(1, round((b - a) / 0.49))
+        n = max(1, round((b - a) / 0.49)) if b - a >= 0.032 else 0
         for i in range(n):
             block(cedar, (a + (i + 0.5) * (b - a) / n, side * 0.118, 0.504), (0.032, 0.022, 0.614))
     if crown and top >= 3.6:
@@ -279,6 +296,7 @@ def wall(axis, q, start, end, openings):
     top = EAVES if gable or axis == "z" and abs(q) == 6 else CEILING
     side = 1 if (axis, q) in [("x", -6), ("z", 6)] else -1
     frame = (0, q, 0, 0) if axis == "x" else (q, 0, 0, 90)
+    east_bay = axis == "z" and q == 6
     with at(*frame, name="Walls"):
         west_face = axis == "z" and q in (-19.2, -18)
         if west_face:
@@ -298,10 +316,28 @@ def wall(axis, q, start, end, openings):
                         if west_face and s == 1:
                             exterior(l, r, low, high)
                         continue
-                    panel(mat, (l if s > 0 else r, 0.08 * s, low), ((r - l) * s, 0, 0), (0, 0, high - low))
+                    eave_wall = axis == "z" and mat == lodge
+                    # The roof has already risen above the eave at the inner face.
+                    rise = 0.08 * (RIDGE - EAVES) / 6 if eave_wall and high == top else 0
+                    panel(mat, (l if s > 0 else r, 0.08 * s, low), ((r - l) * s, 0, 0), (0, 0, high + rise - low))
                     if low == 0:
-                        trim(l, r, s, high, mat, crown=False)
-                    if high == top:
+                        # Return the skirting and panelling into each post.
+                        edge, end_trim = l, r
+                        if east_bay:
+                            # Run the low skirting under the full stool. The
+                            # taller panelling butts into the outside casing.
+                            inset = BAY_CASING if high == top else -BAY_CASING
+                            if l == a and l != start:
+                                edge += inset
+                            if r == b and r != end:
+                                end_trim -= inset
+                        if eave_wall:
+                            for post in EAST_POSTS if q > 0 else WEST_POSTS:
+                                if l < post < r:
+                                    trim(edge, post - POST_WIDTH / 2, s, high, mat, crown=False)
+                                    edge = post + POST_WIDTH / 2
+                        trim(edge, end_trim, s, high, mat, crown=False)
+                    if high == top and not eave_wall:
                         height = CEILING if axis == "z" and q == -6 and s == 1 else top
                         trim(l, r, s, height, mat, base=False)
 
@@ -314,7 +350,7 @@ def wall(axis, q, start, end, openings):
             if low:
                 obstacle((a + b) / 2, 0, b - a, 0.16)
             if kind == "window":
-                window(a, b, low, high, side)
+                window(a, b, low, high, side, east_bay=east_bay)
                 if west_face:
                     for x in (a - 0.054, b + 0.054):
                         block(cedar, (x, 0.125, (low + high) / 2), (0.144, 0.09, high - low))
@@ -373,10 +409,50 @@ def gable(z, rear=False):
 WEST = [(-12.6, 2.1, 13.2, 16.2), (-12, 14, 12, 7.6), (-9, 18.65, 6, 1.7)]
 
 
-def roof():
+def cut_timber(mat, section, depth):
+    """Extrude a four-corner elevation, keeping the grain along the long edges."""
+    front = [(x, depth / 2, y) for x, y in section]
+    back = [(x, -depth / 2, y) for x, y in section]
+    quad(mat, front)
+    quad(mat, back[::-1])
+    for i in range(4):
+        quad(mat, [back[i - 1], back[i], front[i], front[i - 1]])
+
+
+def wall_post(side, height):
+    # Ease the two exposed arrises. Leave the back square against the plaster.
+    w = POST_WIDTH / 2
+    corners = [(-0.11, -w + 0.009), (-0.101, -w), (0.11, -w), (0.11, w), (-0.101, w), (-0.11, w - 0.009)]
+    for i, (x, z) in enumerate(corners):
+        u, v = corners[i - 1]
+        panel(walnut, (side * x, side * z, 0), (side * (u - x), side * (v - z), 0), (0, 0, height))
+    obstacle(0, 0, 0.22, POST_WIDTH)
+    # Oak peg through the plate and the post tenon.
+    rod(oak, (0, 0, height + 0.092), (-side * 0.113, 0, height + 0.092), 0.014)
+
+
+def great_room_frame():
+    pitch = (RIDGE - EAVES) / 6
+
+    def roofline(x):
+        return RIDGE - abs(x) * pitch
+
+    # The plates span the openings. House the rafter feet into the top
+    # of each plate, with plumb cuts at the ridge and wall.
+    seat = 3.99
+    bearing = seat - 0.28
+    with at(name="Wall plates"):
+        for side, posts in [(-1, WEST_POSTS), (1, EAST_POSTS)]:
+            x = side * 5.81
+            # Stop the west plate at the two shoulders of the flue.
+            spans = [(6.08, 12.10), (13.76, 19.42)] if side < 0 else [(6.08, 19.42)]
+            for start, end in spans:
+                block(walnut, (x, (start + end) / 2, (seat + bearing) / 2), (0.22, end - start, seat - bearing))
+            for z in posts:
+                with at(x, z):
+                    wall_post(side, bearing)
+
     with at(name="Roof"):
-        for x, z, w, d in WEST:
-            panel(chalk, (x - w / 2, z - d / 2, CEILING), (w, 0, 0), (0, d, 0))
         for side in (-1, 1):
             panel(
                 cedar,
@@ -384,22 +460,57 @@ def roof():
                 (6, 0, -side * (RIDGE - EAVES)),
                 (0, 13.5, 0),
             )
-            for x in (1.8, 3.77, 5.84):
-                block(walnut, (x * side, 12.75, RIDGE - 0.129 - x * 0.3533), (0.22, 13.36, 0.279))
-        block(umber, (0, 12.75, 6.104), (0.34, 13.36, 0.51))
-    for z in (6.29, 10.29, 15.65, 19.21):
-        with at(0, z, name="Hammer beams"):
+
+        # A short ridge piece and two rows of purlins on each slope span
+        # each bay. Their ends meet the sides of the trusses.
+        for a, b in zip(EAST_POSTS, EAST_POSTS[1:]):
+            length = b - a - POST_WIDTH
+            mid = (a + b) / 2
+            block(walnut, (0, mid, RIDGE - 0.16), (0.22, length, 0.32))
+            for x in (-3.77, -1.8, 1.8, 3.77):
+                block(walnut, (x, mid, roofline(x) - 0.129), (0.22, length, 0.279))
+
+    for z in EAST_POSTS:
+        # The two end frames follow the gable walls around the fanlight.
+        truss = z in EAST_POSTS[1:-1]
+        with at(0, z, name="King-post trusses" if truss else "Gable rafters"):
+            neck = 0.15 if truss else 0
+            for left, right in [(-5.92, -neck), (neck, 5.92)]:
+                cut_timber(walnut, [
+                    (left, roofline(left) - 0.32),
+                    (right, roofline(right) - 0.32),
+                    (right, roofline(right)),
+                    (left, roofline(left)),
+                ], POST_WIDTH)
+            if not truss:
+                continue
+
+            # The continuous tie seats on both plates. The king post hangs
+            # the tie at midspan, with struts rising to the inner purlins.
+            top = seat + 0.26
+            block(walnut, (0, 0, (seat + top) / 2), (11.84, 0.24, top - seat))
+            block(cedar, (0, 0, (top + RIDGE) / 2), (2 * neck, POST_WIDTH, RIDGE - top))
+            foot = top + 0.16
+            slope = (roofline(1.8) - 0.32 - foot) / (1.8 - neck)
+
+            def strut_edge(offset):
+                # Plumb at the king post, bevelled against the rafter soffit.
+                x = 1.8 - offset / (slope + pitch)
+                return [(neck, foot + offset), (x, roofline(x) - 0.32)]
+
+            section = strut_edge(-0.09) + strut_edge(0.09)[::-1]
+            cut_timber(cedar, section, 0.15)
+            cut_timber(cedar, [(-x, y) for x, y in reversed(section)], 0.15)
             for side in (-1, 1):
-                beam(walnut, (side * 5.93, 0, 4.09), (0, 0, 6.175), 0.305, 0.278)
-                block(walnut, (4.96 * side, 0, 3.894), (1.94, 0.272, 0.34))
-                block(honey, (4.96 * side, 0, 3.731), (1.98, 0.294, 0.04))
-                block(cedar, (5.827 * side, 0, 1.871), (0.215, 0.255, 3.742))
-                beam(cedar, (side * 5.824, 0, 2.96), (side * 4.46, 0, 3.84), 0.182, 0.196)
-                block(cedar, (4.23 * side, 0, 4.238), (0.193, 0.194, 0.487))
-                for x, y in [(5.81, 3.87), (4.24, 3.87), (4.23, 4.45)]:
-                    rod(brass, (side * x, -0.153, y), (side * x, 0.153, y), 0.043, 12, mode="Solid")
-            block(cedar, (0, 0, 5.39), (4.61, 0.168, 0.19))
-            block(walnut, (0, 0, 5.677), (0.176, 0.201, 0.859))
+                for x in (0.07, 5.44, 5.63):
+                    rod(oak, (side * x, -0.123, top - 0.10), (side * x, 0.123, top - 0.10), 0.014)
+
+
+def roof():
+    with at(name="Roof"):
+        for x, z, w, d in WEST:
+            panel(chalk, (x - w / 2, z - d / 2, CEILING), (w, 0, 0), (0, d, 0))
+    great_room_frame()
     with at(name="Gallery beams"):
         for x in (-19, -17.24, -14.0, -11.4, -8.86, -6.18):
             block(walnut, (x, 8.1, 3.512), (0.17, 4.1, 0.278))

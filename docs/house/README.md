@@ -18,6 +18,16 @@ The single level measures **621.24 m²** to the wall centerlines, including the 
 
 Two wide openings on either side of the hearth let visitors make a circuit through the dining room, kitchen and gallery. The bedrooms and utility rooms open onto a separate hall. The walk ends at the porch rail. See [the lakeshore notes](../lakeshore.md) for the island extension and the views from the lab.
 
+## Great room framing
+
+![Two king-post trusses seen from the lab doors, with the lake windows beyond](views/king-post.webp)
+
+The room is a modern interpretation of an **American Rustic lodge**. The tall timber hall, stone hearth and setting recall the [National Park Service description of Old Faithful Inn](https://www.nps.gov/places/000/old-faithful-inn.htm). The squared beams and broad lake windows are departures from the log construction and small panes typical of [historic Rustic buildings](https://www.historycolorado.org/rustic).
+
+Look up from the piano to see the two **king-post trusses**. Each has a full-width tie beam at the feet of the rafters, a central hanging post and two diagonal struts. The horizontal timbers running along the roof slopes are purlins. Below them, wall plates carry the framing over the windows to posts on solid wall. The end walls follow the roof pitch, leaving the arched fanlight open.
+
+The [American Wood Council explains why low ties matter](https://awc.org/faq/what-is-the-difference-between-a-collar-tie-and-a-rafter-tie/). They resist the tendency of loaded rafters to push the walls apart. The truss layout follows the joint drawings in John Treybal’s [King Post Truss Joinery Analysis](https://www.tfguild.org/timber-frame-engineering-council/publications/view/16) (slides 2, 9, 14 and 22). That example has a shorter span and steeper pitch. The model simplifies concealed joints and has no structural calculations for this room.
+
 ## Arrangement
 
 The layout follows Form School feng shui, with attention to shelter, sightlines and the paths people take.

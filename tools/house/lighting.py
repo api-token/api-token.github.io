@@ -160,7 +160,7 @@ def sconce(x, z, angle=0, y=2.32):
 def lighting():
     with at(-2.09, 12.94, name="Orbits"):
         chandelier()
-    for x in (-5.72, 5.72):
+    for x in (-5.58, 5.58):
         for z in (8.09, 12.91, 17.42):
             if x < 0 and z == 12.91:  # Flue
                 continue
