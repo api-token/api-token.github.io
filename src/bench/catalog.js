@@ -135,10 +135,25 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
       if (next) return next;
     }
   }
+  // The loose part a catalog entry places on the board, before it has an id.
+  function template(entry) {
+    if (entry.kind === 'optic') return structuredClone(entry.part);
+    const cad = entry.kind === 'kit' ? kit(entry.code) : forBoard(hardware(entry.code).cad);
+    return catalogPart(0, looseMount(cad));
+  }
+  // The base assembly with the entry attached at component index, or null.
+  function fitFor(entry, base, index) {
+    if (entry.kind === 'hardware') {
+      const child = hardware(entry.code);
+      child.cad = looseMount(child.cad);
+      return suggestedFit(base, child, index) ?? null;
+    }
+    const { part } = entry;
+    const child = entry.kind === 'kit' ? { ...part, cad: looseMount(part.cad) } : part;
+    return attachDroppingSupport(base, child, undefined, index);
+  }
   function attachCode(base, code, index) {
-    const child = hardware(code);
-    child.cad = looseMount(child.cad);
-    const next = suggestedFit(base, child, index);
+    const next = fitFor(byId.get(code), base, index);
     if (next) replace(next);
   }
   function register(code, model) {
@@ -198,12 +213,10 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     const base = current();
     $('previewName').textContent = entry.name;
     $('previewCode').textContent = entry.sku;
+    const fit = (i) => fitFor(entry, base, i);
     if (entry.kind !== 'hardware') {
       $('previewJoint').textContent = entry.description;
       $('setTaps').hidden = true;
-      const { part } = entry;
-      const child = entry.kind === 'kit' ? { ...part, cad: looseMount(part.cad) } : part;
-      const fit = (i) => attachDroppingSupport(base, child, undefined, i);
       offerAttach(base, fit, (i) => replace(fit(i)));
       $('placePreview').textContent = 'Place on board';
       return;
@@ -213,11 +226,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     const tap = definitions.get(code);
     $('previewJoint').textContent = describeJoint(mounts[code], tap);
     if (model && tap) preview.mark([tap, tap.exit]);
-    offerAttach(
-      base,
-      (i) => suggestedFit(base, child, i),
-      (i) => attachCode(base, code, i),
-    );
+    offerAttach(base, fit, (i) => replace(fit(i)));
     const edit = $('setTaps');
     edit.hidden = !model || !!mounts[code] || code === deckCode;
     edit.textContent = definitions.get(code) ? 'Edit mounting points' : 'Set mounting points';
@@ -235,12 +244,11 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
   });
 
   let entries = partEntries(catalog);
+  let byId = new Map(entries.map((e) => [e.id, e]));
   let chosen;
   function add(entry) {
     dialog.close();
-    if (entry.kind === 'optic') return place.optic(entry.type);
-    const cad = entry.kind === 'kit' ? kit(entry.code) : forBoard(hardware(entry.code).cad);
-    place.hardware(looseMount(cad));
+    place(template(entry));
   }
   $('placePreview').onclick = () => add(chosen);
   field.onkeydown = (event) => {
@@ -455,6 +463,7 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     pending.clear();
     catalog = benchCatalog();
     entries = partEntries(catalog);
+    byId = new Map(entries.map((e) => [e.id, e]));
     availableCategories = new Set(entries.map((e) => e.category));
     definitions = new Map(cubeTaps);
     catalogVersion++;
@@ -814,7 +823,11 @@ export function createCatalog(models, refresh, current, place, replace, adjust) 
     }
   }
   return {
-    partName: (code) => entries.find((entry) => entry.id === code)?.name,
+    partName: (code) => byId.get(code)?.name,
+    find: (query, limit) => findParts(entries, query).results.slice(0, limit),
+    entry: (id) => byId.get(id),
+    template,
+    fitFor,
     sync,
     inspect,
     mountingPoints: (code) => definitions.get(code),

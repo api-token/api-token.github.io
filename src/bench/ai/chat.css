@@ -1,0 +1,252 @@
+#panelTabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  padding: 0 8px;
+  background: #111317;
+  border-bottom: 1px solid var(--line);
+}
+#editor #panelTabs button {
+  flex: 1;
+  min-height: 40px;
+  padding: 8px 6px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--soft);
+}
+#editor #panelTabs button:hover {
+  color: #fff;
+}
+#editor #panelTabs button[aria-selected='true'] {
+  color: #fff;
+  border-bottom-color: var(--accent);
+}
+#panel[data-tab='ai'] > div,
+#panel:not([data-tab='ai']) > #designer {
+  display: none;
+}
+#panel[data-tab='ai'] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#designer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.aiCard {
+  padding: 18px;
+  overflow: auto;
+}
+#editor .aiCard .aiChatGPT {
+  width: 100%;
+  margin-top: 6px;
+}
+.aiCard .detail a {
+  color: #ff927b;
+}
+.aiKeyForm {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.aiKeyForm label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.aiKeyRow {
+  display: flex;
+  gap: 6px;
+}
+#editor .aiKeyRow input {
+  flex: 1;
+  min-width: 0;
+  background: #090b0e;
+  border: 1px solid #393d46;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-family: monospace;
+}
+
+.aiHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.aiAccount {
+  flex: 1 1 100%;
+  font-size: 12px;
+  color: var(--soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#editor .aiHead select {
+  flex: 1;
+  min-width: 0;
+}
+.aiLog {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+.aiMsg {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.aiMsg.user {
+  align-self: flex-end;
+  max-width: 88%;
+  white-space: pre-wrap;
+  padding: 7px 10px;
+  background: #391f1b;
+  border: 1px solid #5c2f26;
+  border-radius: 10px 10px 3px 10px;
+}
+#editor .aiMsg.assistant p {
+  margin: 0 0 6px;
+  white-space: pre-wrap;
+}
+#editor .aiMsg.assistant p:last-child {
+  margin-bottom: 0;
+}
+#editor .aiNote {
+  margin: 0;
+  font-size: 13px;
+  color: var(--soft);
+}
+.aiTool {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+  font-size: 13px;
+  background: #15181d;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.aiTool details {
+  flex: 1;
+  min-width: 0;
+}
+.aiTool summary {
+  cursor: pointer;
+  padding: 3px 0;
+  color: #ced0d4;
+  overflow-wrap: anywhere;
+}
+.aiTool code {
+  color: #8df8e1;
+  font-size: 12px;
+}
+.aiTool.failed code,
+.aiTool.failed summary span {
+  color: #ffc18a;
+}
+.aiTool pre {
+  margin: 6px 0 2px;
+  padding: 6px 8px;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  color: var(--soft);
+  background: #090b0e;
+  border-radius: 5px;
+}
+#editor .aiTool .aiRestore {
+  flex: none;
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.aiError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #ffc18a;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.aiError[hidden] {
+  display: none;
+}
+#editor .aiError button {
+  flex: none;
+}
+.aiCompose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--line);
+}
+.aiCompose textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  max-height: 140px;
+  resize: vertical;
+  padding: 8px 10px;
+  font: inherit;
+  color: inherit;
+  background: #090b0e;
+  border: 1px solid #393d46;
+  border-radius: 7px;
+}
+.aiCompose textarea:focus-visible,
+#editor .aiKeyRow input:focus-visible {
+  outline: 1px solid #ff856d;
+  border-color: #ff856d;
+}
+#editor .aiCompose .aiUndoHint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 12px;
+}
+
+/* The bottom panel is short on phones; the empty log repeats the undo hint. */
+@media (max-width: 800px) and (orientation: portrait), (max-height: 510px) {
+  #editor #panelTabs button {
+    min-height: 34px;
+    padding-block: 5px;
+  }
+  .aiCard {
+    padding: 12px 14px;
+  }
+  #editor .aiCard h2 {
+    display: none;
+  }
+  .aiLog {
+    padding: 8px 10px;
+  }
+  #editor .aiCompose .aiUndoHint {
+    display: none;
+  }
+  .aiCompose textarea {
+    min-height: 36px;
+  }
+}
+@media (max-width: 800px) and (orientation: portrait) {
+  .aiAccount {
+    flex: 1 1 0;
+  }
+}
