@@ -158,9 +158,11 @@ For supported Nexus boards, the viewer removes internal sealing cups from the di
 
 To reduce local transfer and decompression costs, run `node tools/step/boards.js ~/optics-models` after conversion. This writes optional `.optomech.display` files beside the originals. Vite uses a cached mesh when it is at least as new as its source. Browser folder selection can simplify the original files directly.
 
-## Walk through the lab
+## Walk through the lab and house
 
 Choose **Walk lab** or open `/#lab` directly to enter the observatory at twilight. Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
+
+Turn around at the entrance and tap the double doors or face them and press **E**. Follow the windows around the great room to the dining room and kitchen. The open gallery connects the porch to the bedroom hall and leads back to the lab. The same controls work on the sliding doors. See the [floor plans and room views](docs/house/README.md).
 
 Tap the optical table or press B to edit the experiment. Both desk screens show the selected detector image using the workbench’s color scale. The monitor plots irradiance across its center row as a fraction of the image peak. Tap either screen, use **Detector** or press Space to cycle through the detectors on the board. The screens go dark when the board has no detectors.
 
@@ -176,6 +178,8 @@ npm run dev
 Run `npm test` to check the optical laws, example readings and layout constraints. Run `npm run build` and `npm run preview` to check the production bundle.
 
 ## Edit the room
+
+Open [the house](artwork/house.blend) with [the lab](artwork/observatory.blend) beside it. The furniture is grouped by room. The [house guide](docs/house/README.md) covers the layout, the empty shell and the finished Blender export.
 
 Open [the editable scene](artwork/observatory.blend) in Blender 5.2 to inspect the room, lights and entry camera. The sky and surface textures are packed into the file. The live detector screens, movable parts and rays come from Three.js.
 
