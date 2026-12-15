@@ -84,6 +84,15 @@ function elevation(x, z, inland, near) {
   return Math.min(slope, Math.max(-1.65, ridge)) + roughness;
 }
 
+// Wall centre lines from tools/house/plan.py, reserving the recessed entry
+// out to the south facade for the stoop. Allow 30 cm beyond the centre lines.
+function clearsHouse(x, z, radius) {
+  const pad = radius + 0.3;
+  const west = x > -12 - pad && x < -6 + pad && z > -5.6 - pad && z < 9.2 + pad;
+  const south = x > -9.2 - pad && x < 6 + pad && z > 6 - pad && z < 12.8 + pad;
+  return !west && !south;
+}
+
 function terrain(soil, detail, random) {
   const trees = [],
     stones = [];
@@ -97,7 +106,9 @@ function terrain(soil, detail, random) {
   const farDistance = shorelineDistance(farRadius, false);
   const plant = (x, z, h) => {
     const inland = nearDistance(x, z, Math.atan2(z, x), hypot(x, z));
-    if (inland > nearSetback) trees.push({ x, z, h, y: elevation(x, z, inland, true) });
+    if (inland > nearSetback && clearsHouse(x, z, h * 0.48)) {
+      trees.push({ x, z, h, y: elevation(x, z, inland, true) });
+    }
   };
   // Frame the moonlit channel and the two ends of the corner window.
   plant(-6, -10, 7);
@@ -111,6 +122,12 @@ function terrain(soil, detail, random) {
   plant(14.4, -4.3, 3.0);
   plant(10, 2.7, 5.8);
   plant(12, 5, 6.6);
+  // Replant the six displaced firs on nearby ground in scatter order.
+  // Keeping their heights and order preserves every later seeded crown.
+  const transplants = [
+    [-9.5, -7.65], [-13.57, 6.86], [-13.63, -1.37],
+    [-14.13, 1.38], [-10.09, 10.69], [-15.4, 7.67],
+  ];
   const rings = [];
   const yAt = (index) => vertices[index * 3 + 1];
   const snow = new THREE.Color(0x9faed0);
@@ -140,11 +157,16 @@ function terrain(soil, detail, random) {
           // Leave the two main window sight lines open.
           const moon = z < -6 && Math.abs(x - 2.43 + (z + 5.1) * 0.36) < (-5.1 - z) * 0.25;
           const east = x > 6 && Math.abs(z + 1.08) < (x - 5.16) * 0.22;
-          if (!moon && !east) trees.push({ x, y, z, h });
+          if (!moon && !east) {
+            if (clearsHouse(x, z, h * 0.48)) trees.push({ x, y, z, h });
+            else if (transplants.length) plant(...transplants.shift(), h);
+          }
         }
         if (r > 7 && inland > 5 && random() < area * 0.065) {
           const size = 0.09 + random() ** 3 * 0.53;
-          if (Math.max(Math.abs(x), Math.abs(z)) > 6 + size * 1.5) stones.push({ x, y, z, size });
+          if (Math.max(Math.abs(x), Math.abs(z)) > 6 + size * 1.5 && clearsHouse(x, z, size * rockStretch)) {
+            stones.push({ x, y, z, size });
+          }
         }
       } else if (inland > 7 && random() < area * 0.105) {
         trees.push({ x, y, z, h: 2.1 + random() ** 2 * 4.3, outer: r + step >= outerLimit });
@@ -180,7 +202,9 @@ function terrain(soil, detail, random) {
       if (low <= lakeLevel) submerged.push(a, d, c, d, b, c);
     }
   }
-  const cobbles = scatterCobbles(vertices, random);
+  const cobbles = scatterCobbles(vertices, random).filter(({ x, z, size }) =>
+    clearsHouse(x, z, size * rockStretch),
+  );
   // The terrain vertices are close enough for the broad shadows under the firs.
   for (const { x, z, h } of trees) {
     const center = hypot(x, z);
@@ -413,6 +437,7 @@ function rocks(stones, detail, shore = false) {
     `,
   });
   const mesh = new THREE.InstancedMesh(geometry, material, stones.length);
+  mesh.name = shore ? 'Shore cobbles' : 'Rocks';
   const shade = new THREE.Color();
   const rock = new THREE.Object3D();
   stones.forEach(({ x, y, z, size }, i) => {
@@ -515,7 +540,7 @@ function createLandscape(sky, [bough, detail, grove, soil]) {
   return { group, resetLakeVisibility: lakeBreeze(surface) };
 }
 
-// The only openings in tools/observatory.py are the north and east windows.
+// The lab's north and east windows are present even before the house loads.
 // Include the frames so even a sliver of glass keeps the landscape visible.
 const windows = [
   new THREE.Box3(new THREE.Vector3(-3.1, 0.6, -6), new THREE.Vector3(6, 4, -5.7)),
@@ -524,12 +549,13 @@ const windows = [
 const frustum = new THREE.Frustum();
 const projection = new THREE.Matrix4();
 
-function seesWindows(camera) {
+function seesWindows(camera, houseWindows) {
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(
     projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
   );
-  return windows.some((box) => frustum.intersectsBox(box));
+  const visible = (box) => frustum.intersectsBox(box);
+  return windows.some(visible) || houseWindows.some(visible);
 }
 
 export function installLandscape(scene, sky, textures, invalidate) {
@@ -541,8 +567,8 @@ export function installLandscape(scene, sky, textures, invalidate) {
 
   let started = false;
   let landscape;
-  return (camera) => {
-    outside.visible = seesWindows(camera);
+  return (camera, houseWindows = []) => {
+    outside.visible = seesWindows(camera, houseWindows);
     if (!outside.visible) return;
     dome.position.copy(camera.position);
     if (started) return landscape?.resetLakeVisibility();

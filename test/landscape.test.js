@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Line3, Matrix4, PerspectiveCamera, Raycaster, Scene, Texture, Vector3 } from 'three';
+import { Box3, Line3, Matrix4, PerspectiveCamera, Raycaster, Scene, Texture, Triangle, Vector3 } from 'three';
 import { firVariants, plantFirs } from '../src/firs.js';
 import { installLandscape } from '../src/landscape.js';
 
@@ -42,16 +42,79 @@ test('only a view through the windows loads the exterior, once for both walls', 
   await ready;
 });
 
+test('house windows enable the exterior only while supplied and in view', async () => {
+  const { scene, camera, update, requests, ready } = fixture();
+  const [outside] = scene.children;
+  const west = new Box3(new Vector3(-12, 0.78, 2.68), new Vector3(-12, 2.56, 5.32));
+  const south = new Box3(new Vector3(-1.89, 0.48, 12.8), new Vector3(1.89, 3.18, 12.8));
+  camera.position.set(-9, 1.73, 4);
+  camera.lookAt(-12, 1.73, 4);
+  update(camera, [south]);
+  assert.equal(outside.visible, false);
+  assert.equal(requests.length, 0);
+  update(camera, [south, west]);
+  assert.equal(outside.visible, true);
+  assert.ok(requests.length > 0);
+  await ready;
+  const count = requests.length;
+  camera.position.set(0, 1.73, 10);
+  camera.lookAt(0, 1.73, 12.8);
+  const advance = update(camera, [south, west]);
+  assert.equal(outside.visible, true);
+  assert.equal(advance(0.1), false); // Water has not rendered.
+  update(camera);
+  assert.equal(outside.visible, false);
+  assert.equal(requests.length, count);
+});
+
 const { scene, camera, update, ready } = fixture();
 camera.position.set(-1.54, 1.73, 4.81);
 camera.lookAt(0, 1.49, 0);
 update(camera);
 await ready;
 
+// Include the foundation, roof and the stoop in front of the recessed entry.
+const wings = [
+  new Box3(new Vector3(-12, -4, -5.6), new Vector3(-6, 6, 9.2)),
+  new Box3(new Vector3(-9.2, -4, 6), new Vector3(6, 6, 12.8)),
+];
+
+test('trunks, branches, fine shoots and rocks clear the house by 30 cm', () => {
+  scene.updateMatrixWorld();
+  const clearance = wings.map((box) => box.clone().expandByScalar(0.3));
+  const triangle = new Triangle();
+  const matrix = new Matrix4();
+  function check(mesh) {
+    const { index, attributes: { position } } = mesh.geometry;
+    for (let i = 0; i < (mesh.isInstancedMesh ? mesh.count : 1); i++) {
+      if (mesh.isInstancedMesh) {
+        mesh.getMatrixAt(i, matrix);
+        matrix.premultiply(mesh.matrixWorld);
+      } else matrix.copy(mesh.matrixWorld);
+      for (let j = 0; j < index.count; j += 3) {
+        triangle.a.fromBufferAttribute(position, index.getX(j)).applyMatrix4(matrix);
+        triangle.b.fromBufferAttribute(position, index.getX(j + 1)).applyMatrix4(matrix);
+        triangle.c.fromBufferAttribute(position, index.getX(j + 2)).applyMatrix4(matrix);
+        for (const box of clearance) {
+          assert.ok(!box.intersectsTriangle(triangle), mesh.name || 'Fir shoots');
+        }
+      }
+    }
+  }
+  for (const name of ['Near forest', 'Rocks', 'Shore cobbles']) check(scene.getObjectByName(name));
+  const boughs = scene.getObjectsByProperty('name', 'Fir boughs');
+  const stands = scene.getObjectsByProperty('isLOD', true);
+  assert.ok(boughs.length > 0 && stands.length === boughs.length);
+  for (const mesh of boughs) check(mesh);
+  for (const stand of stands) check(stand.levels[0].object);
+});
+
 test('terrain clears the floor and the far forest uses a single instanced mesh', () => {
   const { position } = scene.getObjectByName('Shore').geometry.attributes;
+  const point = new Vector3();
   for (let i = 0; i < position.count; i++) {
-    if (Math.max(Math.abs(position.getX(i)), Math.abs(position.getZ(i))) <= 6) {
+    point.set(position.getX(i), 0, position.getZ(i));
+    if (Math.max(Math.abs(point.x), Math.abs(point.z)) <= 6 || wings.some((box) => box.containsPoint(point))) {
       assert.ok(position.getY(i) < 0);
     }
   }
