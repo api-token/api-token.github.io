@@ -115,7 +115,7 @@ export function mountDesigner(board, tools, provider = createOpenAIProvider()) {
         }),
         element('p', {
           className: 'detail',
-          textContent: 'Not available yet. OpenAI doesn’t offer this sign-in to websites.',
+          textContent: 'Coming later. OpenAI only lets hosted sites use ChatGPT plans after approval.',
         }),
         form,
       ),
