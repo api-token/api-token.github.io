@@ -45,10 +45,10 @@ test('only a view through the windows loads the exterior, once for both walls', 
 test('house windows enable the exterior only while supplied and in view', async () => {
   const { scene, camera, update, requests, ready } = fixture();
   const [outside] = scene.children;
-  const west = new Box3(new Vector3(-12, 0.78, 2.68), new Vector3(-12, 2.56, 5.32));
-  const south = new Box3(new Vector3(-1.89, 0.48, 12.8), new Vector3(1.89, 3.18, 12.8));
-  camera.position.set(-9, 1.73, 4);
-  camera.lookAt(-12, 1.73, 4);
+  const west = new Box3(new Vector3(-19.2, 1.42, 2.09), new Vector3(-19.2, 3.02, 5.11));
+  const south = new Box3(new Vector3(-2.05, 0.43, 19.5), new Vector3(2.05, 4.15, 19.5));
+  camera.position.set(-17, 1.73, 4);
+  camera.lookAt(-19.2, 1.73, 4);
   update(camera, [south]);
   assert.equal(outside.visible, false);
   assert.equal(requests.length, 0);
@@ -57,8 +57,8 @@ test('house windows enable the exterior only while supplied and in view', async 
   assert.ok(requests.length > 0);
   await ready;
   const count = requests.length;
-  camera.position.set(0, 1.73, 10);
-  camera.lookAt(0, 1.73, 12.8);
+  camera.position.set(0, 1.73, 17);
+  camera.lookAt(0, 1.73, 19.5);
   const advance = update(camera, [south, west]);
   assert.equal(outside.visible, true);
   assert.equal(advance(0.1), false); // Water has not rendered.
@@ -73,10 +73,12 @@ camera.lookAt(0, 1.49, 0);
 update(camera);
 await ready;
 
-// Include the foundation, roof and the stoop in front of the recessed entry.
+// Include the entire foundation, vaulted roof and west stoop.
 const wings = [
-  new Box3(new Vector3(-12, -4, -5.6), new Vector3(-6, 6, 9.2)),
-  new Box3(new Vector3(-9.2, -4, 6), new Vector3(6, 6, 12.8)),
+  new Box3(new Vector3(-19.2, -4, -6), new Vector3(6, 6.5, 10.2)),
+  new Box3(new Vector3(-18, -4, 10.2), new Vector3(6, 6.5, 17.8)),
+  new Box3(new Vector3(-12, -4, 17.8), new Vector3(6, 6.5, 19.5)),
+  new Box3(new Vector3(-21.2, -4, 6.1), new Vector3(-19.2, 6.5, 10.1)),
 ];
 
 test('trunks, branches, fine shoots and rocks clear the house by 30 cm', () => {
@@ -109,15 +111,51 @@ test('trunks, branches, fine shoots and rocks clear the house by 30 cm', () => {
   for (const stand of stands) check(stand.levels[0].object);
 });
 
-test('terrain clears the floor and the far forest uses a single instanced mesh', () => {
-  const { position } = scene.getObjectByName('Shore').geometry.attributes;
+test('grade stays just below the entire house and stoop, including the corners', () => {
+  const shore = scene.getObjectByName('Shore');
+  const { position } = shore.geometry.attributes;
   const point = new Vector3();
   for (let i = 0; i < position.count; i++) {
     point.set(position.getX(i), 0, position.getZ(i));
-    if (Math.max(Math.abs(point.x), Math.abs(point.z)) <= 6 || wings.some((box) => box.containsPoint(point))) {
-      assert.ok(position.getY(i) < 0);
+    if (wings.some((box) => box.containsPoint(point))) {
+      assert.ok(position.getY(i) < 0 && position.getY(i) > -0.5);
     }
   }
+  // Check the actual surface between vertices, including the steps in the plan.
+  const ray = new Raycaster();
+  ray.ray.direction.set(0, -1, 0);
+  for (const { min, max } of wings) {
+    for (const x of [min.x, max.x]) {
+      for (const z of [min.z, max.z]) {
+        ray.ray.origin.set(x, 1, z);
+        const ground = ray.intersectObject(shore)[0];
+        assert.ok(ground && ground.point.y < 0 && ground.point.y > -0.5, `grade at ${x}, ${z}`);
+      }
+    }
+  }
+});
+
+test('the new stands have roots in the ground on both wings', () => {
+  const trunks = scene.getObjectByName('Near forest');
+  const shore = scene.getObjectByName('Shore');
+  const ray = new Raycaster();
+  const matrix = new Matrix4();
+  const root = new Vector3();
+  let west = 0, south = 0;
+  ray.ray.direction.set(0, -1, 0);
+  for (let i = 0; i < trunks.count; i++) {
+    trunks.getMatrixAt(i, matrix);
+    root.setFromMatrixPosition(matrix);
+    ray.ray.origin.set(root.x, 1, root.z);
+    const ground = ray.intersectObject(shore)[0].point.y;
+    assert.ok(root.y <= ground && ground - root.y < 0.25);
+    if (root.x < -21.2) west++;
+    if (root.z > 19.5) south++;
+  }
+  assert.ok(west > 0 && south > 0);
+});
+
+test('the far forest uses a single instanced mesh', () => {
   const batches = scene.getObjectsByProperty('name', 'Far forest');
   assert.equal(batches.length, 1);
   const [woods] = batches;
@@ -159,25 +197,38 @@ test('the shallow water follows the terrain on both sides of the lake', () => {
     if (Math.min(...heights) >= 0 || Math.max(...heights) <= 0) continue;
     assert.ok(water.has(face.join()));
     const a = face[0];
-    banks.add(Math.hypot(position.getX(a), position.getZ(a)) < 32 ? 'near' : 'far');
+    banks.add(Math.hypot(position.getX(a), position.getZ(a)) < 46 ? 'near' : 'far');
   }
   assert.equal(banks.size, 2);
 });
 
-test('the two window views have a gentle beach and no abrupt shoulder', () => {
+test('lab and house views have a gentle beach and no abrupt shoulder', () => {
   const shore = scene.getObjectByName('Shore');
   const level = scene.getObjectByName('Lake').position.y;
   const ray = new Raycaster();
-  for (const [x, z, yaw] of [
-    [2.43, -5.1, 0.346],
-    [5.16, -1.08, 1.54],
+  for (const [x, z, yaw, labDistance] of [
+    [2.43, -5.1, 0.346, 16.8],
+    [5.16, -1.08, 1.54, 16],
+    [-15, -5.1, 0],
+    [-9, -5.1, 0],
+    [-18.2, -2.7, -Math.PI / 2],
+    [-18.2, 3.6, -Math.PI / 2],
+    [-17, 15.6, -Math.PI / 2],
+    [-15, 16.8, Math.PI],
+    [-9, 18.5, Math.PI],
+    [-4, 18.5, Math.PI],
+    [0, 18.5, Math.PI],
+    [4, 18.5, Math.PI],
+    [5, 9.5, Math.PI / 2],
+    [5, 15.8, Math.PI / 2],
   ]) {
     const origin = new Vector3(x, level, z);
     const direction = new Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
     // Cast back from open water to find the actual edge of the rendered mesh.
     ray.set(origin.clone().addScaledVector(direction, 25), direction.clone().negate());
     const distance = 25 - ray.intersectObject(shore)[0].distance;
-    assert.ok(distance > 15 && distance < 19);
+    if (labDistance) assert.ok(Math.abs(distance - labDistance) < 0.1);
+    else assert.ok(distance > 13 && distance < 24);
     let previous = level;
     for (let d = 1; d < distance - 1; d++) {
       ray.ray.origin.copy(origin).addScaledVector(direction, distance - d).y = 1;
@@ -190,7 +241,7 @@ test('the two window views have a gentle beach and no abrupt shoulder', () => {
   }
 });
 
-test('every near and far trunk clears the nearest waterline by five metres', () => {
+function waterline() {
   const shore = scene.getObjectByName('Shore').geometry;
   const level = scene.getObjectByName('Lake').position.y;
   const edges = [];
@@ -208,7 +259,30 @@ test('every near and far trunk clears the nearest waterline by five metres', () 
     }
     if (points.length === 2) edges.push(new Line3(...points));
   }
-  assert.ok(edges.length > 0);
+  return edges;
+}
+
+const edges = waterline();
+
+test('at least twelve metres of water separate the island from the far shore', () => {
+  const near = [], far = [];
+  for (const edge of edges) {
+    const { x, z } = edge.start;
+    (Math.hypot(x, z) < 46 ? near : far).push(edge);
+  }
+  assert.ok(near.length && far.length);
+  const closest = new Vector3();
+  for (const edge of near) {
+    assert.ok(wings.every((box) => box.distanceToPoint(edge.start) > 10));
+    for (const other of far) {
+      assert.ok(other.closestPointToPoint(edge.start, true, closest).distanceTo(edge.start) > 12);
+      assert.ok(edge.closestPointToPoint(other.start, true, closest).distanceTo(other.start) > 12);
+    }
+  }
+});
+
+test('every near and far trunk clears the nearest waterline by five metres', () => {
+  const level = scene.getObjectByName('Lake').position.y;
   const matrix = new Matrix4(),
     root = new Vector3(),
     closest = new Vector3();

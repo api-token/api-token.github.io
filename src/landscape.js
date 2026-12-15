@@ -6,7 +6,8 @@ import { firVariants, plantFirs } from './firs.js';
 const lakeLevel = -3.2;
 const nearSetback = 5.5;
 const gravel = new THREE.Color(0x586b83);
-const contactSpan = 56;
+const contactSpan = 73.5;
+const contactOffset = 8.75;
 const rockStretch = 1.42;
 const rockYaw = (x) => x * 3;
 const noise = new ImprovedNoise();
@@ -34,8 +35,18 @@ function createSky(map) {
 
 // Two irregular shorelines bound the lake. Measure inland horizontally so a
 // pine on the side of a point also clears the water in the neighbouring cove.
-function nearRadius(a) {
+function islandRadius(a) {
   return 21.6 + 1.15 * sin(3 * a) - 1.22 * sin(6 * a + 0.8) + 0.68 * cos(9 * a) + 0.3 * sin(15 * a);
+}
+
+// Extend the island toward the west and south wings. Taper to zero
+// before reaching either lab view.
+function extension(a) {
+  return 18 * THREE.MathUtils.smoothstep(sin(a) - cos(a), -0.6, 0.9);
+}
+
+function nearRadius(a) {
+  return islandRadius(a) + extension(a);
 }
 
 function farRadius(a) {
@@ -73,9 +84,8 @@ function elevation(x, z, inland, near) {
   const relief = noise.noise(x * 0.21, z * 0.21, 1.5) * 0.15 + noise.noise(x * 0.71, z * 0.71, 2.6) * 0.045;
   const roughness = relief * THREE.MathUtils.smoothstep(inland, 4, 9);
   if (near) {
-    // Approximate the square foundation with rounded corners to avoid a
-    // diagonal crease. Distribute the remaining rise over the upland.
-    const run = Math.max(0, (x ** 8 + z ** 8) ** (1 / 8) - 6);
+    // Retain the rounded grade under the lab's corner windows.
+    const run = x > 0 && z < 0 ? Math.max(0, (x ** 8 + z ** 8) ** (1 / 8) - 6) : houseDistance(x, z);
     const rise = -0.24 - lakeLevel - grade * 5;
     return Math.min(-0.12, lakeLevel + grade * (inland - upper) + (rise * upper) / (upper + run) + roughness);
   }
@@ -84,13 +94,15 @@ function elevation(x, z, inland, near) {
   return Math.min(slope, Math.max(-1.65, ridge)) + roughness;
 }
 
-// Wall centre lines from tools/house/plan.py, reserving the recessed entry
-// out to the south facade for the stoop. Allow 30 cm beyond the centre lines.
-function clearsHouse(x, z, radius) {
-  const pad = radius + 0.3;
-  const west = x > -12 - pad && x < -6 + pad && z > -5.6 - pad && z < 9.2 + pad;
-  const south = x > -9.2 - pad && x < 6 + pad && z > 6 - pad && z < 12.8 + pad;
-  return !west && !south;
+// Horizontal distance to the wall centre lines and stoop in tools/house/plan.py.
+// Use the same outline for the grade and clearance around the house.
+function houseDistance(x, z) {
+  return Math.min(
+    hypot(Math.max(-19.2 - x, 0, x - 6), Math.max(-6 - z, 0, z - 10.2)),
+    hypot(Math.max(-18 - x, 0, x - 6), Math.max(10.2 - z, 0, z - 17.8)),
+    hypot(Math.max(-12 - x, 0, x - 6), Math.max(17.8 - z, 0, z - 19.5)),
+    hypot(Math.max(-21.2 - x, 0, x + 19.2), Math.max(6.1 - z, 0, z - 10.1)),
+  );
 }
 
 function terrain(soil, detail, random) {
@@ -98,17 +110,18 @@ function terrain(soil, detail, random) {
     stones = [];
   // Dense rings under the windows, progressively larger steps across the water.
   const vertices = [],
+    radii = [],
     colors = [],
     indices = [],
     submerged = [];
   const segments = 192;
+  const scatterDistance = shorelineDistance(islandRadius, true);
   const nearDistance = shorelineDistance(nearRadius, true);
   const farDistance = shorelineDistance(farRadius, false);
-  const plant = (x, z, h) => {
-    const inland = nearDistance(x, z, Math.atan2(z, x), hypot(x, z));
-    if (inland > nearSetback && clearsHouse(x, z, h * 0.48)) {
-      trees.push({ x, z, h, y: elevation(x, z, inland, true) });
-    }
+  const plant = (x, z, h, inland = nearDistance(x, z, Math.atan2(z, x), hypot(x, z))) => {
+    if (inland <= nearSetback || houseDistance(x, z) <= Math.max(2.4, 0.5 + h * 0.48)) return false;
+    trees.push({ x, z, h, y: elevation(x, z, inland, true) });
+    return true;
   };
   // Frame the moonlit channel and the two ends of the corner window.
   plant(-6, -10, 7);
@@ -122,13 +135,8 @@ function terrain(soil, detail, random) {
   plant(14.4, -4.3, 3.0);
   plant(10, 2.7, 5.8);
   plant(12, 5, 6.6);
-  // Replant the six displaced firs on nearby ground in scatter order.
-  // Keeping their heights and order preserves every later seeded crown.
-  const transplants = [
-    [-9.5, -7.65], [-13.57, 6.86], [-13.63, -1.37],
-    [-14.13, 1.38], [-10.09, 10.69], [-15.4, 7.67],
-  ];
-  const rings = [];
+  // Replant displaced firs in scatter order to retain their seeded crowns.
+  const transplants = [[-10.5, -10], [-15, -11], [-24, -4], [-26, 1], [-24, 14]];
   const yAt = (index) => vertices[index * 3 + 1];
   const snow = new THREE.Color(0x9faed0);
   const amber = new THREE.Color(0xffb779);
@@ -140,36 +148,42 @@ function terrain(soil, detail, random) {
     const near = r < 32;
     const distance = near ? nearDistance : farDistance;
     const row = vertices.length / 3;
-    rings.push({ r, row });
     for (let i = 0; i < segments; i++) {
       // Stagger rows to avoid visible spokes of trees across the lake.
       const a = ((i + 0.33 * sin(row * 0.001 + i * 2.7)) * 2 * PI) / segments;
-      const x = r * cos(a),
-        z = r * sin(a);
-      const inland = distance(x, z, a, r);
+      // Stretch the inner rings up to the beach, then take up the added
+      // length under open water. The opposite bank keeps its original mesh.
+      const shift = extension(a) * Math.min(1, (r - 5.7) / 12, Math.max(0, (48 - r) / 20));
+      const radius = r + shift;
+      radii.push(r);
+      const x = radius * cos(a),
+        z = radius * sin(a);
+      const inland = distance(x, z, a, radius);
       const y = elevation(x, z, inland, near);
       vertices.push(x, y, z);
       const margin = y - lakeLevel;
       // Scatter on mesh vertices so the coarse far shore still meets every trunk.
       if (near) {
-        if (r > 10 && inland > nearSetback && random() < area * 0.08) {
+        // Scatter on the original rings so the new headland doesn't reshuffle
+        // the lab's trees and rocks or the forest across the lake.
+        const scatter = scatterDistance(r * cos(a), r * sin(a), a, r);
+        if (r > 10 && scatter > nearSetback && random() < area * 0.08) {
           const h = 0.72 + random() ** 2 * 2.8;
           // Leave the two main window sight lines open.
           const moon = z < -6 && Math.abs(x - 2.43 + (z + 5.1) * 0.36) < (-5.1 - z) * 0.25;
           const east = x > 6 && Math.abs(z + 1.08) < (x - 5.16) * 0.22;
           if (!moon && !east) {
-            if (clearsHouse(x, z, h * 0.48)) trees.push({ x, y, z, h });
-            else if (transplants.length) plant(...transplants.shift(), h);
+            if (!plant(x, z, h, inland) && transplants.length) plant(...transplants.shift(), h);
           }
         }
-        if (r > 7 && inland > 5 && random() < area * 0.065) {
+        if (r > 7 && scatter > 5 && random() < area * 0.065) {
           const size = 0.09 + random() ** 3 * 0.53;
-          if (Math.max(Math.abs(x), Math.abs(z)) > 6 + size * 1.5 && clearsHouse(x, z, size * rockStretch)) {
+          if (inland > 5 && houseDistance(x, z) > 0.3 + size * rockStretch) {
             stones.push({ x, y, z, size });
           }
         }
       } else if (inland > 7 && random() < area * 0.105) {
-        trees.push({ x, y, z, h: 2.1 + random() ** 2 * 4.3, outer: r + step >= outerLimit });
+        trees.push({ x, y, z, h: 2.1 + random() ** 2 * 4.3, far: true, outer: r + step >= outerLimit });
       }
 
       const cover = THREE.MathUtils.clamp(
@@ -202,24 +216,36 @@ function terrain(soil, detail, random) {
       if (low <= lakeLevel) submerged.push(a, d, c, d, b, c);
     }
   }
-  const cobbles = scatterCobbles(vertices, random).filter(({ x, z, size }) =>
-    clearsHouse(x, z, size * rockStretch),
-  );
+  // Frame the new windows in small stands, leaving open water straight ahead.
+  plant(-18.6, -11.7, 5.9);
+  plant(-20.3, -10, 3.8);
+  plant(-26.5, -8, 5.3);
+  plant(-25, 5.9, 6.1);
+  plant(-28, 4.7, 3.9);
+  plant(-27, 12.8, 4.9);
+  plant(-23, 21.4, 6.4);
+  plant(-20.1, 23, 4.1);
+  plant(-12.6, 25.5, 5.8);
+  plant(-13.8, 27.6, 3.8);
+  plant(-6.6, 28.7, 5.4);
+  plant(-4.7, 27.9, 2.3);
+  plant(5.3, 24.5, 6.4);
+  plant(7.6, 25.1, 3.6);
+  plant(11.7, 13.2, 5.7);
+  plant(13.5, 19.4, 4.8);
+  const cobbles = scatterCobbles(vertices, radii, random);
   // The terrain vertices are close enough for the broad shadows under the firs.
-  for (const { x, z, h } of trees) {
-    const center = hypot(x, z);
-    if (center > 25) continue;
+  const nearEnd = radii.findIndex((r) => r >= 32) * 3;
+  for (const { x, z, h, far } of trees) {
+    if (far) continue;
     const radius = h * 0.48;
-    for (const { r, row } of rings) {
-      if (Math.abs(r - center) > radius) continue;
-      for (let i = row * 3; i < (row + segments) * 3; i += 3) {
-        const distance = ((vertices[i] - x) ** 2 + (vertices[i + 2] - z) ** 2) / radius ** 2;
-        if (distance < 1) {
-          color
-            .fromArray(colors, i)
-            .multiplyScalar(1 - 0.86 * (1 - distance) ** 2)
-            .toArray(colors, i);
-        }
+    for (let i = 0; i < nearEnd; i += 3) {
+      const distance = ((vertices[i] - x) ** 2 + (vertices[i + 2] - z) ** 2) / radius ** 2;
+      if (distance < 1) {
+        color
+          .fromArray(colors, i)
+          .multiplyScalar(1 - 0.86 * (1 - distance) ** 2)
+          .toArray(colors, i);
       }
     }
   }
@@ -229,6 +255,7 @@ function terrain(soil, detail, random) {
   geometry.setIndex(indices);
   const water = new THREE.BufferGeometry();
   water.setAttribute('position', geometry.attributes.position);
+  water.setAttribute('ring', new THREE.Float32BufferAttribute(radii, 1));
   water.setIndex(submerged);
   const contact = rockContacts([...stones, ...cobbles]);
   const ground = new THREE.Mesh(geometry, groundMaterial(soil, detail, contact));
@@ -236,13 +263,14 @@ function terrain(soil, detail, random) {
 }
 
 function rockContacts(stones) {
-  const width = 1024;
+  // Keep the original texel size and origin under the lab windows.
+  const width = 1344;
   const pixels = new Uint8Array(width * width);
   const scale = width / contactSpan;
   for (const { x, z, size } of stones) {
-    if (hypot(x, z) >= contactSpan / 2) continue;
-    const cx = x * scale + width / 2 - 0.5;
-    const cz = z * scale + width / 2 - 0.5;
+    if (hypot(x, z) > 45) continue;
+    const cx = (x + contactOffset) * scale + width / 2 - 0.5;
+    const cz = (z - contactOffset) * scale + width / 2 - 0.5;
     const radius = size * scale;
     const extent = radius * rockStretch * 1.55;
     const c = cos(rockYaw(x)), s = sin(rockYaw(x));
@@ -300,7 +328,7 @@ function groundMaterial(soil, detail, contact) {
         float grain = texture2D(detail, point.xz * .58).r;
         vec3 surface = mix(vec3(grain), texture2D(soil, point.xz * .2).rgb, upland);
         float wet = 1. - smoothstep(.01, .13, height + .18 * (grain - .63));
-        float shadow = texture2D(contact, point.xz / ${contactSpan}. + .5).r;
+        float shadow = texture2D(contact, (point.xz + vec2(${contactOffset}, -${contactOffset})) / ${contactSpan} + .5).r;
         gl_FragColor = vec4(tint * surface * (1. - .62 * wet) * (1. - .82 * shadow), 1.);
         #include <colorspace_fragment>
       }
@@ -317,7 +345,10 @@ function lake(sky, detail, geometry) {
     vertexShader: `
       varying vec3 world;
       varying float depth;
+      varying float radius;
+      attribute float ring;
       void main() {
+        radius = ring;
         world = (modelMatrix * vec4(position.x, 0., position.z, 1.)).xyz;
         depth = world.y - position.y;
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
@@ -330,6 +361,7 @@ function lake(sky, detail, geometry) {
       uniform float time;
       varying vec3 world;
       varying float depth;
+      varying float radius;
       void main() {
         vec3 ray = normalize(world - cameraPosition);
         vec2 p = world.xz;
@@ -341,7 +373,7 @@ function lake(sky, detail, geometry) {
         vec3 reflected = reflect(ray, normalize(vec3(slope.x, 1., slope.y)));
         vec2 uv = equirectUv(reflected);
         // Bring the panorama's fir silhouettes into the far bank reflection.
-        float farBank = smoothstep(28., 45., length(p));
+        float farBank = smoothstep(28., 45., radius);
         float trees = farBank * (1. - smoothstep(0., 5.5, depth + 1.4 * wave));
         vec3 canopy = texture2D(sky, vec2(uv.x, .46 + .014 * depth + .05 * chop)).rgb;
         vec3 light = mix(texture2D(sky, uv).rgb, canopy, trees * .93);
@@ -455,7 +487,7 @@ function rocks(stones, detail, shore = false) {
 
 // Place clusters at mesh samples, so some stones break the surface and
 // others sit on the dry bank. One batch covers the full perimeter.
-function scatterCobbles(vertices, random) {
+function scatterCobbles(vertices, radii, random) {
   const stones = [];
   for (let i = 0; i < vertices.length; i += 3) {
     const x = vertices[i],
@@ -464,7 +496,7 @@ function scatterCobbles(vertices, random) {
     const margin = y - lakeLevel;
     if (margin < -0.09 || margin > 0.57) continue;
     const cluster = noise.noise(x * 0.33, z * 0.33, 5.3);
-    const far = hypot(x, z) > 32;
+    const far = radii[i / 3] > 32;
     if (random() > (far ? 0.235 : 0.135) * (1 + cluster * 4)) continue;
     const coarse = THREE.MathUtils.smoothstep(margin, 0, 0.5);
     const size = (far ? 2.4 : 1) * (0.075 + (0.2 + 0.21 * coarse) * random() ** 2);
@@ -492,8 +524,8 @@ function forest(group, bough, grove, trees, random) {
     );
   };
   const plane = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
-  const near = trees.filter((t) => hypot(t.x, t.z) < 32);
-  const far = trees.filter((t) => hypot(t.x, t.z) >= 32);
+  const near = trees.filter((t) => !t.far);
+  const far = trees.filter((t) => t.far);
   const perGrove = 5;
   const woods = new THREE.InstancedMesh(plane, material, far.length * perGrove);
   const tile = new THREE.InstancedBufferAttribute(new Float32Array(woods.count), 1);
@@ -535,7 +567,8 @@ function createLandscape(sky, [bough, detail, grove, soil]) {
   ground.name = 'Shore';
   const surface = lake(sky, detail, water);
   group.add(ground, rocks(stones, detail), surface);
-  forest(group, bough, grove, trees, random);
+  // Start the forest at its established seed independently of cobble count.
+  forest(group, bough, grove, trees, randomSequence(163208488));
   group.add(rocks(cobbles, detail, true));
   return { group, resetLakeVisibility: lakeBreeze(surface) };
 }

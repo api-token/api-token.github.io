@@ -2,7 +2,7 @@
 
 ## Decision
 
-Model a sheltered, mixed sand-and-gravel shore in a glacial basin. Give the water a shallow shelf, let the exposed bank rise gently, then take up the remaining height on the wooded slope toward the lab. Keep a visible apron of cool gray stone between the trees and water on both shores. Retain the moonlit opening, dense distant forest and snow higher up. Exclude houses and exposed dirt from the shore.
+Model a sheltered, mixed sand-and-gravel shore in a glacial basin. Give the water a shallow shelf, let the exposed bank rise gently, then take up the remaining height on the wooded slope toward the house. Keep a visible apron of cool gray stone between the trees and water on both shores. Retain the moonlit opening, dense distant forest and snow higher up. Exclude houses and exposed dirt from the shore.
 
 The field evidence, independent terrain review and mesh measurements agree on separating the beach from the upland. A single slope for the whole bank would miss that distinction. Steeper rocky headlands are plausible, but a gentler depositional shore suits these two windows.
 
@@ -18,20 +18,22 @@ The field evidence, independent terrain review and mesh measurements agree on se
 
 The pre-redesign mesh flattened only a narrow elevation band. The transition concentrated the drop just uphill. Coarse triangles on the far side cut across that band. Trees were placed by elevation, with separate hand-placed pines bypassing that rule. The closest near pine and far grove center were 0.44 m and 0.38 m from water. Along the north and east views, the steepest one-metre drops were 0.53 m and 0.57 m.
 
-Use the gentler end of the lake study and the overlap with the Tahoe classes. These targets fit the scale of the room and the view through its windows.
+Use the gentler end of the lake study and the overlap with the Tahoe classes. These targets fit the scale of the lab and the view through its windows.
 
 | Feature | Design target | Reason |
 | --- | --- | --- |
 | Exposed bank | About 10–13% (5.7–7.4°) for the first 5 m | Leave enough room to read the slope and wet edge |
 | Shallows | About 5–8% for the first few metres underwater | Continue the profile into a gradual change in water color |
-| Trees | At least 5 m horizontal clearance for trunks and grove centers, with extra space for the wider far groves | Keep branches and roots back from the active shore |
+| Trees | At least 5 m horizontal clearance for each trunk, including the scattered trees in distant groves | Keep branches and roots back from the active shore |
 | Lab slope | Water about 16–18 m from the two window viewpoints, with a smooth change of grade above the beach | Spread the roughly 3 m fall without losing the lake behind a shoulder |
 
 Grade is vertical rise divided by horizontal run. A 10% grade rises 0.5 m over 5 m. The lake survey averaged full beach profiles. The five-metre check below isolates the part of this scene closest to the water.
 
 ## Applied design and checks
 
-The model now measures distance to a pair of irregular shorelines. The first 3 m underwater follow a 6.5% grade, then deepen. On land the nominal grade is 11.8%, with small variations along the shore. The grade changes gradually between 4 and 6 m inland. This leaves room to reach the lab floor without compressing the drop into a short ledge. The soil texture fades out within 10.5 m of the lab center, well before the beach. Wet gravel darkens at the water and larger cobbles cluster higher up.
+The model now measures distance to a pair of irregular shorelines. The first 3 m underwater follow a 6.5% grade, then deepen. On land the nominal grade is 11.8%, with small variations along the shore. The grade changes gradually between 4 and 6 m inland. Above the beach the slope follows the stepped foundation and west stoop, reaching a nominal 24 cm below floor level. The rounded grade remains under the lab’s corner windows. The soil texture fades out within 10.5 m of the lab center, well before the beach. Wet gravel darkens at the water and larger cobbles cluster higher up.
+
+The island extends up to 18 m farther toward the west and south wings. The extra space comes from stretching the existing mesh rings and narrowing them again underwater. The closest points of the two shores remain 13.35 m apart.
 
 The comparison uses the mesh immediately before the profile redesign. All distances are horizontal. Both cameras are 1.73 m above the lab floor. North uses (x, z) = (2.43, −5.10) at 0.346 radians clockwise from north. East uses (5.16, −1.08) at 1.54 radians.
 
@@ -43,6 +45,6 @@ The comparison uses the mesh immediately before the profile redesign. All distan
 
 The north beach was already gentle at the water. The steep section above it needed the extra room. In the east, both sections needed regrading. Oblique views cross more ground than a line perpendicular to the shore, so their apparent grades can be lower than the design grade.
 
-Across 360 evenly spaced directions from the room center, the median five-metre grade fell from 25.3% to 12.0% on the near side and from 27.5% to 10.8% across the lake. Every direction now crosses the mesh waterline twice. Measuring from each tree position to the closest line segment where the terrain meets the lake gives a minimum of 5.58 m for individual pines and 7.10 m for grove centers. Branches and the outer trees painted into each seven-tree cluster can extend closer.
+Across 360 evenly spaced directions from the lab center, the median five-metre grade fell from 25.3% to 11.5% on the near side and from 27.5% to 10.8% across the lake. Every direction crosses the mesh waterline twice. Measuring horizontally from each trunk to the nearest waterline segment gives a minimum of 5.89 m on the island and 5.83 m on the far shore. Branches can extend closer.
 
-The denser shoreline costs about 13,500 additional terrain and water triangles. The open lake uses wider mesh spacing. All 1,734 distant groves share one instanced draw. On the near shore, each fir has a distinct lean, crown profile and branch spacing. The trunks share one instanced draw. Branches are batched by stand, with extra shoots visible near the windows. Terrain color and contact shadows are computed once, and the water reuses the shore vertices without a reflection pass.
+The island extension keeps the same terrain and water triangle counts. All 8,670 distant firs share one instanced draw. On the near shore, each fir has a distinct lean, crown profile and branch spacing. The trunks share one instanced draw. Branches are batched by stand, with extra shoots visible near the windows. Terrain color and contact shadows are computed once, and the water reuses the shore vertices without a reflection pass.
