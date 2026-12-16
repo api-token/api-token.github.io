@@ -603,6 +603,10 @@ def telescope():
     turn(black, [(0.806, 0.135), (0.602, 0.135), (0.602, 0.117), (0.593, 0.113)])
     turn(glass, [(0.592, 0.115), (0.599, 0.09), (0.604, 0.06), (0.607, 0.025)])
     shaft(glass, at(0.59), at(0.607), 0.025, 36)
+    # Slip the dust cap over the brass rim while the telescope is on display.
+    turn(rubber, [(0.795, 0.151), (0.795, 0.156), (0.814, 0.156), (0.818, 0.152),
+                  (0.818, 0.139), (0.815, 0.136)])
+    shaft(rubber, at(0.809), at(0.815), 0.14, 36)
     for s in (-0.497, 0.46):
         turn(brass, [(s, 0.12), (s + 0.002, 0.123), (s + 0.01, 0.123), (s + 0.012, 0.12)])
 
@@ -686,6 +690,8 @@ def telescope():
         shaft(brass, end - stem * 0.004, end + stem * 0.006, 0.026)
 
     tray = floor + vertical * 0.69
+    underside = tray - vertical * 0.026
+    brace = underside - vertical * 0.0125
     for i in range(3):
         a = pi / 6 + i * 2 * pi / 3
         radial = Vector((cos(a), sin(a), 0))
@@ -709,8 +715,9 @@ def telescope():
         shaft(bronze, foot, hinge.lerp(foot, 0.914), 0.044, 16, 0.049)
         shaft(brass, hinge.lerp(foot, 0.917), hinge.lerp(foot, 0.932), 0.051, 16)
         shaft(rubber, foot - vertical * 0.064, foot + vertical * 0.013, 0.058, 20, 0.049)
-        rail(bronze, tray + radial * 0.136, hinge.lerp(foot, 0.49), tangent, 0.038, 0.025)
-    shaft(walnut, tray - vertical * 0.026, tray, 0.244, 36)
+        joint = hinge.lerp(foot, (hinge.z - brace.z) / (hinge.z - foot.z))
+        rail(bronze, brace + radial * 0.136, joint, tangent, 0.038, 0.025)
+    shaft(walnut, underside, tray, 0.244, 36)
     shaft(black, tray, tray + vertical * 0.006, 0.234, 36)
     torus(brass, tray + vertical * 0.004, 0.24, 0.01)
     for i, length in enumerate((0.097, 0.131, 0.112)):
