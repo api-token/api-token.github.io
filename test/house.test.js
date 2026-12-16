@@ -366,6 +366,68 @@ test('the grocery counter beside the fridge is clear to the back of a shopping b
   }
 });
 
+test('pocket doors have a solid receiving jamb and an open pocket', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const doors = house.children.filter((obj) => obj.userData.slide);
+  assert.equal(doors.length, 5);
+  for (const door of doors) {
+    const [x0, z0, x1, z1, dx, dz] = door.userData.slide;
+    const travel = new Vector3(dx, 0, dz).normalize();
+    const half = Math.max(x1 - x0, z1 - z0) / 2;
+    for (const y of [0.06, 1.73]) {
+      const center = new Vector3((x0 + x1) / 2, y, (z0 + z1) / 2);
+      const pocket = new Raycaster(center, travel, 0, half + 0.1);
+      assert.equal(pocket.intersectObject(walls).length, 0, door.name);
+      const stop = new Raycaster(center, travel.clone().negate(), 0, half + 0.025);
+      const [hit] = stop.intersectObject(walls);
+      assert.ok(hit && hit.distance >= half + 0.005, door.name + ' receiving jamb at ' + y);
+    }
+  }
+});
+
+test('the lab lining meets the great room at the head and both jambs', () => {
+  const frame = [lab.getObjectByName('Architecture'), house.getObjectByName('Walls')];
+  lab.updateMatrixWorld();
+  house.updateMatrixWorld();
+  for (const z of [6.069, 6.071, 6.075, 6.079, 6.081]) {
+    for (const side of [-1, 0, 1]) {
+      const origin = side ? new Vector3(side * 1.12, 1.73, z) : new Vector3(0, 2.99, z);
+      const ray = new Raycaster(origin, new Vector3(side, side ? 0 : 1, 0), 0, 0.103);
+      const [hit] = ray.intersectObjects(frame);
+      assert.ok(hit && hit.distance > 0.099, `lab return at z=${z}, side=${side}`);
+    }
+  }
+});
+
+test('chair rails stop outside the door casing', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  // Both faces of the gallery passage and main bedroom, then the laundry in the hall.
+  for (const [x, z, dx, dz] of [
+    [-12.245, 6, 0, 1], [-10.555, 6, 0, -1],
+    [-13.035, 1.2, 0, 1], [-11.945, 1.2, 0, -1], [-9.6, 1.465, 1, 0],
+  ]) {
+    const dir = new Vector3(dx, 0, dz);
+    const origin = new Vector3(x, 0.842, z).addScaledVector(dir, -0.25);
+    const ray = new Raycaster(origin, dir, 0, 0.15);
+    const [rail] = ray.intersectObject(walls);
+    ray.ray.origin.y = 1;
+    const [jamb] = ray.intersectObject(walls);
+    assert.ok(rail && jamb && Math.abs(rail.distance - jamb.distance) < 0.001, `casing at ${x}, ${z}`);
+  }
+});
+
+test('the powder room crown stands proud of the service lining up to the ceiling', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  for (const z of [3.89, 4.86, 5.83]) {
+    const ray = new Raycaster(new Vector3(-6.5, 3.638, z), new Vector3(1, 0, 0), 0, 0.4);
+    const [hit] = ray.intersectObject(walls);
+    assert.ok(hit && hit.point.x < -6.25, 'crown at z=' + z);
+  }
+});
+
 test('the kitchen wall meets the dining return from both sides', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
