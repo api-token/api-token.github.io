@@ -257,34 +257,38 @@ function terrain(soil, detail, random) {
   water.setAttribute('position', geometry.attributes.position);
   water.setAttribute('ring', new THREE.Float32BufferAttribute(radii, 1));
   water.setIndex(submerged);
-  const contact = rockContacts([...stones, ...cobbles]);
+  const contact = contactShadows(stones, cobbles, trees);
   const ground = new THREE.Mesh(geometry, groundMaterial(soil, detail, contact));
-  return { ground, water, trees, stones, cobbles };
+  return { ground, water, contact, trees, stones, cobbles };
 }
 
-function rockContacts(stones) {
+function contactShadows(stones, cobbles, trees) {
   // Keep the original texel size and origin under the lab windows.
   const width = 1344;
   const pixels = new Uint8Array(width * width);
   const scale = width / contactSpan;
-  for (const { x, z, size } of stones) {
-    if (hypot(x, z) > 45) continue;
+  function stamp(x, z, size, stretch, yaw) {
     const cx = (x + contactOffset) * scale + width / 2 - 0.5;
     const cz = (z - contactOffset) * scale + width / 2 - 0.5;
     const radius = size * scale;
-    const extent = radius * rockStretch * 1.55;
-    const c = cos(rockYaw(x)), s = sin(rockYaw(x));
-    // Rotate texel centers back into the rock's elliptical footprint.
+    const extent = radius * stretch * 1.55;
+    const c = cos(yaw), s = sin(yaw);
     for (let j = Math.max(0, Math.ceil(cz - extent)); j <= Math.min(width - 1, cz + extent); j++) {
       for (let i = Math.max(0, Math.ceil(cx - extent)); i <= Math.min(width - 1, cx + extent); i++) {
         const u = (i - cx) * c - (j - cz) * s;
         const v = (i - cx) * s + (j - cz) * c;
-        const distance = hypot(u, v / rockStretch) / radius;
+        const distance = hypot(u, v / stretch) / radius;
         const shade = 1 - THREE.MathUtils.smoothstep(distance, 0.65, 1.55);
         const index = j * width + i;
         pixels[index] = Math.max(pixels[index], 255 * shade);
       }
     }
+  }
+  for (const { x, z, size } of [...stones, ...cobbles]) {
+    if (hypot(x, z) <= 45) stamp(x, z, size, rockStretch, rockYaw(x));
+  }
+  for (const { x, z, h, far } of trees) {
+    if (!far) stamp(x, z, Math.max(0.09, h * 0.048), 1, 0);
   }
   const texture = new THREE.DataTexture(pixels, width, width, THREE.RedFormat);
   texture.generateMipmaps = true;
@@ -294,9 +298,14 @@ function rockContacts(stones) {
   return texture;
 }
 
+const contactShader = `
+  uniform sampler2D contact;
+  float shadowAt(vec2 p) {
+    return texture2D(contact, (p + vec2(${contactOffset}, -${contactOffset})) / ${contactSpan} + .5).r;
+  }
+`;
+
 function groundMaterial(soil, detail, contact) {
-  // Restrict the pine litter to the high ground beside the lab. The entire
-  // shoreline uses neutral stone grain, including the shadows under trees.
   return new THREE.ShaderMaterial({
     name: 'Landscape',
     vertexColors: true,
@@ -318,17 +327,19 @@ function groundMaterial(soil, detail, contact) {
     fragmentShader: `
       uniform sampler2D soil;
       uniform sampler2D detail;
-      uniform sampler2D contact;
+      ${contactShader}
       uniform float level;
       varying vec3 point;
       varying vec3 tint;
       void main() {
         float height = point.y - level;
-        float upland = smoothstep(1.5, 2.35, height) * (1. - smoothstep(8., 10.5, length(point.xz)));
+        float lab = 1. - smoothstep(8., 10.5, length(point.xz));
+        float west = smoothstep(13., 19., -point.x);
+        float upland = smoothstep(1.5, 2.35, height) * max(lab, west);
         float grain = texture2D(detail, point.xz * .58).r;
         vec3 surface = mix(vec3(grain), texture2D(soil, point.xz * .2).rgb, upland);
         float wet = 1. - smoothstep(.01, .13, height + .18 * (grain - .63));
-        float shadow = texture2D(contact, (point.xz + vec2(${contactOffset}, -${contactOffset})) / ${contactSpan} + .5).r;
+        float shadow = shadowAt(point.xz);
         gl_FragColor = vec4(tint * surface * (1. - .62 * wet) * (1. - .82 * shadow), 1.);
         #include <colorspace_fragment>
       }
@@ -336,12 +347,12 @@ function groundMaterial(soil, detail, contact) {
   });
 }
 
-function lake(sky, detail, geometry) {
+function lake(sky, detail, geometry, contact) {
   // Ripple the reflected view direction in world space. Only the distant
   // skyline is sampled, so the water needs no render target or second pass.
   const material = new THREE.ShaderMaterial({
     name: 'Landscape',
-    uniforms: { sky: { value: sky }, detail: { value: detail }, time: { value: 0 } },
+    uniforms: { sky: { value: sky }, detail: { value: detail }, contact: { value: contact }, time: { value: 0 } },
     vertexShader: `
       varying vec3 world;
       varying float depth;
@@ -358,6 +369,7 @@ function lake(sky, detail, geometry) {
       #include <common>
       uniform sampler2D sky;
       uniform sampler2D detail;
+      ${contactShader}
       uniform float time;
       varying vec3 world;
       varying float depth;
@@ -380,6 +392,7 @@ function lake(sky, detail, geometry) {
         vec3 deep = light * vec3(.46, .50, .56) + vec3(.002, .009, .016);
         vec3 shallow = vec3(.016, .055, .078) * (1. + wave + chop) + light * .24;
         shallow *= (1. - .55 * farBank) * (.68 + .32 * smoothstep(0., .055, depth));
+        shallow *= 1. - .82 * shadowAt(p + slope * 2.);
         gl_FragColor = vec4(mix(shallow, deep, smoothstep(0., .28, depth + .12 * (wave + chop))), 1.);
         #include <colorspace_fragment>
       }
@@ -563,9 +576,9 @@ function createLandscape(sky, [bough, detail, grove, soil]) {
   soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
   const random = randomSequence(79);
-  const { ground, water, trees, stones, cobbles } = terrain(soil, detail, random);
+  const { ground, water, contact, trees, stones, cobbles } = terrain(soil, detail, random);
   ground.name = 'Shore';
-  const surface = lake(sky, detail, water);
+  const surface = lake(sky, detail, water, contact);
   group.add(ground, rocks(stones, detail), surface);
   // Start the forest at its established seed independently of cobble count.
   forest(group, bough, grove, trees, randomSequence(163208488));
