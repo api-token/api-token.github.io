@@ -104,11 +104,15 @@ def window(a, b, sill, head, side, *, east_bay=False, fanlight=False):
         block(walnut, (a + gap * i, 0, h), (0.083, 0.207, jamb_height))
     for y in (sill,) if fanlight else (head, sill):
         block(walnut, (mid, 0, y), (width + 0.083, 0.207, 0.085))
+    bead_bottom = sill + (0.0425 if width < 0.5 else 0.06 if east_bay else 0.0795)
+    bead_height = head - 0.503 - bead_bottom
     # Narrow lights across the top of each pane. Keep the broad central view open.
     for i in range(count):
         l = a + gap * i
         block(cedar, (l + gap / 2, 0, head - 0.47), (gap - 0.083, 0.11, 0.066))
         for s in (-1, 1):
+            edge = l + gap / 2 + s * (gap / 2 - 0.0495)
+            block(honey, (edge, side * 0.012, bead_bottom + bead_height / 2), (0.016, 0.024, bead_height), mode="Soft")
             block(walnut, (l + gap / 2 + s * gap * 0.294, 0, head - 0.24), (0.027, 0.068, 0.395))
     if width < 0.5:
         return
