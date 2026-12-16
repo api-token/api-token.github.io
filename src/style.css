@@ -158,8 +158,9 @@ button:focus-visible {
   z-index: 2;
   top: calc(var(--top) + 52px);
   right: var(--margin);
-  width: min(285px, 74vw);
-  max-height: 55dvh;
+  box-sizing: border-box;
+  width: min(327px, 100% - 2 * var(--margin));
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 172px);
   overflow: auto;
   padding: 20px;
   border-radius: 14px;
@@ -168,6 +169,9 @@ button:focus-visible {
 #help p {
   margin: 0.7em 0 0;
   color: #ecdfce;
+}
+#help .touch {
+  display: none;
 }
 footer {
   bottom: var(--bottom);
@@ -191,24 +195,26 @@ kbd {
   background: #241d18a6;
 }
 #hud #openBench {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   white-space: nowrap;
+  gap: 11px;
+  font-size: 14px;
+  height: 44px;
+  padding: 0 15px;
+}
+#hud #openBench:not(.distant) {
   font-weight: 600;
   background: #ffdda2;
   color: #301b0c;
-  padding: 0 19px;
-  gap: 11px;
   border-color: #ffeeca;
-  height: 48px;
 }
 #openBench kbd {
-  border-color: #58392069;
   background: none;
   padding: 1px 5px;
 }
-#hud #openBench:hover {
+#openBench:not(.distant) kbd {
+  border-color: #58392069;
+}
+#hud #openBench:not(.distant):hover {
   background: #ffebc7;
 }
 #houseHint,
@@ -239,12 +245,15 @@ kbd {
   #openBench kbd {
     display: none;
   }
-  #hud #openBench {
-    position: static;
-    transform: none;
-    font-size: 14px;
-    height: 44px;
-    padding: 0 15px;
+}
+@media (width > 810px) and (not (any-pointer: coarse)) {
+  #hud #openBench:not(.distant) {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 15px;
+    height: 48px;
+    padding: 0 19px;
   }
 }
 @media (max-width: 540px) {
@@ -270,6 +279,18 @@ kbd {
   }
 }
 @media (any-pointer: coarse) {
+  #help {
+    width: min(410px, 100% - 2 * var(--margin));
+    padding: 12px;
+    font-size: 14px;
+  }
+  #help > :not(.touch) {
+    display: none;
+  }
+  #help .touch {
+    display: block;
+    margin: 0;
+  }
   #houseHint {
     top: calc(var(--top) + 58px);
     bottom: auto;

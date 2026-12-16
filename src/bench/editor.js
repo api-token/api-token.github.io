@@ -197,6 +197,7 @@ export function createEditor(scene, invalidate, resize) {
     const compact = rect.width < 520 || rect.height < 340;
     const margin = compact ? 38 : 60;
     const toolbar = $('view').getBoundingClientRect();
+    const handles = Array.from($('adjustments').children, (button) => button.getBoundingClientRect());
     let detector = 0;
     const tags = optics.map((p) => {
       const pos = new THREE.Vector3(
@@ -206,14 +207,21 @@ export function createEditor(scene, invalidate, resize) {
       ).project(camera);
       const x = (rect.width * (1 + pos.x)) / 2;
       const y = ((1 - pos.y) * rect.height) / 2;
-      const clearance = x - margin < toolbar.right - rect.left ? toolbar.bottom - rect.top : 0;
-      const above = y < rect.height / 2 && y > lift + clearance + 12;
+      const left = Math.max(margin, Math.min(rect.width - margin, x));
+      const below = Math.min(rect.height - 32, y + offset + 10);
+      const clearance = left - margin < toolbar.right - rect.left ? toolbar.bottom - rect.top : 0;
+      const handle = handles.find(
+        (b) =>
+          rect.left + left + margin > b.left && rect.left + left - margin < b.right &&
+          rect.top + below + 12 > b.top && rect.top + below - 12 < b.bottom,
+      );
+      const above = handle ? Math.min(y - offset - 10, handle.top - rect.top - 12) : y - lift;
       return {
         part: p,
         label: p.type === 'laser' ? 'Laser' : 'D' + ++detector,
         x,
-        left: Math.max(margin, Math.min(rect.width - margin, x)),
-        top: above ? y - lift : Math.min(rect.height - 32, y + offset + 10),
+        left,
+        top: (handle || y < rect.height / 2) && above > clearance + 12 ? above : below,
         visible: Math.abs(pos.x) <= 1 && Math.abs(pos.y) <= 1,
       };
     });
