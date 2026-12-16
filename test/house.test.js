@@ -374,11 +374,15 @@ test('pocket doors have a solid receiving jamb and an open pocket', () => {
   for (const door of doors) {
     const [x0, z0, x1, z1, dx, dz] = door.userData.slide;
     const travel = new Vector3(dx, 0, dz).normalize();
+    const across = new Vector3(-travel.z, 0, travel.x);
     const half = Math.max(x1 - x0, z1 - z0) / 2;
     for (const y of [0.06, 1.73]) {
       const center = new Vector3((x0 + x1) / 2, y, (z0 + z1) / 2);
-      const pocket = new Raycaster(center, travel, 0, half + 0.1);
-      assert.equal(pocket.intersectObject(walls).length, 0, door.name);
+      for (const offset of [-0.018, 0.018]) {
+        const origin = center.clone().addScaledVector(across, offset);
+        const pocket = new Raycaster(origin, travel, 0, half + Math.hypot(dx, dz));
+        assert.equal(pocket.intersectObject(walls).length, 0, door.name);
+      }
       const stop = new Raycaster(center, travel.clone().negate(), 0, half + 0.025);
       const [hit] = stop.intersectObject(walls);
       assert.ok(hit && hit.distance >= half + 0.005, door.name + ' receiving jamb at ' + y);
@@ -405,12 +409,12 @@ test('chair rails stop outside the door casing', () => {
   const walls = house.getObjectByName('Walls');
   // Both faces of the gallery passage and main bedroom, then the laundry in the hall.
   for (const [x, z, dx, dz] of [
-    [-12.245, 6, 0, 1], [-10.555, 6, 0, -1],
-    [-13.035, 1.2, 0, 1], [-11.945, 1.2, 0, -1], [-9.6, 1.465, 1, 0],
+    [-12.234, 6, 0, 1], [-10.566, 6, 0, -1],
+    [-13.024, 1.2, 0, 1], [-11.956, 1.2, 0, -1], [-9.6, 1.476, 1, 0],
   ]) {
     const dir = new Vector3(dx, 0, dz);
     const origin = new Vector3(x, 0.842, z).addScaledVector(dir, -0.25);
-    const ray = new Raycaster(origin, dir, 0, 0.15);
+    const ray = new Raycaster(origin, dir, 0, 0.2);
     const [rail] = ray.intersectObject(walls);
     ray.ray.origin.y = 1;
     const [jamb] = ray.intersectObject(walls);
@@ -425,6 +429,10 @@ test('the powder room crown stands proud of the service lining up to the ceiling
     const ray = new Raycaster(new Vector3(-6.5, 3.638, z), new Vector3(1, 0, 0), 0, 0.4);
     const [hit] = ray.intersectObject(walls);
     assert.ok(hit && hit.point.x < -6.25, 'crown at z=' + z);
+  }
+  for (const z of [3.83, 5.89]) {
+    const up = new Raycaster(new Vector3(-6.22, 3.2, z), new Vector3(0, 1, 0), 0, 0.155);
+    assert.equal(up.intersectObject(walls).length, 1, 'crown return at z=' + z);
   }
 });
 

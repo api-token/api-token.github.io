@@ -46,6 +46,8 @@ EAST_POSTS = (6.22, 10.84, 14.72, 19.28)
 WEST_POSTS = (6.22, 10.84, 14.98, 19.28)
 POST_WIDTH = 0.20
 BAY_CASING = 0.088
+DOOR_CASING = 0.1585
+SERVICE_FACE = 0.186
 SKY = (0.22, 0.43, 1)
 honey = finish("Honey oak", "b77e50")
 cherry = finish("Cherry", "9c583c")
@@ -142,18 +144,26 @@ def window(a, b, sill, head, side, *, east_bay=False, fanlight=False):
 def door_casing(a, b, height, side, lab=False):
     mid = (a + b) / 2
     w = b - a + 0.30
-    y = height + 0.056
-    for x in (a - 0.083, b + 0.083):
-        block(walnut, (x, side * 0.101, height / 2), (0.151, 0.048, height))
+    # Lap the lab's 70 mm lining with a 1 mm reveal for the swinging leaves.
+    back = 0.068 if lab else 0.077
+    reveal = 0.001 if lab else 0.0075
+    if lab:
+        height += reveal
+    # The walnut stands just proud of the rail ends.
+    jamb_size = (DOOR_CASING - reveal, 0.135 - back, height)
+    for edge, direction in ((a, -1), (b, 1)):
+        center = edge + direction * (DOOR_CASING + reveal) / 2
+        block(walnut, (center, side * (back + 0.135) / 2, height / 2), jamb_size)
+        x = edge + direction * 0.083
         block(honey, (x, side * 0.13, height / 2), (0.108, 0.018, height))
         for cy, size in ((0.12, 0.24), (height - 0.13, 0.092)):
             block(walnut, (x, side * 0.145, cy), (0.178, 0.058, size))
-    for mat, yy, width, d, h in [
-        (cedar, y, w, 0.067, 0.112),
-        (oak, y + 0.074, w + 0.094, 0.094, 0.036),
-        (walnut, y + 0.115, w + 0.15, 0.113, 0.046),
+    for mat, y, width, rear, front, h in [
+        (cedar, height + 0.056, w, back if lab else 0.08, 0.147, 0.112),
+        (oak, height + 0.13, w + 0.094, 0.08, 0.174, 0.036),
+        (walnut, height + 0.171, w + 0.15, 0.08, 0.193, 0.046),
     ]:
-        block(mat, (mid, side * (0.08 + d / 2), yy), (width, d, h))
+        block(mat, (mid, side * (rear + front) / 2, y), (width, front - rear, h))
     if lab:
         return
     block(walnut, (mid, 0, height + 0.003), (b - a + 0.02, 0.166, 0.018))
@@ -311,13 +321,14 @@ wall_finishes = {
 }
 
 
-def trim(a, b, side, top, mat, base=True, crown=True):
+def trim(a, b, side, top, mat, base=True, crown=True, face=0.08, return_face=None):
     if b <= a or not mat:
         return
-    x = (a + b) / 2
 
     def strip(m, y, d, h):
-        block(m, (x, side * (0.079 + d / 2), y), (b - a, d, h))
+        # Bed each strip 1 mm into the wall and butt it against its matching return.
+        end = b if return_face is None else b - (return_face - 0.001 + d)
+        block(m, ((a + end) / 2, side * (face - 0.001 + d / 2), y), (end - a, d, h))
 
     if base:
         strip(umber, 0.085, 0.044, 0.17)
@@ -380,6 +391,7 @@ def wall(axis, q, start, end, openings):
             eaves(start, PORCH[1] if q == -19.2 else end)
         # Break long spans at returns so finishes can change between rooms.
         joints = sorted({p for bounds in ROOMS.values() for p in (bounds[::2] if axis == "x" else bounds[1::2])})
+        door_edges = {x for kind, a, b, *_ in openings if kind != "window" for x in (a, b)}
 
         def infill(a, b, low, high):
             if high <= low or b <= a:
@@ -400,6 +412,10 @@ def wall(axis, q, start, end, openings):
                     if low == 0:
                         # Return the skirting and panelling into each post.
                         edge, end_trim = l, r
+                        if l in door_edges:
+                            edge += DOOR_CASING
+                        if r in door_edges:
+                            end_trim -= DOOR_CASING
                         if east_bay:
                             # Run the low skirting under the full stool. The
                             # taller panelling butts into the outside casing.
@@ -416,7 +432,10 @@ def wall(axis, q, start, end, openings):
                         trim(edge, end_trim, s, high, mat, crown=False)
                     if high == top and not eave_wall and not lake_wall:
                         height = CEILING if axis == "z" and q == -6 and s == 1 else top
-                        trim(l, r, s, height, mat, base=False)
+                        # Return the two cross-wall crowns into the thicker service lining.
+                        face = SERVICE_FACE if mat == clay and axis == "z" and q == -6 else 0.08
+                        end_face = SERVICE_FACE if mat == clay and axis == "x" and r == -6 else None
+                        trim(l, r, s, height, mat, base=False, face=face, return_face=end_face)
 
         edge = start
         for opening in openings:
@@ -439,10 +458,13 @@ def wall(axis, q, start, end, openings):
             else:
                 # The opening has real, wood-lined returns. Keep a slot in
                 # the sliding door jambs where the leaf disappears.
-                for x in (a, b):
+                for x, direction in ((a, -1), (b, 1)):
                     if kind in POCKETS:
                         for s in (-1, 1):
                             block(walnut, (x, s * 0.066, high / 2), (0.032, 0.037, high))
+                        if direction != POCKETS[kind]:
+                            # Recess the stop beyond the closed leaf's 5 mm overlap.
+                            block(walnut, (x + direction * 0.012, 0, high / 2), (0.01, 0.095, high))
                     else:
                         block(walnut, (x, 0, high / 2), (0.036, 0.166, high))
                 for s in (-1, 1):
@@ -617,9 +639,10 @@ def structure():
     # Give the shared service wall a deeper lining than the other partitions.
     # Leaves overhanging the back of the old lab bookcase end at x=-6.167.
     with at(name="Service wall"):
-        block(clay, (-6.132, 4.86, 1.818), (0.108, 2.28, 3.636))
+        center = -6 - SERVICE_FACE + 0.054
+        block(clay, (center, 4.86, CEILING / 2), (0.108, 2.28, CEILING))
         block(umber, (-6.197, 4.86, 0.088), (0.025, 2.28, 0.176))
-        obstacle(-6.132, 4.86, 0.108, 2.28)
+        obstacle(center, 4.86, 0.108, 2.28)
     for spec in WALLS:
         wall(*spec)
     gable(6.08, True)
