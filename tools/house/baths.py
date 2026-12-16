@@ -2,6 +2,7 @@
 
 from math import cos, pi, sin, tau
 
+from beds import loft_rows
 from geometry import (
     at,
     black,
@@ -28,6 +29,7 @@ from geometry import (
     umber,
     walnut,
 )
+from seating import outline
 
 celadon = finish("Celadon glaze", "88ada2")
 mist = finish("Sea salt", "ccdbcc")
@@ -63,8 +65,55 @@ def cupboard(x, z, y, w, h, hand=0, *, upper=False):
 
 
 def towels(x, z, y, w=0.34):
-    for i, mat in enumerate((reed, chalk, linen)):
-        block(mat, (x + 0.005 * i, z - 0.007 * i, y + 0.035 + 0.069 * i), (w - 0.014 * i, 0.25, 0.07), 0.03)
+    for i, (mat, height) in enumerate(((reed, 0.058), (chalk, 0.068), (linen, 0.077))):
+        rows = []
+        for j in range(9):
+            t = j / 8
+            inset = 0.014 * (1 - abs(sin(tau * t)))
+            edge = outline(w - 0.014 * i - 2 * inset, 0.25 - 2 * inset, 0.018)
+            row = [(x + 0.005 * i + u, z - 0.007 * i - 0.009 * t + v, y + height * t) for u, v in edge]
+            rows.append((mat, row + [row[0]]))
+        loft_rows(rows)
+        bm, index = mesh("Soft", mat)
+        for cap in (reversed(rows[0][1][:-1]), rows[-1][1][:-1]):
+            bm.faces.new([bm.verts.new(point(p)) for p in cap]).material_index = index
+        y += height
+
+
+def folded_towel(mat, width, length, radius):
+    """Wrap both sides around the rail and vary the drop along each hem."""
+    phase = {mist: 0, linen: 2, chalk: 4}[mat]
+    band = 0.045 + 0.009 * sin(phase)
+    for side in (-1, 1):
+        drop = length * (0.93 + 0.09 * side * cos(phase))
+        rows = [(mat, i * pi / 8, 0) for i in range(5)]
+        rows += [(mat, pi / 2, drop * t) for t in (0.13, 0.36, 0.64)]
+        rows += [
+            (mat, pi / 2, drop - band - 0.021),
+            (pine, pi / 2, drop - band - 0.015),
+            (mat, pi / 2, drop - band),
+            (pine, pi / 2, drop - band + 0.012),
+            (mat, pi / 2, drop),
+        ]
+        outer, inner = [], []
+        for color, angle, distance in rows:
+            t = distance / drop
+            front, back = [], []
+            for i in range(13):
+                u = i / 6 - 1
+                wave = 0.012 * sin(7 * u + phase + side * t) + 0.007 * cos(12 * u - 2 * t)
+                sag = (0.025 * (1 - u * u) + 0.013 * u * cos(phase)) * t
+                for path, r in ((front, radius + 0.006), (back, radius)):
+                    z = side * (r * sin(angle) + 0.006 * t) + wave * t
+                    path.append((width * u / 2, z, r * cos(angle) - distance - sag))
+            outer.append((color, front))
+            inner.append((mat, back))
+        loft_rows(outer, reverse=side > 0)
+        loft_rows(inner, reverse=side < 0)
+        loft_rows((outer[-1], inner[-1]), reverse=side > 0)
+        for edge, reverse in ((0, side < 0), (-1, side > 0)):
+            seam = [(mat, [a[edge], b[edge]]) for (_, a), (_, b) in zip(outer, inner)]
+            loft_rows(seam, reverse=reverse)
 
 
 def bottle(x, z, y, mat, h=0.16):
@@ -630,9 +679,8 @@ def laundry(w, d, h):
     for x in (0.437, 1.43):
         pin((x, back + 0.045, 1.397), (x, back + 0.132, 1.397), 0.017)
     pin((0.416, back + 0.131, 1.397), (1.451, back + 0.131, 1.397), 0.014)
-    block(linen, (0.729, back + 0.13, 1.213), (0.306, 0.056, 0.411), 0.022)
-    for y in (1.056, 1.078):
-        block(pine, (0.729, back + 0.158, y), (0.288, 0.004, 0.009))
+    with at(0.729, back + 0.131, 1.397):
+        folded_towel(linen, 0.306, 0.39, 0.014)
     block(oak, (0, back + 0.228, 1.524), (w, 0.456, 0.048))
     block(walnut, (0, back + 0.236, 2.424), (w, 0.472, 0.072))
     for s in (-1, 1):
@@ -675,9 +723,8 @@ def towel_rail(width, length, colors):
     step = (width - 0.128) / len(colors)
     for i, mat in enumerate(colors):
         x = (i + 0.5 - len(colors) / 2) * step
-        block(mat, (x, 0.115, -length / 2), (step - 0.021, 0.067, length + 0.085), 0.031)
-        for y in (0.022, 0.051):
-            block(pine, (x, 0.149, y - length), (step - 0.065, 0.003, 0.011), mode="Soft")
+        with at(x, 0.121):
+            folded_towel(mat, step - 0.021, length, 0.015)
 
 
 def bath_details():
