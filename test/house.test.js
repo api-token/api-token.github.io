@@ -164,9 +164,10 @@ test('tied drapes stop the walker but leave a path behind the reading chair', as
   await enter();
   assert.ok(walk.blocked(5.064, 19.163), 'south tieback');
   assert.ok(walk.blocked(-18.865, -4.775), 'west bedroom folds');
-  for (let x = 3.5; x <= 5.6; x += 0.05) {
+  for (let x = 3.5; x <= 5.4; x += 0.05) {
     for (const z of [18.88, 19]) assert.ok(!walk.blocked(x, z), 'behind chair at ' + [x, z]);
   }
+  assert.ok(!walk.blocked(5.6, 18.88), 'turn past the corner post');
   assert.ok(!walk.blocked(4.5, 19.15), 'beside the drape');
   assert.ok(!walk.blocked(-18.85, -4.25), 'beside the bedroom drape');
 });

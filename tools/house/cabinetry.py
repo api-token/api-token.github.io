@@ -228,6 +228,7 @@ def bench(name, w, d, h):
         block(walnut, (0, -d / 2 + 0.032, (h + base) / 2), (w, 0.063, h - base))
         block(oak, (0, -d / 2 + 0.042, h - 0.029), (w, 0.085, 0.058))
     if n > 1:
+        inset, depth, rise = (0.52, -0.062, 0.194) if name == "Dining seat" else (0.377, -0.135, 0.198)
         for s in [-1, 1]:
-            with at(s * (w / 2 - 0.377), -0.135, seat + 0.198, s * 16):
+            with at(s * (w / 2 - inset), depth, seat + rise, s * 16):
                 pillow(0.556, 0.402, 0.12, 0.358, (rust if mat == velvet else velvet, honey, linen), s)
