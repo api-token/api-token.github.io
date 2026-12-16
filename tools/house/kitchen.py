@@ -11,6 +11,7 @@ from geometry import (
     brass,
     cedar,
     chalk,
+    counter_slab,
     finish,
     globe,
     mesh,
@@ -20,7 +21,9 @@ from geometry import (
     plaster,
     point,
     quad,
+    rectangle,
     reed,
+    rim,
     rod,
     stone,
     tube,
@@ -111,34 +114,13 @@ def base(w, d, top, island=False, basin=None, dishwasher=None):
     return face
 
 
-def rectangle(left, right, back, front, y):
-    return [(left, front, y), (right, front, y), (right, back, y), (left, back, y)]
-
-
-def rim(mat, outer, inner):
-    for i in range(4):
-        quad(mat, [outer[i - 1], outer[i], inner[i], inner[i - 1]])
-
-
 def worktop(w, d, h, opening=None):
     """Ease only the perimeter so the cutout stays flush with the fittings."""
 
+    inset = (-w / 2 + 0.005, w / 2 - 0.005, -d / 2 + 0.005, d / 2 - 0.005)
+
     def slab(left, right, back, front):
-        if right <= left or front <= back:
-            return
-        bottom = rectangle(left, right, back, front, h - 0.042)
-        edge = rectangle(left, right, back, front, h - 0.005)
-        top = rectangle(
-            max(left, -w / 2 + 0.005),
-            min(right, w / 2 - 0.005),
-            max(back, -d / 2 + 0.005),
-            min(front, d / 2 - 0.005),
-            h,
-        )
-        quad(ivory, bottom[::-1])
-        rim(ivory, bottom, edge)
-        rim(ivory, edge, top)
-        quad(ivory, top)
+        counter_slab(ivory, (left, right, back, front), h - 0.042, h, inset)
 
     if not opening:
         slab(-w / 2, w / 2, -d / 2, d / 2)

@@ -10,6 +10,7 @@ from geometry import (
     brass,
     cedar,
     chalk,
+    counter_slab,
     finish,
     footprint,
     globe,
@@ -20,8 +21,8 @@ from geometry import (
     plaster,
     panel,
     point,
-    quad,
     reed,
+    rim,
     rod,
     stone,
     tube,
@@ -186,11 +187,6 @@ def tap(x, z, y, reach=0.225):
         arc = [(0, r - r * cos(i * pi / 10), 0.226 + r * sin(i * pi / 10)) for i in range(11)]
         tube(brass, [(0, 0, 0.077), *arc, (0, reach, 0.195)], 0.013, mode="Solid")
         pin((0, reach, 0.177), (0, reach, 0.203), 0.018)
-
-
-def rim(mat, outer, inner):
-    for i in range(len(outer)):
-        quad(mat, (outer[i - 1], outer[i], inner[i], inner[i - 1]))
 
 
 def waste(x, z, y, radius, edge, fall, *, rectangular=False, n=32):
@@ -656,16 +652,9 @@ def laundry(w, d, h):
         cupboard(-0.286, front - 0.077, 0.251 + i * 0.247, 0.823, 0.247)
     # Farmhouse sink. The apron replaces the front edge of the slab.
     x = -1.151
-    inset = w / 2 - 0.005
+    inset = (-w / 2 + 0.005, w / 2 - 0.005, back, front - 0.005)
     for a, b in ((-w / 2, x - 0.419), (x + 0.419, w / 2)):
-        ends = [(a, front), (b, front), (b, back), (a, back)]
-        bottom = [(u, v, opening) for u, v in ends]
-        edge = [(u, v, h - 0.005) for u, v in ends]
-        top = [(max(-inset, min(u, inset)), min(v, front - 0.005), h) for u, v in ends]
-        quad(plaster, bottom[::-1])
-        rim(plaster, bottom, edge)
-        rim(plaster, edge, top)
-        quad(plaster, top)
+        counter_slab(plaster, (a, b, back, front), opening, h, inset)
     block(plaster, (x, (back - 0.172) / 2, h - slab / 2), (0.838, -0.172 - back, slab))
     block(chalk, (x, 0.109, h - 0.228), (0.838, 0.562, 0.02))
     for s in (-1, 1):

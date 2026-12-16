@@ -96,18 +96,6 @@ def cabinet(w, d, h, layout, mat=cedar):
             leaf(x, z, (stop + base + step) / 2, width, stop - base - step, mat, 1 if key == "L" else -1)
 
 
-def bedside_clock():
-    block(walnut, (0, 0, 0.013), (0.136, 0.081, 0.026), 0.006)
-    with at(h=0.096):
-        rod(brass, (0, -0.032, 0), (0, 0.032, 0), 0.079, 24, mode="Solid")
-        rod(plaster, (0, 0.032, 0), (0, 0.035, 0), 0.068, 24, mode="Solid")
-        for x, y in [(0, 0.058), (0, -0.058), (-0.058, 0), (0.058, 0)]:
-            rod(brass, (x, 0.035, y), (x, 0.038, y), 0.005, 6, mode="Solid")
-        for x, y in [(-0.029, 0.017), (0.024, 0.043)]:
-            rod(black, (0, 0.039, 0), (x, 0.039, y), 0.004, 6, mode="Solid")
-        rod(brass, (0, 0.035, 0), (0, 0.046, 0), 0.007, 8, mode="Solid")
-
-
 def casework(name, w, d, h):
     if name in ("Wardrobe", "Guest wardrobe"):
         cabinet(w, d, h, "LRLRLR" if w > 3 else "LRLR", pine if w > 3 else oak)
@@ -120,7 +108,10 @@ def casework(name, w, d, h):
             books(0.156, 0.117, h, 2, 0.247)
         elif name == "Main right":
             with at(-0.18, 0.122, h, 24):
-                bedside_clock()
+                block(walnut, (0, 0, 0.031), (0.163, 0.104, 0.062), 0.005)
+                block(brass, (0, 0, 0.063), (0.16, 0.101, 0.002), mode="Solid")
+                block(cedar, (0, 0, 0.073), (0.165, 0.106, 0.018), 0.004)
+                block(brass, (0, 0.053, 0.054), (0.026, 0.005, 0.027), 0.002, mode="Solid")
         else:
             bowl(-0.17, 0.105, h, 0.104, rust)
     elif name == "Library":

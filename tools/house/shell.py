@@ -1,7 +1,6 @@
 """Timber frame and glazing. Placement follows plan.py, in metres."""
 
 from math import cos, pi, sin
-from os import getenv
 from random import Random
 
 from geometry import (
@@ -729,8 +728,6 @@ def structure():
     gable(6.08, True)
     gable(19.42)
     roof()
-    if getenv("HOUSE_STAGE", "finished") == "finished":
-        electrics()
 
     # At the projecting corner the two plaster faces stop short of each
     # other. Set the post just clear of the sink counter and lap both trims.

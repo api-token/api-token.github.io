@@ -115,6 +115,28 @@ def quad(mat, corners, print_rect=None):
     objects[group, "Surface"][2].append((f, mat, print_rect))
 
 
+def rectangle(left, right, back, front, y):
+    return [(left, front, y), (right, front, y), (right, back, y), (left, back, y)]
+
+
+def rim(mat, outer, inner):
+    for i in range(len(outer)):
+        quad(mat, (outer[i - 1], outer[i], inner[i], inner[i - 1]))
+
+
+def counter_slab(mat, bounds, bottom, height, inset):
+    left, right, back, front = bounds
+    if right <= left or front <= back:
+        return
+    base = rectangle(*bounds, bottom)
+    edge = rectangle(*bounds, height - 0.005)
+    top = rectangle(max(left, inset[0]), min(right, inset[1]), max(back, inset[2]), min(front, inset[3]), height)
+    quad(mat, base[::-1])
+    rim(mat, base, edge)
+    rim(mat, edge, top)
+    quad(mat, top)
+
+
 def block(mat, center, size, bevel=0, *, mode=None):
     w, d, h = size
     assert min(size) > 0, (group, center, size)
