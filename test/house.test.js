@@ -111,6 +111,38 @@ test('swing and pocket doors wait for the walker, including with reduced motion'
   assert.equal(face(-10.2, 0.65, -12.5, 1.2), null);
 });
 
+test('a walker caught between closing lab doors can reopen them while facing the lake', async () => {
+  const { face, walk, step, enter } = fixture();
+  await enter();
+  face(0, 6.55, 0, 6);
+  await walk.toggle();
+  for (let i = 0; i < 20; i++) step(false);
+  assert.ok(!walk.blocked(0, 6.55));
+  assert.ok(walk.blocked(0, 6.65));
+  assert.equal(face(0, 6.55, 0, 12), 'Open lab doors');
+  await walk.toggle();
+  for (let i = 0; i < 20; i++) step(false);
+  for (let z = 6.55; z <= 8; z += 0.05) assert.ok(!walk.blocked(0, z));
+  assert.equal(face(0, 8, 0, 12), null);
+});
+
+test('a walker facing away can reverse a stalled opening after switching to reduced motion', async () => {
+  const { face, walk, step, enter } = fixture();
+  await enter();
+  face(0, 8, 0, 6);
+  await walk.toggle();
+  step();
+  face(0, 6.55, 0, 6);
+  await walk.toggle();
+  assert.ok(step(false));
+  assert.ok(!step());
+  assert.equal(face(0, 6.55, 0, 12), 'Close lab doors');
+  await walk.toggle();
+  assert.ok(step());
+  assert.equal(face(0, 6.55, 0, 6), 'Open lab doors');
+  assert.ok(!walk.blocked(0, 6.65));
+});
+
 test('the walk to the record player follows the curved side of the grand piano', async () => {
   const { walk, enter } = fixture();
   await enter();
@@ -370,6 +402,51 @@ test('the bedrooms have separate controls and each pocket door works from inside
     step();
     assert.ok(!walk.blocked(x, 1.2));
   }
+});
+
+for (const [near, far, pose] of [
+  ['guest room', 'laundry', [-10.48, 0.51, -9.6, 2.005]],
+  ['laundry', 'guest room', [-9.2, 2.4, -10.31, 1.2]],
+]) {
+  test('E and a center tap select the visible door from the ' + near, async () => {
+    const { camera, face, walk, step, enter, room } = fixture();
+    await enter();
+    face(-10.48, 0.51, -10.31, 1.2);
+    await walk.toggle();
+    step();
+
+    const ray = new Raycaster();
+    function tapCenter() {
+      room.updateMatrixWorld();
+      ray.setFromCamera({ x: 0, y: 0 }, camera);
+      const hit = ray.intersectObject(room).find((hit) => hit.object.isMesh);
+      assert.ok(walk.tap(hit.object));
+    }
+
+    assert.equal(face(...pose), 'Open ' + near);
+    await walk.toggle();
+    walk.animate(0.425, camera.position, false);
+    assert.equal(face(...pose), 'Close ' + near);
+    tapCenter();
+    step();
+    assert.equal(face(...pose), 'Open ' + near);
+    tapCenter();
+    step();
+    assert.equal(face(...pose), 'Open ' + far);
+    await walk.toggle();
+    step();
+    assert.equal(face(...pose), 'Close ' + far);
+  });
+}
+
+test('only the visible guest leaf is actionable when its opening center is offscreen', async () => {
+  const { face, walk, step, enter } = fixture();
+  await enter();
+  face(-10.48, 0.51, -10.31, 1.2);
+  await walk.toggle();
+  step();
+  assert.equal(face(-10.05, 0.8, -9.6, 2.005), 'Open guest room');
+  assert.equal(face(-10.48, 0.51, -7.5, 2.005), null);
 });
 
 test('an interrupted swing refreshes the step-clear prompt once while the walker stands still', async () => {
