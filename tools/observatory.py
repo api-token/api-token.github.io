@@ -11,7 +11,7 @@ import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from curtains import TIE_BOTTOM, TIE_HEIGHT, TIE_TUBE, drape
+from curtains import TIE_BOTTOM, TIE_HALF_WIDTH, TIE_HEIGHT, TIE_TUBE, drape
 
 root = Path(__file__).resolve().parents[1]
 dest = root / "public" / "models"
@@ -214,6 +214,10 @@ wall_obstacles = [
 ]
 
 
+NORTH_JAMBS = (-3, -0.8, 1.4, 3.6, 5.8)
+EAST_JAMBS = (-1.5, 0.325, 2.15, 3.975, 5.8)
+
+
 def architecture():
     # Lay individual boards so the seams follow the staggered joints.
     block(rubber, (0, 0, -0.054), (12, 12, 0.1))
@@ -266,17 +270,18 @@ def architecture():
         if abs(x) > casing_edge:
             block(teak, (x, -5.779, 0.5), (0.04, 0.04, 0.68))
         block(teak, (-5.779, -5.76 + i * 0.48, 0.5), (0.04, 0.04, 0.68))
-    for x in (-3, -0.8, 1.4, 3.6, 5.8):
+    for x in NORTH_JAMBS:
         slab(walnut, x, 5.85, 2.3, 0.15, 0.26, 4.6)
         block(bronze, (x, 5.71, 2.3), (0.029, 0.023, 4.6))
-    for y in (-1.5, 0.325, 2.15, 3.975, 5.8):
+    for y in EAST_JAMBS:
         slab(walnut, 5.85, y, 2.3, 0.26, 0.15, 4.6)
         block(bronze, (5.71, y, 2.3), (0.023, 0.029, 4.6))
-    for i in range(4):
-        for edge in (-1, 1):
-            x = -3 + (i + 0.5) * 2.2 + edge * (1.1 - 0.084)
-            y = -1.5 + (i + 0.5) * 1.825 + edge * (1.825 / 2 - 0.084)
+    corner = 5.85 - 0.26 / 2
+    for left, right in pairwise(NORTH_JAMBS):
+        for x in (left + 0.084, min(right - 0.075, corner) - 0.009):
             block(oak, (x, 5.837, 2.3125), (0.018, 0.026, 3.315))
+    for left, right in pairwise(EAST_JAMBS):
+        for y in (left + 0.084, min(right - 0.075, corner) - 0.009):
             block(oak, (5.837, y, 2.3125), (0.026, 0.018, 3.315))
     for z, h, m in ((0.3, 0.6, walnut), (4.315, 0.69, walnut), (0.61, 0.09, oak)):
         d = 0.49 if z == 0.61 else 0.23
@@ -315,7 +320,7 @@ def curtain(cloth, x, y, side, *, jamb, behind_desk=False):
     edge = sorted((u, v) for u, v, z in points if z == top)
     rod = top + 0.078
     shaft(bronze, at(-0.515, 0, rod), at(0.515, 0, rod), 0.018)
-    first_jamb = -1.5 - y if side else -3 - x
+    first_jamb = EAST_JAMBS[0] - y if side else NORTH_JAMBS[0] - x
     for u in (max(-0.4, first_jamb), 0.4):
         shaft(bronze, at(u, 0, rod), at(u, 0.28, rod), 0.013)
     for (a, va), (b, vb) in pairwise(edge):
@@ -323,7 +328,7 @@ def curtain(cloth, x, y, side, *, jamb, behind_desk=False):
             u = a + (b - a) * va / (va - vb)
             shaft(brass, at(u, 0, top - 0.009), at(u, 0, rod), 0.009, 10)
 
-    radius = 0.1246 + TIE_TUBE
+    radius = TIE_HALF_WIDTH + 0.0006 + TIE_TUBE
     center = Vector((x, y, TIE_HEIGHT))
     mount = Vector((*jamb, TIE_HEIGHT))
     torus(brass, center, radius, TIE_TUBE)

@@ -3,6 +3,7 @@ from math import pi, sin, sqrt
 import bpy
 
 
+TIE_HALF_WIDTH = 0.124
 TIE_HEIGHT = 1.46
 TIE_TUBE = 0.024
 TIE_BOTTOM = TIE_HEIGHT - TIE_TUBE
@@ -25,7 +26,7 @@ def drape():
         release = 0.11 * t * (2 - t) if lower else t
         fullness = 1 + release * (1.27 - 1.65 * (1 - t) ** 2) if lower else 1
         width = 0.466 if lower else 0.5
-        spread = width - (width - 0.124) * (1 - release) ** 2
+        spread = width - (width - TIE_HALF_WIDTH) * (1 - release) ** 2
         gather = (1 - release) ** 3
         slack = sin(pi * release) * (0.45 if lower else 1)
         for i in range(columns):
