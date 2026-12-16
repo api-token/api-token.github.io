@@ -554,6 +554,11 @@ def workstation():
     light((0.28, desk_y - 0.09, 1.91), (0.28, desk_y - 0.98, 1), 30, (1, 0.012, 0.003), 0.8)
 
     slab(oak, -2, desk_y, 0.88, 5.8, 1, 0.09)
+    post(brass, -1.1, desk_y, 0.925, 0.005, 0.036, 20)
+    post(ivory, -1.1, desk_y, 0.93, 0.002, 0.026, 20)
+    for side in (-1, 1):
+        block(black, (-1.1 + side * 0.0065, desk_y + 0.005, 0.932), (0.003, 0.01, 0.002))
+    post(black, -1.1, desk_y - 0.007, 0.932, 0.001, 0.003, 8)
     obstacle(-2, desk_y, 5.8, 1.03)
     for x in [-4.43, -3.47, -0.61, 0.36]:
         block(walnut, (x, desk_y + 0.07, 0.02), (0.83, 0.74, 0.04))
@@ -1424,6 +1429,8 @@ def entrance():
     slab(oak, 0, -5.887, 3.251, 2.82, 0.046, 0.026)
     slab(teak, 0, -5.88, 3.294, 2.9, 0.06, 0.06)
     slab(oak, 0, -5.965, 0.005, 2.44, 0.21, 0.01)
+    block(brass, (1.54, -5.904, 1.18), (0.082, 0.014, 0.126), 0.005)
+    block(ivory, (1.54, -5.892, 1.18), (0.042, 0.019, 0.059), 0.005)
     # Temporary light blocker for the bake. Keep its islands in the existing atlas.
     slab(walnut, 0, -6.08, 1.545, 2.44, 0.02, 3.09)
     face = -5.99

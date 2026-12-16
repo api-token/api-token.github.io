@@ -1,6 +1,7 @@
 """Timber frame and glazing. Placement follows plan.py, in metres."""
 
 from math import cos, pi, sin
+from os import getenv
 from random import Random
 
 from geometry import (
@@ -32,6 +33,7 @@ from geometry import (
     windows,
     woods,
 )
+from layout import BEDROOMS, KITCHEN, SERVICE
 from plan import ENTRY_SPAN, LAKE_WINDOW, POCKETS, PORCH, ROOMS, WALLS, room_at
 
 EAVES = 4.23
@@ -666,6 +668,42 @@ def roof():
         block(walnut, (-12.02, 14, 3.455), (0.206, 7.51, 0.371))
 
 
+def outlet():
+    block(brass, (0, 0.006, 0), (0.082, 0.014, 0.126), 0.005, mode="Solid")
+    block(chalk, (0, 0.014, 0), (0.041, 0.009, 0.09), 0.003, mode="Solid")
+    for y in (-0.025, 0.025):
+        for x in (-0.0065, 0.0065):
+            block(black, (x, 0.019, y + 0.005), (0.003, 0.002, 0.01), mode="Solid")
+        rod(black, (0, 0.018, y - 0.007), (0, 0.02, y - 0.007), 0.003, 8, mode="Solid")
+    for y in (-0.004, 0.004):
+        block(stone, (0, 0.02, y), (0.015, 0.004, 0.005), mode="Solid")
+
+
+def electrics():
+    for x, z, angle in [(-11.69, 1.12, 180), (-11.11, 1.12, 180), (-19.12, 8.86, -90), (-1.54, 6.08, 0)]:
+        with at(x, z, 1.18, angle, room_at(x, z) + " switch"):
+            block(brass, (0, 0.006, 0), (0.082, 0.014, 0.126), 0.005, mode="Solid")
+            block(chalk, (0, 0.018, 0), (0.042, 0.019, 0.059), 0.005, mode="Solid")
+    for x, z in [(-13.57, 1.28), (-8.095, 3.8)]:
+        with at(x, z, 1.18, name=room_at(x, z) + " outlet"):
+            outlet()
+    for name, x, z, angle, _, d, h in KITCHEN + SERVICE + BEDROOMS:
+        with at(x, z, 0, angle, name):
+            if name == "Coffee bar":
+                with at(-0.12, -d / 2 + 0.057, 1.18):
+                    outlet()
+            elif name == "Wash counter":
+                with at(0.24, -0.48 + 0.046, 1.18):
+                    outlet()
+            elif name == "Writing desk":
+                with at(0.29, -0.295, h):
+                    rod(brass, (0, 0, 0), (0, 0, 0.005), 0.036, 20, mode="Solid")
+                    rod(chalk, (0, 0, 0.005), (0, 0, 0.007), 0.026, 20, mode="Solid")
+                    for i in (-1, 1):
+                        block(black, (i * 0.0065, -0.005, 0.007), (0.003, 0.01, 0.002), mode="Solid")
+                    rod(black, (0, 0.007, 0.007), (0, 0.007, 0.008), 0.003, 8, mode="Solid")
+
+
 def structure():
     kitchen_left, back, corner_x, corner_z = ROOMS["Kitchen"]
     great_left, great_back, right, front = ROOMS["Great room"]
@@ -691,6 +729,8 @@ def structure():
     gable(6.08, True)
     gable(19.42)
     roof()
+    if getenv("HOUSE_STAGE", "finished") == "finished":
+        electrics()
 
     # At the projecting corner the two plaster faces stop short of each
     # other. Set the post just clear of the sink counter and lap both trims.
