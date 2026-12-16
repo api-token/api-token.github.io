@@ -159,6 +159,42 @@ test('the walk to the record player follows the curved side of the grand piano',
   assert.ok(walk.blocked(4.9, 8.8), 'keyboard');
 });
 
+test('tied drapes stop the walker but leave a path behind the reading chair', async () => {
+  const { walk, enter } = fixture();
+  await enter();
+  assert.ok(walk.blocked(5.064, 19.163), 'south tieback');
+  assert.ok(walk.blocked(-18.865, -4.775), 'west bedroom folds');
+  for (let x = 3.5; x <= 5.6; x += 0.05) {
+    for (const z of [18.88, 19]) assert.ok(!walk.blocked(x, z), 'behind chair at ' + [x, z]);
+  }
+  assert.ok(!walk.blocked(4.5, 19.15), 'beside the drape');
+  assert.ok(!walk.blocked(-18.85, -4.25), 'beside the bedroom drape');
+});
+
+test('the bath shade screens the shower from the porch and leaves the upper view open', () => {
+  house.updateMatrixWorld();
+  const porch = new Vector3(-20.69, 1.73, 6.64);
+  for (const y of [1.25, 1.73, 2.1, 2.3]) {
+    const direction = new Vector3(-16.93, y, 1.96).sub(porch).normalize();
+    // Count only screening on the room side of the glass.
+    const glass = (-19.2 - porch.x) / direction.x;
+    const ray = new Raycaster(porch, direction, glass + 0.02, glass + 0.4);
+    assert.ok(ray.intersectObject(house).length, 'clear sightline to stall at ' + y);
+  }
+  const upper = new Raycaster(new Vector3(-18.7, 2.32, 4.3), new Vector3(-1, 0, 0), 0, 0.48);
+  assert.equal(upper.intersectObject(house).length, 0);
+});
+
+test('the wide bedroom shades are raised above the mountain views', () => {
+  house.updateMatrixWorld();
+  for (const [x, z, dx, dz] of [[-18.7, -2.58, -1, 0], [-8.7, -5.5, 0, -1]]) {
+    const ray = new Raycaster(new Vector3(x, 2.9, z), new Vector3(dx, 0, dz), 0, 0.48);
+    assert.ok(ray.intersectObject(house).length, 'missing shade at ' + [x, z]);
+    ray.ray.origin.y = 1.73;
+    assert.equal(ray.intersectObject(house).length, 0, 'blocked view at ' + [x, z]);
+  }
+});
+
 test('the shower is walkable through the opening and bounded by the glass', async () => {
   const { walk, enter } = fixture();
   await enter();
