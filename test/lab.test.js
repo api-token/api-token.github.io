@@ -70,6 +70,17 @@ test('the chandelier arms and shades align with the seven globes above the table
   assert.equal(shades, 7);
 });
 
+test('all three telescope braces meet the underside of the tray', () => {
+  for (let i = 0; i < 3; i++) {
+    const angle = Math.PI / 6 + i * 2 * Math.PI / 3;
+    const origin = new Vector3(4.1 + 0.19 * Math.cos(angle), 0.72, -3 - 0.19 * Math.sin(angle));
+    const hits = new Raycaster(origin, new Vector3(0, -1, 0), 0, 0.12).intersectObject(scene);
+    const bottom = hits.find(hit => hit.object.name === 'Walnut' && hit.face.normal.y < 0);
+    const brace = hits.find(hit => hit.object.name === 'Bronze');
+    assert.ok(bottom && brace && Math.abs(bottom.point.y - brace.point.y) < 0.0001, `brace ${i}`);
+  }
+});
+
 test('only glass spans the opening of the mounted eyepiece and the three spares', () => {
   // Probe through each lens, including any coincident faces behind the first hit.
   for (const [x, y, z] of [
