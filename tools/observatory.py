@@ -441,10 +441,10 @@ def monitor():
     bm.faces.new(prev[::-1])
 
 
-def place_prop(build, position, degrees):
+def place_prop(build, position, degrees, *, scale=1):
     existing = {v for bm in geometry.values() for v in bm.verts}
     build()
-    transform = Matrix.Translation(position) @ Matrix.Rotation(radians(degrees), 4, "Z")
+    transform = Matrix.Translation(position) @ Matrix.Rotation(radians(degrees), 4, "Z") @ Matrix.Scale(scale, 4)
     for bm in geometry.values():
         verts = [v for v in bm.verts if v not in existing]
         if verts:
@@ -459,10 +459,10 @@ def keyboard():
         [2.25] + [1] * 10 + [2.75],
         [1.25] * 3 + [6.25] + [1.25] * 4,
     )
-    pitch = 0.036
-    case = ((0.004, 0.947), (0, 0.943), (0, 0.929), (0.003, 0.925))
-    rounded_plate(black, 0, 0, 15 * pitch + 0.026, 5 * pitch + 0.026, case)
-    keycap = ((0.006, 0.963), (0.004, 0.961), (0.0015, 0.946))
+    pitch = 0.01905
+    case = ((0.003, 0.944), (0, 0.941), (0, 0.929), (0.003, 0.925))
+    rounded_plate(black, 0, 0, 15 * pitch + 0.008, 5 * pitch + 0.008, case, radius=0.005)
+    keycap = ((0.003, 0.957), (0.002, 0.956), (0.0008, 0.943))
     for row, widths in enumerate(ansi_60_rows):
         y = (2 - row) * pitch
         left = -7.5 * pitch
@@ -475,14 +475,15 @@ def keyboard():
 
 
 def mouse():
-    rounded_plate(black, 0, 0, 0.094, 0.160, ((0, 0.941), (0.003, 0.925)), radius=0.043)
+    rounded_plate(black, 0, 0, 0.06, 0.104, ((0, 0.934), (0.002, 0.925)), radius=0.027)
     bm = mesh(paper)
     prev = None
     for w, d, offset, z in (
-        (0.032, 0.048, -0.022, 0.988),
-        (0.072, 0.104, -0.017, 0.980),
-        (0.096, 0.146, -0.007, 0.963),
-        (0.100, 0.168, 0, 0.940),
+        (0.02, 0.032, -0.014, 0.966),
+        (0.046, 0.068, -0.011, 0.961),
+        (0.061, 0.095, -0.005, 0.95),
+        (0.064, 0.11, 0, 0.936),
+        (0.058, 0.102, 0, 0.934),
     ):
         outline = rounded_rect(w, d, w * 0.46, 5)
         ring = [bm.verts.new((dx, offset + dy, z)) for dx, dy in outline]
@@ -491,9 +492,9 @@ def mouse():
         else:
             join_rings(bm, prev, ring, smooth=True)
         prev = ring
-    shaft(black, (0, 0.035, 0.980), (0, 0.066, 0.963), 0.0016, 8)
-    shaft(black, (0, 0.066, 0.963), (0, 0.084, 0.940), 0.0016, 8)
-    shaft(black, (-0.006, 0.028, 0.977), (0.006, 0.028, 0.977), 0.015)
+    shaft(black, (0, 0.023, 0.961), (0, 0.0425, 0.95), 0.001, 8)
+    shaft(black, (0, 0.0425, 0.95), (0, 0.055, 0.936), 0.001, 8)
+    shaft(black, (-0.004, 0.018, 0.959), (0.004, 0.018, 0.959), 0.01)
 
 
 def workstation():
@@ -529,24 +530,27 @@ def workstation():
             block(brass, (x, desk_y - 0.44, z + 0.035), (0.31, 0.052, 0.018))
 
     monitor()
-    place_prop(keyboard, (-2.035, desk_y - 0.30, 0), -5)
-    place_prop(mouse, (-1.60, desk_y - 0.25, 0), 12)
+    place_prop(keyboard, (-2.035, desk_y - 0.35, 0), -5)
+    place_prop(mouse, (-1.79, desk_y - 0.33, 0), 12)
     light((-2, desk_y - 0.04, 1.48), (-2, desk_y - 0.52, 0.87), 18, (0.26, 0.59, 1), 0.9)
 
-    post(black, -2, 3.7, 0.03, 0.44, 0.05)
-    footrest = Vector((-2, 3.7, 0.282))
+    stool_y = desk_y - 0.79
+    post(black, -2, stool_y, 0.03, 0.43, 0.05)
+    post(steel, -2, stool_y, 0.46, 0.15, 0.032)
+    footrest = Vector((-2, stool_y, 0.282))
     ring_radius = 0.22
-    post(bronze, -2, 3.7, 0.26, 0.044, 0.066, 24)
+    post(bronze, -2, stool_y, 0.26, 0.044, 0.066, 24)
     torus(brass, footrest, ring_radius, 0.015)
     for i in range(5):
         a = i * pi * 0.4
         radial = Vector((cos(a), sin(a), 0))
         shaft(brass, footrest + radial * 0.055, footrest + radial * ring_radius, 0.01)
         x, y, _ = footrest + radial * 0.31
-        shaft(steel, (-2, 3.7, 0.15), (x, y, 0.07), 0.026)
+        shaft(steel, (-2, stool_y, 0.15), (x, y, 0.07), 0.026)
         post(rubber, x, y, 0, 0.08, 0.047)
-    post(clay, -2, 3.7, 0.46, 0.103, 0.342, 48)
-    obstacle(-2, 3.7, 0.64, 0.64)
+    post(black, -2, stool_y, 0.61, 0.018, 0.145, 32)
+    post(clay, -2, stool_y, 0.628, 0.062, 0.205, 48)
+    obstacle(-2, stool_y, 0.72, 0.72)
 
 
 def telescope():
@@ -1011,10 +1015,10 @@ def slr_camera():
     globe(silver, (-0.016, -0.1435, 0.071), 1, 6, 12, glint)
     shaft(persimmon, (-0.066, -0.042, 0.093), (-0.066, -0.047, 0.093), 0.006)
 
-    post(rubber, 0.165, -0.057, 0, 0.012, 0.055, 32)
-    torus(black, (0.165, -0.057, 0.012), 0.048, 0.002, count=32)
+    post(rubber, 0.18, -0.057, 0, 0.012, 0.055, 32)
+    torus(black, (0.18, -0.057, 0.012), 0.048, 0.002, count=32)
     for side in (-1, 1):
-        block(black, (0.165 + side * 0.026, -0.057, 0.013), (0.019, 0.052, 0.005), 0.002)
+        block(black, (0.18 + side * 0.026, -0.057, 0.013), (0.019, 0.052, 0.005), 0.002)
 
 
 def desk_details():
@@ -1715,7 +1719,7 @@ desk_details()
 library()
 lounge()
 entrance()
-place_prop(slr_camera, (-4.02, desk_y - 0.25, 0.925), 46)
+place_prop(slr_camera, (-4.02, desk_y - 0.25, 0.925), 46, scale=0.62)
 place_prop(go_board, (3.736, -3.635, 0.579), -72)
 place_prop(poppies, (4.756, 1.635, 0.579), -65)
 place_prop(radio, (2.76, -5.406, 0.9785), 176)

@@ -41,9 +41,21 @@ test('all five stool feet reach the floor', () => {
   const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -1), 0, 0.12);
   for (let i = 0; i < 5; i++) {
     const angle = i * 2 * Math.PI / 5;
-    ray.ray.origin.set(-2 + 0.31 * Math.cos(angle), 0.002, -3.7 - 0.31 * Math.sin(angle) + 0.08);
+    ray.ray.origin.set(-2 + 0.31 * Math.cos(angle), 0.002, -4.25 - 0.31 * Math.sin(angle) + 0.08);
     assert.ok(ray.intersectObject(rubber).length, `stool foot ${i}`);
   }
+});
+
+test('the stool sits within typing reach of the keyboard', () => {
+  const top = (x, z) => new Raycaster(new Vector3(x, 1.1, z), new Vector3(0, -1, 0)).intersectObject(scene)[0];
+  const seat = top(-2, -4.25);
+  const keys = top(-2.035, -4.69);
+  assert.equal(seat.object.name, 'Furnishings');
+  assert.equal(keys.object.name, 'Vellum');
+  const rise = keys.point.y - seat.point.y;
+  assert.ok(rise > 0.23 && rise < 0.3);
+  assert.equal(top(-2, -4.44).object, seat.object);
+  assert.notEqual(top(-2, -4.49)?.object, seat.object);
 });
 
 test('the chandelier arms and shades align with the seven globes above the table', () => {
@@ -268,7 +280,7 @@ test('stacked books show their spines toward the room and pages on the opposite 
 
 test('the camera, Go board, vase and radio rest on the furniture', () => {
   for (const [name, x, z, surface, minHeight] of [
-    ['camera', -4.015, -4.79, 'Architecture', 0.14],
+    ['camera', -4.015, -4.79, 'Architecture', 0.095],
     ['Go board foot', 3.887, 3.712, 'Teak', 0.06],
     ['poppies in vase', 4.804, -1.641, 'Teak', 0.5],
     ['radio foot', 2.618, 5.452, 'Architecture', 0.25],
