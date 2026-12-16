@@ -943,10 +943,19 @@ def orrery(x, y, z):
             tilt = Euler((0.38, 0.44, 0))
             torus(brass, center, 0.112, 0.013, tilt=tilt)
             torus(bronze, center, 0.136, 0.006, tilt=tilt)
+            for a in (0, tau / 3, 2 * tau / 3):
+                direction = tilt.to_matrix() @ Vector((cos(a), sin(a), 0))
+                shaft(brass, center, Vector(center) + direction * 0.136, 0.002, 6)
 
 
 def library():
     # Tall bookshelves on the west wall, with a low cabinet and lights under each shelf.
+    archives = {
+        (0, 0): ("MAPS", "LOGS"),
+        (2, 2): ("MOON", "SUN"),
+        (3, 1): ("FILM", "SKY"),
+        (4, 0): ("DATA", "LENS"),
+    }
     obstacle(-5.46, 0.32, 0.98, 7.68)
     slab(walnut, -5.49, 0.32, 0.48, 0.81, 7.58, 0.96)
     slab(oak, -5.44, 0.32, 0.98, 0.93, 7.68, 0.09)
@@ -972,20 +981,30 @@ def library():
             if (level + bay) % 4 == 2:
                 plant(-5.4, y + 0.5, z, 0.32, linen)
                 books(-5.48, y + 1.02, z, 5, pi / 2)
-            elif (level + bay) % 4 == 0:
-                for offset in (0.42, 1.06):
+            elif (bay, level) in archives:
+                for offset, label in zip((0.42, 1.06), archives[bay, level]):
                     slab(rust if level else green, -5.51, y + offset, z + 0.16, 0.38, 0.59, 0.32)
                     slab(walnut, -5.5, y + offset, z + 0.336, 0.403, 0.612, 0.046)
                     block(brass, (-5.31, y + offset, z + 0.16), (0.02, 0.174, 0.083))
                     block(paper, (-5.298, y + offset, z + 0.16), (0.005, 0.14, 0.05))
+                    letters(label, (-5.295, y + offset, z + 0.149), 0.032, graphite, pi / 2, flat=True)
             else:
                 pos = y + 0.082
                 while pos < y + 1.33:
                     w, h = rng.uniform(0.056, 0.127), rng.uniform(0.287, 0.49)
                     m = rng.choice([rust, plaster, green, graphite, gold, paper, clay])
-                    slab(m, -5.51, pos + w / 2, z + h / 2, 0.32, w - 0.006, h)
-                    for height in (0.056, h - 0.067, h - 0.045):
-                        block(brass, (-5.347, pos + w / 2, z + height), (0.005, w - 0.017, 0.009))
+                    if w > 0.096:
+                        covers = (m, graphite, m) if w > 0.11 else (m, green)
+                        width = w / len(covers)
+                        for i, cover in enumerate(covers):
+                            spine = pos + (i + 0.5) * width
+                            height = h * (0.58, 0.51, 0.56)[i]
+                            slab(cover, -5.46, spine, z + height / 2, 0.19, width - 0.003, height)
+                            block(paper, (-5.364, spine, z + height * 0.74), (0.003, width - 0.01, 0.044))
+                    else:
+                        slab(m, -5.51, pos + w / 2, z + h / 2, 0.32, w - 0.006, h)
+                        for height in (0.056, h - 0.067, h - 0.045):
+                            block(brass, (-5.348, pos + w / 2, z + height), (0.005, w - 0.017, 0.009))
                     pos += w
         if bay == 1:
             field_camera(-5.34, y + 0.75, 1.025)
@@ -1474,10 +1493,13 @@ def entrance():
     light((-3.74, -5.13, 3.55), (-3.74, -5.91, 2.27), 34, amber, 2.1, 0.32)
 
 
-def letters(text, pos, size, mat, angle=0):
+def letters(text, pos, size, mat, angle=0, *, flat=False):
     curve = bpy.data.curves.new(text, "FONT")
     curve.body, curve.size, curve.align_x = text, size, "CENTER"
-    curve.extrude = 0.002
+    if flat:
+        curve.resolution_u = 2
+    else:
+        curve.extrude = 0.002
     curve.space_character = 1.13
     curve.materials.append(mat)
     obj = bpy.data.objects.new(text, curve)
@@ -1488,6 +1510,10 @@ def letters(text, pos, size, mat, angle=0):
     obj.select_set(True)
     bpy.ops.object.convert(target="MESH")
     obj.select_set(False)
+    if flat:
+        obj.data.transform(obj.matrix_world)
+        mesh(mat).from_mesh(obj.data)
+        bpy.data.objects.remove(obj, do_unlink=True)
 
 
 def add_finishes(room, colors):
