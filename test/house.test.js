@@ -342,6 +342,30 @@ function meshUnder(name) {
   return mesh;
 }
 
+test('the oven handles have a two-cook aisle to the island', () => {
+  house.updateMatrixWorld();
+  const origin = new Vector3(-16.5, 0.939, 13.58);
+  const [handle] = new Raycaster(origin, new Vector3(-1, 0, 0)).intersectObject(house);
+  const [island] = new Raycaster(origin, new Vector3(1, 0, 0)).intersectObject(house);
+  assert.ok(handle && Math.abs(handle.point.x + 17.122) < 0.005, 'lower oven pull');
+  assert.ok(island && island.point.x < -15, 'west end of island');
+  assert.ok(island.distance + handle.distance >= 1.22);
+});
+
+test('the grocery counter beside the fridge is clear to the back of a shopping bag', () => {
+  house.updateMatrixWorld();
+  for (const z of [12.48, 12.76, 13.04]) {
+    const inward = new Raycaster(new Vector3(-16.9, 1.2, z), new Vector3(-1, 0, 0));
+    const [back] = inward.intersectObject(house);
+    assert.ok(back && back.point.x < -17.68, 'clear recess at ' + z);
+    for (const x of [-17.22, -17.66]) {
+      const down = new Raycaster(new Vector3(x, 1.4, z), new Vector3(0, -1, 0));
+      const [counter] = down.intersectObject(house);
+      assert.ok(counter && Math.abs(counter.point.y - 0.94) < 0.003, 'counter at ' + [x, z]);
+    }
+  }
+});
+
 test('the kitchen wall meets the dining return from both sides', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
