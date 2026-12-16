@@ -251,6 +251,20 @@ test('the house has continuous walkable routes through every room and back to th
   }
 });
 
+test('all three lake transoms are clear up to the fanlight base', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const ray = new Raycaster(new Vector3(), new Vector3(0, 0, 1), 0, 0.7);
+  for (const x of [-4.1 / 3, 0, 4.1 / 3]) {
+    for (const y of [3.73, 3.95, 4.02, 4.09]) {
+      ray.ray.origin.set(x, y, 19);
+      assert.equal(ray.intersectObject(walls).length, 0, `blocked transom at x=${x}, y=${y}`);
+    }
+    ray.ray.origin.set(x, 4.15, 19);
+    assert.ok(ray.intersectObject(walls).length, 'missing head at x=' + x);
+  }
+});
+
 test('the piano and reading bays have clear glass from sill to transom', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
@@ -285,6 +299,19 @@ test('the kitchen wall meets the dining return from both sides', () => {
     const west = new Raycaster(new Vector3(-11, y, 17.76), new Vector3(-1, 0, 0), 0, 1);
     assert.ok(south.intersectObject(walls).length, 'kitchen side at ' + y);
     assert.ok(west.intersectObject(walls).length, 'dining side at ' + y);
+  }
+});
+
+test('the dining return has an exterior face along the kitchen window view', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const ray = new Raycaster(new Vector3(), new Vector3(1, 0, 0), 0, 0.5);
+  for (const z of [17.95, 18.4, 18.9, 19.49]) {
+    for (const y of [0.5, 1.73, 3.1]) {
+      ray.ray.origin.set(-12.5, y, z);
+      const [hit] = ray.intersectObject(walls);
+      assert.ok(hit && hit.point.x < -12, `exposed dining room at y=${y}, z=${z}`);
+    }
   }
 });
 
