@@ -178,6 +178,14 @@ def panel(mat, origin, across, up, print_rect=None):
     surfaces.append((mat, face, print_rect))
 
 
+def mounted_print(mat, origin, across, up, print_rect, depth):
+    panel(mat, origin, across, up, print_rect)
+    o, u, v = map(Vector, (origin, across, up))
+    back = v.cross(u).normalized() * depth
+    for a, b in pairwise((o, o + u, o + u + v, o + v, o)):
+        panel(graphite, a, back, b - a)
+
+
 def globe(mat, center, r, rings=10, sides=20, transform=None):
     bm = mesh(mat)
     verts = bmesh.ops.create_uvsphere(bm, u_segments=sides, v_segments=rings, radius=r)["verts"]
@@ -271,14 +279,17 @@ def architecture():
     light((1.4, 6.18, 2.3), (0, 0, 0.5), 1060, night, 8, 3)
     light((6.18, 2.4, 2.4), (0, 2, 0.3), 750, night, 6, 2.7)
     cloth = drape()
-    curtain(cloth, -2.92, 5.45, False, behind_desk=True)
+    curtain(cloth, -2.92, 5.45, False, jamb=(-3, 5.74), behind_desk=True)
     # Leave room for the two perpendicular curtains to flare at the corner.
-    curtain(cloth, 4.9, 5.45, False)
-    for y in (-1.51, 4.9):
-        curtain(cloth, 5.46, y, True)
+    curtain(cloth, 4.9, 5.45, False, jamb=(5.735, 5.8))
+    curtain(cloth, 5.46, -1.51, True, jamb=(5.74, -1.5))
+    curtain(cloth, 5.46, 4.9, True, jamb=(5.8, 5.735))
 
 
-def curtain(cloth, x, y, side, *, behind_desk=False):
+def curtain(cloth, x, y, side, *, jamb, behind_desk=False):
+    def at(u, v, z):
+        return (x + v, y + u, z) if side else (x + u, y + v, z)
+
     obstacle(x, y, 0.3 if side else 0.76, 0.76 if side else 0.3)
     points, faces = cloth
     bm = mesh(curtain_cloth)
@@ -287,14 +298,33 @@ def curtain(cloth, x, y, side, *, behind_desk=False):
         if behind_desk and z < TIE_BOTTOM:
             t = min(1, (TIE_BOTTOM - z) / (TIE_BOTTOM - 1.1))
             v += (desk_y + 0.52 - y - v) * t * t * (3 - 2 * t)
-        point = (x + v, y + u, z) if side else (x + u, y + v, z)
-        verts.append(bm.verts.new(point))
+        verts.append(bm.verts.new(at(u, v, z)))
     for indices in faces:
         face = bm.faces.new([verts[i] for i in indices])
         if side:
             face.normal_flip()
         face.smooth = True
-    torus(brass, (x, y, TIE_HEIGHT), 0.156, TIE_TUBE)
+
+    # Clip each fold where the pinned top edge crosses the plane of the rod.
+    top = max(z for _, _, z in points)
+    edge = sorted((u, v) for u, v, z in points if z == top)
+    rod = top + 0.078
+    shaft(bronze, at(-0.515, 0, rod), at(0.515, 0, rod), 0.018)
+    # Keep both supports on the window head even where the rod overhangs the first jamb.
+    first_jamb = -1.5 - y if side else -3 - x
+    for u in (max(-0.4, first_jamb), 0.4):
+        shaft(bronze, at(u, 0, rod), at(u, 0.28, rod), 0.013)
+    for (a, va), (b, vb) in pairwise(edge):
+        if (va < 0) != (vb < 0):
+            u = a + (b - a) * va / (va - vb)
+            shaft(brass, at(u, 0, top - 0.009), at(u, 0, rod), 0.009, 10)
+
+    # The flat inner facets must clear the 124 mm half-width of the gathered cloth.
+    radius = 0.1246 + TIE_TUBE
+    center = Vector((x, y, TIE_HEIGHT))
+    mount = Vector((*jamb, TIE_HEIGHT))
+    torus(brass, center, radius, TIE_TUBE)
+    shaft(bronze, center + (mount - center).normalized() * radius, mount, 0.016)
 
 
 def chandelier():
@@ -730,7 +760,7 @@ def telescope():
         ocular(base + vertical * 0.02, vertical, length)
 
 
-def plant(x, y, z, scale=1, pot=clay):
+def plant(x, y, z, scale=1, pot=clay, angle=0):
     """Folded leaves with different heights on the inner and outer whorls."""
     s = scale
     shaft(pot, (x, y, z), (x, y, z + 0.49 * s), 0.21 * s, 28, 0.29 * s)
@@ -738,7 +768,7 @@ def plant(x, y, z, scale=1, pot=clay):
     post(rubber, x, y, z + 0.52 * s, 0.012 * s, 0.27 * s, 28)
     post(brass, x, y, z + 0.41 * s, 0.02 * s, 0.286 * s, 28)
     for i in range(17 if s > 0.55 else 11):
-        a = i * 2.4
+        a = angle + i * 2.4
         side = Vector((-sin(a), cos(a), 0))
         out = Vector((cos(a), sin(a), 0))
         up = Vector((0, 0, 1))
@@ -932,7 +962,7 @@ def library():
         for level in range(3):
             z = 1.798 + level * 0.59
             if (level + bay) % 4 == 2:
-                plant(-5.46, y + 0.5, z, 0.32, linen)
+                plant(-5.4, y + 0.5, z, 0.32, linen)
                 books(-5.48, y + 1.02, z, 5, pi / 2)
             elif (level + bay) % 4 == 0:
                 for offset in (0.42, 1.06):
@@ -1023,18 +1053,25 @@ def slr_camera():
 
 
 def desk_details():
+    block(walnut, (-4.41, 5.886, 3.39), (1.43, 0.048, 0.12))
     slab(walnut, -4.41, 5.8, 2.53, 1.81, 0.127, 2.21)
     slab(oak, -4.41, 5.723, 2.53, 1.74, 0.045, 2.14)
-    panel(relief, (-5.225, 5.69, 1.52), (1.63, 0, 0), (0, 0, 2.016), (1280.5, 544.5, 751, 927))
+    mounted_print(
+        relief, (-5.225, 5.69, 1.52), (1.63, 0, 0), (0, 0, 2.016), (1280.5, 544.5, 751, 927), 0.0105
+    )
     shaft(brass, (-5.04, 5.42, 3.73), (-3.78, 5.42, 3.73), 0.047)
     for x in (-4.79, -4.03):
         shaft(brass, (x, 5.42, 3.73), (x, 5.91, 3.73), 0.018)
     light((-4.41, 5.32, 3.68), (-4.41, 5.69, 2.4), 30, honey, 1.22, 0.12)
     plant(-4.53, desk_y + 0.07, 0.925, 0.55)
     shade(-3.07, desk_y + 0.03, 0.925, 0.188)
-    for x, y, s, pot in ((-5.2, -4.46, 1.3, clay), (4.01, 5.11, 0.94, green), (1.33, 5.04, 1.02, clay)):
+    for x, y, s, pot, angle in (
+        (-4.9, -4.46, 1.3, clay, 0),
+        (4.01, 5.11, 0.94, green, 0),
+        (1.53, 4.82, 1.02, clay, radians(-14)),
+    ):
         obstacle(x, y, 0.76 * s, 0.76 * s)
-        plant(x, y, 0, s, pot)
+        plant(x, y, 0, s, pot, angle)
 
 
 def cushion(mat, center, size, angle=(0, 0, 0), *, seat_top=False):
@@ -1194,10 +1231,12 @@ def lounge():
     obstacle(4.97, -1.11, 0.62, 0.62)
     for i in range(3):
         y = -2.48 - i * 1.21
+        block(walnut, (5.892, y, 2.72), (0.036, 0.91, 0.1))
         slab(walnut, 5.786, y, 2.39, 0.18, 1.161, 1.03)
         slab(teak, 5.689, y, 2.39, 0.03, 1.12, 0.989)
-        panel(
-            canvas, (5.668, y + 0.535, 1.924), (0, -1.07, 0), (0, 0, 0.932), (10 + 640 * i, 1498, 620, 540)
+        mounted_print(
+            canvas, (5.668, y + 0.535, 1.924), (0, -1.07, 0), (0, 0, 0.932),
+            (10 + 640 * i, 1498, 620, 540), 0.006
         )
         shaft(bronze, (5.765, y, 4.2), (5.792, y, 4.2), 0.066, 24)
         shaft(brass, (5.51, y, 4.2), (5.775, y, 4.2), 0.019)
@@ -1400,7 +1439,7 @@ def entrance():
         for mount in (x - 0.1, x + 0.1):
             shaft(bronze, (mount, face, z), (mount, grip, z), 0.012, 10)
         shaft(brass, (x - 0.13, grip, z), (x + 0.13, grip, z), 0.016, 10)
-    plant(4.09, y, 0.981, 0.446, linen)
+    plant(4.09, y, 0.9785, 0.446, linen, radians(108))
     post(bronze, x, y, 0.978, 0.064, 0.232, 24)
     post(brass, x, y, 1.04, 0.204, 0.049)
     center = Vector((x, y, 1.645))
@@ -1408,6 +1447,8 @@ def entrance():
     torus(brass, center, 0.43, 0.027, True, 52)
     torus(bronze, center, 0.38, 0.022, count=48)
     for j in (-1, 1):
+        # Both tilted rings meet at the ends of the horizontal diameter.
+        shaft(brass, (x + j * 0.31, y, center.z), (x + j * 0.43, y, center.z), 0.009)
 
         def point(a, slope=j):
             return center + Vector((0.31 * cos(a), 0.21 * sin(a), slope * 0.26 * sin(a)))
@@ -1417,8 +1458,8 @@ def entrance():
         for i in range(32):
             shaft(brass, point(i * pi / 16), point((i + 1) * pi / 16), 0.012, 6)
     light((3.4, -5.05, 3.83), center, 58, amber, 0.6)
-    letters("RYAN BROWN", (-3.7, -5.886, 2.38), 0.28, paper, pi)
-    letters("ZERNIKE PRECISION OPTICS", (-3.7, -5.886, 2.12), 0.117, paper, pi)
+    letters("RYAN BROWN", (-3.7, -5.908, 2.38), 0.28, paper, pi)
+    letters("ZERNIKE PRECISION OPTICS", (-3.7, -5.908, 2.12), 0.117, paper, pi)
     light((-3.74, -5.13, 3.55), (-3.74, -5.91, 2.27), 34, amber, 2.1, 0.32)
 
 
