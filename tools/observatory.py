@@ -780,12 +780,13 @@ def books(x, y, z, count, angle=0):
 
 
 def mug(x, y, z):
-    post(bronze, x, y, z, 0.01, 0.117, 24)
+    post(bronze, x, y, z, 0.005, 0.055, 32)
+    coffee_radius = 0.0365
     # Revolve the wall up, over the lip and down to the coffee, about 70% up the cup.
     bm = mesh(linen)
     rings = [
         [bm.verts.new((x + r * cos(i * tau / 28), y + r * sin(i * tau / 28), z + h)) for i in range(28)]
-        for r, h in ((0.062, 0.01), (0.078, 0.162), (0.068, 0.162), (0.0636, 0.12))
+        for r, h in ((0.036, 0.005), (0.045, 0.095), (0.039, 0.095), (coffee_radius, 0.07))
     ]
     for a, b in pairwise(rings):
         for i in range(28):
@@ -793,10 +794,10 @@ def mug(x, y, z):
     bm.faces.new(rings[0][::-1])
     bm.faces.new(rings[-1])
     # The handle's open ends sink into the wall, clear of the cup's interior.
-    torus(linen, (x + 0.079, y, z + 0.095), 0.044, 0.012, True, 16, arc=(-2.2, 1.75))
-    torus(linen, (x, y, z + 0.162), 0.073, 0.006, count=28)
-    post(walnut, x, y, z + 0.12, 0.001, 0.063, 28)
-    steam.extend((x, z + 0.121, -y, 0.063))
+    torus(linen, (x + 0.046, y, z + 0.055), 0.026, 0.007, True, 16, arc=(-2.2, 1.75))
+    torus(linen, (x, y, z + 0.095), 0.042, 0.0035, count=28)
+    post(walnut, x, y, z + 0.07, 0.001, coffee_radius, 28)
+    steam.extend((x, z + 0.071, -y, coffee_radius))
 
 
 def shade(x, y, z, r):
@@ -1069,30 +1070,30 @@ def cushion(mat, center, size, angle=(0, 0, 0), *, seat_top=False):
 
 
 def seat(y, count):
-    pitch, arm = 0.89, 0.18
+    pitch, arm = 0.712, 0.144
     x, w = 5.03, pitch * count
     width = w + 2 * arm
-    obstacle(x, y, 1.16, width)
-    slab(walnut, x, y, 0.25, 1.07, width, 0.14)
-    slab(teak, x + 0.45, y, 0.6825, 0.14, width, 0.725)
+    obstacle(x, y, 0.96, width)
+    slab(walnut, x, y, 0.2, 0.856, width, 0.112)
+    slab(teak, x + 0.36, y, 0.546, 0.112, width, 0.58)
     for side in (-1, 1):
         end = y + side * (w + arm) / 2
-        for dx in (-0.4, 0.4):
-            post(bronze, x + dx, end, 0, 0.18, 0.043)
+        for dx in (-0.32, 0.32):
+            post(bronze, x + dx, end, 0, 0.144, 0.034)
         # Fit the side panel between the uprights and put a separate pad on the rail.
-        slab(walnut, x - 0.47, end, 0.4675, 0.1, arm, 0.295)
-        cushion(velvet, (x - 0.02, end, 0.4675), (0.8, arm, 0.295))
-        slab(teak, x - 0.10, end, 0.67, 0.96, arm, 0.11)
-        cushion(velvet, (x - 0.075, end, 0.76), (0.88, 0.16, 0.07))
+        slab(walnut, x - 0.376, end, 0.374, 0.08, arm, 0.236)
+        cushion(velvet, (x - 0.016, end, 0.374), (0.64, arm, 0.236))
+        slab(teak, x - 0.08, end, 0.536, 0.768, arm, 0.088)
+        cushion(velvet, (x - 0.06, end, 0.608), (0.704, 0.128, 0.056))
     for i in range(count):
         pos = y - w / 2 + (i + 0.5) * pitch
-        cushion(velvet, (x - 0.109, pos, 0.445), (0.978, pitch, 0.25), seat_top=True)
-        cushion(velvet, (x + 0.221, pos, 0.932), (0.28, pitch, 0.72), (0, 0.15, 0))
+        cushion(velvet, (x - 0.087, pos, 0.356), (0.782, pitch, 0.2), seat_top=True)
+        cushion(velvet, (x + 0.177, pos, 0.746), (0.224, pitch, 0.576), (0, 0.15, 0))
     # The end pillows lean against the backs. The lumbar pillow rests against the russet one.
-    cushion(gold, (x - 0.103, y + w / 2 - 0.283, 0.848), (0.26, 0.53, 0.52), (0.075, 0.29, -0.14))
+    cushion(gold, (x - 0.082, y + w / 2 - 0.227, 0.679), (0.208, 0.424, 0.416), (0.075, 0.29, -0.14))
     if count > 1:
-        cushion(rust, (x - 0.1, y - w / 2 + 0.325, 0.879), (0.24, 0.62, 0.59), (-0.065, 0.32, 0.12))
-        cushion(linen, (x - 0.338, y - w / 2 + 0.79, 0.755), (0.22, 0.55, 0.35), (0, 0.28, -0.27))
+        cushion(rust, (x - 0.08, y - w / 2 + 0.26, 0.703), (0.192, 0.496, 0.472), (-0.065, 0.32, 0.12))
+        cushion(linen, (x - 0.27, y - w / 2 + 0.632, 0.604), (0.176, 0.44, 0.28), (0, 0.28, -0.27))
 
 
 def turned_profile(mat, x, y, profile, sides):
@@ -1214,7 +1215,7 @@ def lounge():
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
     x, y = coffee_table
-    mug(x - 0.13, y - 0.138, 0.58)
+    mug(x - 0.13, y - 0.138, 0.579)
 
 
 def door_pull(x, face):
@@ -1720,7 +1721,7 @@ library()
 lounge()
 entrance()
 place_prop(slr_camera, (-4.02, desk_y - 0.25, 0.925), 46, scale=0.62)
-place_prop(go_board, (3.736, -3.635, 0.579), -72)
+place_prop(go_board, (3.736, -3.635, 0.579), -72, scale=0.62)
 place_prop(poppies, (4.756, 1.635, 0.579), -65)
 place_prop(radio, (2.76, -5.406, 0.9785), 176)
 bake()

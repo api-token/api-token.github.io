@@ -121,12 +121,12 @@ test('the chair and sofa cushions clear the frame and each other', () => {
 
   const wood = 'Architecture', fabric = 'Furnishings';
   for (const [center, count] of [[-0.26, 1], [3.68, 3]]) {
-    const half = count * 0.89 / 2;
+    const half = count * 0.712 / 2;
     for (const side of [-1, 1]) {
-      layers(4.97, center + side * (half + 0.075), [wood, fabric, wood, fabric]);
+      layers(4.98, center + side * (half + 0.06), [wood, fabric, wood, fabric]);
     }
-    layers(4.84, center - half + 0.32, [wood, fabric, fabric]); // Throw pillow
-    layers(5.22, center - 0.014, [wood, fabric, fabric]); // Back cushion
+    layers(4.88, center - half + 0.256, [wood, fabric, fabric]); // Throw pillow
+    layers(5.18, center - 0.014, [wood, fabric, fabric]); // Back cushion
   }
 });
 
@@ -147,11 +147,11 @@ test('sofa and armchair pillows clear each other, the cushions and the frame', (
   }
 
   // Cross both throws, then probe each end pillow toward the back, seat and arm.
-  check([4.32, 0.814, 4.45], [1, 0, 0], 3);
-  for (const [z, side] of [[4.68, 1], [2.62, -1], [-0.42, -1]]) {
-    check([4.32, 0.814, z], [1, 0, 0], 2);
-    check([4.92, 1.4, z], [0, -1, 0], 2);
-    check([4.91, 0.69, z - side * 0.4], [0, 0, side], 1);
+  check([4.32, 0.651, 4.296], [1, 0, 0], 3);
+  for (const [z, side] of [[4.48, 1], [2.832, -1], [-0.388, -1]]) {
+    check([4.32, 0.651, z], [1, 0, 0], 2);
+    check([4.942, 1.4, z], [0, -1, 0], 2);
+    check([4.934, 0.552, z - side * 0.32], [0, 0, side], 1);
   }
 });
 
@@ -281,7 +281,7 @@ test('stacked books show their spines toward the room and pages on the opposite 
 test('the camera, Go board, vase and radio rest on the furniture', () => {
   for (const [name, x, z, surface, minHeight] of [
     ['camera', -4.015, -4.79, 'Architecture', 0.095],
-    ['Go board foot', 3.887, 3.712, 'Teak', 0.06],
+    ['Go board foot', 3.83, 3.683, 'Teak', 0.04],
     ['poppies in vase', 4.804, -1.641, 'Teak', 0.5],
     ['radio foot', 2.618, 5.452, 'Architecture', 0.25],
   ]) {
@@ -303,7 +303,7 @@ test('the mug rests on its bronze coaster on the coffee table', () => {
   const [coasterTop, coasterBase] = hits.filter(hit => hit.object.name === 'Bronze');
   const table = hits.find(hit => hit.object.name === 'Teak');
   assert.ok(cupBase && coasterTop && Math.abs(cupBase.point.y - coasterTop.point.y) < 1e-5);
-  assert.ok(coasterBase && table && Math.abs(coasterBase.point.y - table.point.y) < 0.0011);
+  assert.ok(coasterBase && table && Math.abs(coasterBase.point.y - table.point.y) < 1e-5);
 });
 
 test('the mug is about 70% full, so its inner wall shows above the coffee', () => {
@@ -311,13 +311,13 @@ test('the mug is about 70% full, so its inner wall shows above the coffee', () =
   const center = down(3.51);
   const coffee = center[0];
   const base = center.find(hit => hit.object.name === 'Furnishings' && hit.face.normal.y < 0).point.y;
-  const rim = down(3.51 + 0.073).find(hit => hit.object.name === 'Furnishings').point.y;
+  const rim = down(3.51 + 0.042).find(hit => hit.object.name === 'Furnishings').point.y;
   const fill = (coffee.point.y - base) / (rim - base);
   assert.equal(coffee.object.name, 'Walnut');
-  assert.ok(rim - base > 0.15);
+  assert.ok(rim - base > 0.085 && rim - base < 0.105);
   assert.ok(fill > 0.6 && fill < 0.8, `fill ${fill}`);
-  assert.ok(rim - coffee.point.y > 0.03);
-  assert.equal(down(3.55)[0].object.name, 'Walnut', 'the handle stays outside the cup');
+  assert.ok(rim - coffee.point.y > 0.02);
+  assert.equal(down(3.54)[0].object.name, 'Walnut', 'the handle stays outside the cup');
 });
 
 test('the steam rises from the coffee surface', () => {
@@ -325,7 +325,7 @@ test('the steam rises from the coffee surface', () => {
   const [coffee] = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObject(scene);
   assert.equal(coffee.object.name, 'Walnut');
   assert.ok(Math.abs(coffee.point.y - y) < 0.002);
-  assert.ok(r > 0.05 && r < 0.07);
+  assert.ok(r > 0.033 && r < 0.04);
 });
 
 const doors = ['WestDoor', 'EastDoor'].map(name => scene.getObjectByName(name));
