@@ -211,6 +211,7 @@ kbd {
 #hud #openBench:hover {
   background: #ffebc7;
 }
+#houseHint,
 #doorAction {
   position: absolute;
   bottom: calc(var(--bottom) + 70px);
@@ -219,6 +220,12 @@ kbd {
   padding: 0 17px;
   gap: 10px;
   white-space: nowrap;
+}
+#houseHint {
+  background: #21170fdb;
+  border-radius: 12px;
+  padding: 6px 13px;
+  font-size: 14px;
 }
 #doorAction[hidden] {
   display: none;
@@ -263,6 +270,10 @@ kbd {
   }
 }
 @media (any-pointer: coarse) {
+  #houseHint {
+    top: calc(var(--top) + 58px);
+    bottom: auto;
+  }
   #doorAction {
     left: auto;
     right: var(--margin);

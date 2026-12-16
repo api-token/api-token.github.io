@@ -436,13 +436,19 @@ test('each vanity has its own reflection, with both arches sharing a pass', asyn
 });
 
 test('the vanity still reflects through the open bathroom door on entry and exit', async () => {
-  const { face, enter, room, walk, step } = fixture((model) => addMirrors(model, true));
+  const { face, enter, room, walk, step, camera } = fixture((model) => addMirrors(model, true));
   await enter();
   const mirrors = room.getObjectsByProperty('isReflector', true);
   const visible = () => mirrors.filter((obj) => obj.visible);
   const look = (x) => face(x, 3.819, -15.43, 1.34);
   assert.equal(face(-11.4, 3.62, -13.2, 3.62), 'Open bathroom');
   await walk.toggle();
+  walk.animate(0.425, camera.position, false);
+  look(-12.885);
+  assert.equal(visible().length, 0, 'the moving leaf still covers the glass');
+  walk.animate(0.2125, camera.position, false);
+  look(-12.885);
+  assert.equal(visible().length, 1, 'the first arch appears before the door stops');
   step();
   look(-14);
   const [vanity] = visible();
