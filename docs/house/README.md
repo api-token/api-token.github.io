@@ -2,7 +2,9 @@
 
 ![The great room looking toward the lake](views/great-room.webp)
 
-Choose **Walk lab** or open `/#lab`. Turn around and tap the double doors, use the on-screen button or press **E**. The same controls close the doors. If a door stops, step clear and it will finish moving. Use **WASD** or the touch stick to walk, drag to look around, **R** to return to the lab entrance and **B** to open the workbench.
+Choose **Walk lab** or open `/#lab`. Use **WASD** or the touch stick to walk and drag to look around. Press **R** to return to the lab entrance or **B** to open the workbench. You can keep moving while help is open.
+
+Turn around at the entrance to find the double doors. Tap a door, use the on-screen button or press **E** to open or close it. If you block a moving door, step clear to let it finish or use the door control again to reverse it.
 
 [Open the illustrated tour](tour.html) locally to compare the design stages and look around the finished rooms. Use the left and right arrows to switch views. In **Floor plans**, tap a room to zoom in, then switch between drawings to see how the furniture fits.
 
@@ -16,7 +18,7 @@ Walls, windows and door swings | Furnishings and circulation
 
 The single level measures **621.24 m²** to the wall centerlines, including the lab. The covered west porch adds 8 m². The existing 12 × 12 m optics lab occupies the northeast corner. Its double doors open into a **12 × 13.5 m great room** with a 6.35 m ridge and a fanlight overlooking the south shore.
 
-Two wide openings on either side of the hearth let visitors make a circuit through the dining room, kitchen and gallery. The bedrooms and utility rooms open onto a separate hall. The walk ends at the porch rail. See [the lakeshore notes](../lakeshore.md) for the island extension and the views from the lab.
+Two wide openings on either side of the hearth let visitors make a circuit through the dining room, kitchen and gallery. The bedrooms and utility rooms open onto a separate hall. The walk ends at the closed porch gate. The steps and flagstone path beyond it are scenery. See [the lakeshore notes](../lakeshore.md) for the island extension and the views from the lab.
 
 ## Great room framing
 
@@ -78,6 +80,12 @@ HOUSE_STAGE=shell HOUSE_OUT="$study" BLEND_FILE="$study/study.blend" SAMPLES=24 
 
 The house geometry, lighting and finishes load on the first attempt to open the lab doors. The browser keeps the lab usable if that download fails and offers a retry. Each swinging or sliding door checks the walker's position along its travel, including with reduced motion enabled.
 
-The lab keeps its existing light and finish maps. The extension uses a separate light map and a second UV set for wood grain, art and woven patterns. Most curved surfaces carry baked vertex colors. Grouping the furniture by room lets Three.js skip groups outside the camera view. The hearth animates only in view in the great room. Reduced motion stops the flames and skips animated door travel. When floating-point render targets are supported, the bathroom in use can render one reflection for its vanity. Other views use the silvered glass material.
+The lab and house have separate light maps. The house uses a second UV set for wood grain, art and woven patterns. Most curved surfaces carry baked vertex colors. Grouping furniture by room lets Three.js skip groups outside the camera view.
+
+The hall clock starts at 10:08 and advances while visible. The fire flickers in view from the great room. Reduced motion keeps both still and skips animated door travel. On supported devices, both arches of the double vanity share one reflection, visible even through the open bathroom door.
 
 Run `npm test` and `npm run build` after changing the models or viewer. The [walkthrough tests](../../test/house.test.js) use the exported geometry and collision bounds to check door travel, the clear gallery, routes through each room and the limits of the porch.
+
+## Walkthrough audit
+
+The [original report, findings and inventory](https://github.com/api-token/api-token.github.io/tree/6768dc43c0816013870b1deb8b43b535f7615a0a/docs/house/realism-audit) describe the house before the fixes. All 97 findings were addressed in [#81](https://github.com/api-token/api-token.github.io/pull/81) (15 P1), [#82](https://github.com/api-token/api-token.github.io/pull/82) (44 P2) and [#83](https://github.com/api-token/api-token.github.io/pull/83) (38 P3).

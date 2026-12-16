@@ -30,7 +30,7 @@ from geometry import (
 )
 from layout import BEDROOMS, DINING, GALLERY, GREAT, KITCHEN, SERVICE
 from plan import ROOMS, room_at
-from shell import structure
+from shell import electrics, structure
 from beds import bed
 from botanical import palm
 from decor import decorate
@@ -261,6 +261,7 @@ lighting()
 if stage != "shell":
     furnishings()
 if stage == "finished":
+    electrics()
     decorate()
     bath_details()
     clock(-11.4, 1.28, 2.127, 0)

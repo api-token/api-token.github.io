@@ -2,6 +2,7 @@
 
 from math import cos, pi, sin, tau
 
+from beds import loft_rows
 from geometry import (
     at,
     black,
@@ -9,6 +10,7 @@ from geometry import (
     brass,
     cedar,
     chalk,
+    counter_slab,
     finish,
     footprint,
     globe,
@@ -20,6 +22,7 @@ from geometry import (
     panel,
     point,
     reed,
+    rim,
     rod,
     stone,
     tube,
@@ -27,6 +30,7 @@ from geometry import (
     umber,
     walnut,
 )
+from seating import outline
 
 celadon = finish("Celadon glaze", "88ada2")
 mist = finish("Sea salt", "ccdbcc")
@@ -62,8 +66,54 @@ def cupboard(x, z, y, w, h, hand=0, *, upper=False):
 
 
 def towels(x, z, y, w=0.34):
-    for i, mat in enumerate((reed, chalk, linen)):
-        block(mat, (x + 0.005 * i, z - 0.007 * i, y + 0.035 + 0.069 * i), (w - 0.014 * i, 0.25, 0.07), 0.03)
+    for i, (mat, height) in enumerate(((reed, 0.058), (chalk, 0.068), (linen, 0.077))):
+        rows = []
+        for j in range(9):
+            t = j / 8
+            inset = 0.014 * (1 - abs(sin(tau * t)))
+            edge = outline(w - 0.014 * i - 2 * inset, 0.25 - 2 * inset, 0.018)
+            row = [(x + 0.005 * i + u, z - 0.007 * i - 0.009 * t + v, y + height * t) for u, v in edge]
+            rows.append((mat, row + [row[0]]))
+        loft_rows(rows)
+        bm, index = mesh("Soft", mat)
+        for cap in (reversed(rows[0][1][:-1]), rows[-1][1][:-1]):
+            bm.faces.new([bm.verts.new(point(p)) for p in cap]).material_index = index
+        y += height
+
+
+def folded_towel(mat, width, length, radius):
+    phase = {mist: 0, linen: 2, chalk: 4}[mat]
+    band = 0.045 + 0.009 * sin(phase)
+    for side in (-1, 1):
+        drop = length * (0.93 + 0.09 * side * cos(phase))
+        rows = [(mat, i * pi / 8, 0) for i in range(5)]
+        rows += [(mat, pi / 2, drop * t) for t in (0.13, 0.36, 0.64)]
+        rows += [
+            (mat, pi / 2, drop - band - 0.021),
+            (pine, pi / 2, drop - band - 0.015),
+            (mat, pi / 2, drop - band),
+            (pine, pi / 2, drop - band + 0.012),
+            (mat, pi / 2, drop),
+        ]
+        outer, inner = [], []
+        for color, angle, distance in rows:
+            t = distance / drop
+            front, back = [], []
+            for i in range(13):
+                u = i / 6 - 1
+                wave = 0.012 * sin(7 * u + phase + side * t) + 0.007 * cos(12 * u - 2 * t)
+                sag = (0.025 * (1 - u * u) + 0.013 * u * cos(phase)) * t
+                for path, r in ((front, radius + 0.006), (back, radius)):
+                    z = side * (r * sin(angle) + 0.006 * t) + wave * t
+                    path.append((width * u / 2, z, r * cos(angle) - distance - sag))
+            outer.append((color, front))
+            inner.append((mat, back))
+        loft_rows(outer, reverse=side > 0)
+        loft_rows(inner, reverse=side < 0)
+        loft_rows((outer[-1], inner[-1]), reverse=side > 0)
+        for edge, reverse in ((0, side < 0), (-1, side > 0)):
+            seam = [(mat, [a[edge], b[edge]]) for (_, a), (_, b) in zip(outer, inner)]
+            loft_rows(seam, reverse=reverse)
 
 
 def bottle(x, z, y, mat, h=0.16):
@@ -138,6 +188,25 @@ def tap(x, z, y, reach=0.225):
         pin((0, reach, 0.177), (0, reach, 0.203), 0.018)
 
 
+def waste(x, z, y, radius, edge, fall, *, rectangular=False, n=32):
+    cx, cz, rx, rz = edge
+    outer, inner = [], []
+    for i in range(n):
+        u, v = cos(tau * i / n), -sin(tau * i / n)
+        scale = max(abs(u), abs(v)) if rectangular else 1
+        outer.append((cx + rx * u / scale, cz + rz * v / scale, y))
+        inner.append((x + radius * u, z + radius * v, y - fall))
+    rim(chalk, outer, inner)
+
+    lip = y - fall
+    throat = radius * 0.7
+    turn(brass, x, z, [(radius, lip), (throat, lip - 0.001), (throat, lip - 0.007)], n, mode="Solid")
+    rod(black, (x, z, lip - 0.008), (x, z, lip - 0.007), throat, n, mode="Solid")
+    for i in range(3):
+        dx, dz = throat * cos(i * pi / 3), throat * sin(i * pi / 3)
+        pin((x - dx, z - dz, lip - 0.004), (x + dx, z + dz, lip - 0.004), radius * 0.065)
+
+
 def tub(w, d, h):
     # One continuous shell, rolled over at the rim and down into the well.
     r = w / 2
@@ -162,13 +231,12 @@ def tub(w, d, h):
             (0.754, 0.214),
             (0.684, 0.17),
             (0.585, 0.154),
-            (0, 0.154),
         ],
         48,
         stretch=0.52,
     )
     turn(umber, 0, 0.055, [(0, 0), (0.604, 0), (0.625, 0.052), (0, 0.052)], 32, stretch=0.52)
-    rod(brass, (0.4, 0.055, 0.153), (0.4, 0.055, 0.16), 0.043, 20, mode="Solid")
+    waste(0.4, 0.055, 0.154, 0.043, (0, 0.055, 0.585, 0.585 * 0.52), 0.009, n=48)
     post = -d / 2 + 0.064
     block(brass, (0.1, post, 0.037), (0.5, 0.124, 0.074), 0.006, mode="Solid")
     block(walnut, (0.1, post, (h + 0.04) / 2), (0.478, 0.103, h - 0.104))
@@ -244,12 +312,11 @@ def vanity(w, d, h, double):
                 (0.222, h - 0.069),
                 (0.186, top + 0.051),
                 (0.14, top + 0.038),
-                (0, top + 0.038),
             ],
             32,
             stretch=0.702,
         )
-        rod(brass, (x, 0.055, top + 0.037), (x, 0.055, top + 0.043), 0.026, 16, mode="Solid")
+        waste(x, 0.055, top + 0.038, 0.026, (x, 0.055, 0.14, 0.14 * 0.702), 0.004)
         tap(x, -0.22, top)
         looking_glass(x, back)
     bank = (pitch - 0.848) / 2 - 0.035
@@ -307,6 +374,16 @@ def toilet(w, d, h):
         28,
         stretch=1.29,
     )
+    for x in (-0.078, 0.078):
+        pin((x, -0.205, 0.382), (x, -0.205, 0.445), 0.012, 0.008)
+        pin((x - 0.023, -0.205, 0.445), (x + 0.023, -0.205, 0.445), 0.013)
+        block(brass, (x, -0.188, 0.445), (0.023, 0.036, 0.012), mode="Solid")
+    with at(-0.16, back + 0.095):
+        pin((0, 0, 0), (0, 0, 0.012), 0.033, 0.023)
+        pin((0, 0, 0.011), (0, 0, 0.321), 0.009)
+        pin((0, 0, 0.294), (0, 0, 0.321), 0.016)
+        pin((0, 0, 0.17), (-0.033, 0, 0.17), 0.013)
+        pin((-0.032, 0, 0.17), (-0.04, 0, 0.17), 0.023)
 
 
 def privacy(w, d, h):
@@ -573,24 +650,24 @@ def laundry(w, d, h):
         cupboard(-0.286, front - 0.077, 0.251 + i * 0.247, 0.823, 0.247)
     # Farmhouse sink. The apron replaces the front edge of the slab.
     x = -1.151
+    inset = (-w / 2 + 0.005, w / 2 - 0.005, back, front - 0.005)
     for a, b in ((-w / 2, x - 0.419), (x + 0.419, w / 2)):
-        block(plaster, ((a + b) / 2, (back + front) / 2, h - slab / 2), (b - a, front - back, slab))
+        counter_slab(plaster, (a, b, back, front), opening, h, inset)
     block(plaster, (x, (back - 0.172) / 2, h - slab / 2), (0.838, -0.172 - back, slab))
-    block(chalk, (x, 0.109, h - 0.218), (0.838, 0.562, 0.04))
+    block(chalk, (x, 0.109, h - 0.228), (0.838, 0.562, 0.02))
     for s in (-1, 1):
-        block(chalk, (x + s * 0.396, 0.109, h - 0.093), (0.046, 0.562 - 2 * 0.046, 0.21))
+        block(chalk, (x + s * 0.396, 0.109, h - 0.103), (0.046, 0.562 - 2 * 0.046, 0.23))
     for z in (-0.149, front - 0.023):
-        block(chalk, (x, z, h - 0.093), (0.838, 0.046, 0.21))
-    rod(stone, (x, 0.07, h - 0.2), (x, 0.07, h - 0.194), 0.049, 18)
+        block(chalk, (x, z, h - 0.103), (0.838, 0.046, 0.23))
+    waste(x, 0.07, h - 0.198, 0.049, (x, 0.109, 0.373, 0.235), 0.008, rectangular=True)
     tap(x, -0.269, h, 0.285)
     block(celadon, (0, back + 0.023, h + 0.28), (w, 0.046, 0.56))
     # Drying rail and a folded hand towel above the work surface.
     for x in (0.437, 1.43):
         pin((x, back + 0.045, 1.397), (x, back + 0.132, 1.397), 0.017)
     pin((0.416, back + 0.131, 1.397), (1.451, back + 0.131, 1.397), 0.014)
-    block(linen, (0.729, back + 0.13, 1.213), (0.306, 0.056, 0.411), 0.022)
-    for y in (1.056, 1.078):
-        block(pine, (0.729, back + 0.158, y), (0.288, 0.004, 0.009))
+    with at(0.729, back + 0.131, 1.397):
+        folded_towel(linen, 0.306, 0.39, 0.014)
     block(oak, (0, back + 0.228, 1.524), (w, 0.456, 0.048))
     block(walnut, (0, back + 0.236, 2.424), (w, 0.472, 0.072))
     for s in (-1, 1):
@@ -633,9 +710,8 @@ def towel_rail(width, length, colors):
     step = (width - 0.128) / len(colors)
     for i, mat in enumerate(colors):
         x = (i + 0.5 - len(colors) / 2) * step
-        block(mat, (x, 0.115, -length / 2), (step - 0.021, 0.067, length + 0.085), 0.031)
-        for y in (0.022, 0.051):
-            block(pine, (x, 0.149, y - length), (step - 0.065, 0.003, 0.011), mode="Soft")
+        with at(x, 0.121):
+            folded_towel(mat, step - 0.021, length, 0.015)
 
 
 def bath_details():

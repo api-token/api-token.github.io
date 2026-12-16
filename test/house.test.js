@@ -369,6 +369,23 @@ test('the oven handles have a two-cook aisle to the island', () => {
   assert.ok(island.distance + handle.distance >= 1.22);
 });
 
+test('both ovens show the rack rails behind glass and in front of the enamel', () => {
+  house.updateMatrixWorld();
+  const inward = new Raycaster(new Vector3(), new Vector3(-1, 0, 0));
+  function throughGlass(height) {
+    inward.ray.origin.set(-16.5, height, 13.58);
+    const [pane, inside] = inward.intersectObject(house);
+    const { transparent, opacity } = pane.object.material;
+    assert.ok(transparent && opacity > 0 && opacity < 1, 'tinted pane at ' + height);
+    assert.ok(inside.distance > pane.distance + 0.005, 'recess at ' + height);
+    return inside.distance;
+  }
+  for (const bottom of [0.54, 1.138]) {
+    const back = throughGlass(bottom + 0.175);
+    for (const rail of [0.139, 0.211]) assert.ok(throughGlass(bottom + rail) < back - 0.003);
+  }
+});
+
 test('the grocery counter beside the fridge is clear to the back of a shopping bag', () => {
   house.updateMatrixWorld();
   for (const z of [12.48, 12.76, 13.04]) {
@@ -611,6 +628,44 @@ test('flames animate in sight of the hearth and pause away from the great room',
     assert.ok(!walk.flicker(0.05, camera.position));
   }
   assert.equal(time.value, 0.04);
+});
+
+test('the hall clock runs from 10:08 only while in view', async () => {
+  const { face, enter, room, camera, walk, step } = fixture();
+  await enter();
+  const tick = (seconds) => walk.flicker(seconds, camera.position);
+  face(-11.4, 3.62, -11.4, 1.2);
+  assert.ok(tick(0), 'clock in view');
+  const hour = room.getObjectByName('ClockHour');
+  const minute = room.getObjectByName('ClockMinute');
+  const pendulum = room.getObjectByName('ClockPendulum');
+  function angle(part) {
+    const center = new Box3().setFromObject(part, true).getCenter(new Vector3()).sub(part.position);
+    return Math.atan2(center.x, center.y) * 180 / Math.PI;
+  }
+  assert.ok(Math.abs(angle(hour) + 56) < 0.5);
+  assert.ok(Math.abs(angle(minute) - 48) < 0.5);
+  tick(0.3);
+  const swing = () => new Box3().setFromObject(pendulum, true).getCenter(new Vector3()).x - pendulum.position.x;
+  assert.ok(swing() > 0.02 && swing() < 0.04);
+  tick(0.65);
+  assert.ok(swing() < -0.02 && swing() > -0.04);
+  for (const [x, z] of [[-11.4, 0.5], [-13.85, 4.12], [-8, 4.7], [-16, 9]]) {
+    face(x, z, -11.4, 1.45);
+    assert.ok(!tick(60), 'occluded at ' + [x, z]);
+  }
+  face(-11.4, 3.62, -11.4, 6);
+  assert.ok(!tick(60), 'turned away');
+  face(-11.4, 8, -11.4, 1.45);
+  assert.ok(tick(359.05), 'visible through hall opening');
+  assert.ok(Math.abs(angle(hour) + 53) < 0.5);
+  assert.ok(Math.abs(angle(minute) - 84) < 0.5);
+
+  assert.equal(face(-11.4, 3.62, -13.2, 3.62), 'Open bathroom');
+  await walk.toggle();
+  step();
+  face(-13.85, 4.12, -11.4, 1.45);
+  assert.ok(tick(0.1), 'visible through open bathroom door');
 });
 
 test('the bedrooms have separate controls and each pocket door works from inside its room', async () => {

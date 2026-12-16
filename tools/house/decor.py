@@ -52,6 +52,7 @@ def picture(art, width, *, mat=0.067, lamp=False):
 
 
 def wall_art():
+    medallion = (RUG[0] + 184, RUG[1] + 149, 700, 556)
     for art, x, z, height, angle, width, lamp in [
         # The music and atlas cabinets flank the lab doors.
         (STARS, -3.83, 6.08, 2.22, 0, 1.57, True),
@@ -59,7 +60,7 @@ def wall_art():
         (BLOOM, -11.97, 10.12, 2.084, 180, 1.71, True),
         (CEDARS, -7.83, 6.08, 1.94, 0, 0.98, False),
         (MORNING, -6.08, 13.09, 2.129, 90, 1.96, True),
-        (BLOOM, -15.6, -5.92, 2.26, 0, 1.45, False),
+        (medallion, -15.6, -5.92, 2.26, 0, 1.38, False),
         (ASPEN, -11.48, -3.91, 1.976, 90, 1.079, False),
         (RIDGE, -6.08, -3.38, 2.179, 90, 1.78, False),
         (PHASES, -7.79, 1.12, 2.02, 180, 1.99, False),

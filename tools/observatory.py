@@ -126,6 +126,7 @@ def shaft(mat, a, b, r, sides=16, top=None):
     )["verts"]
     for v in verts:
         v.co = (a + b) / 2 + rot @ v.co
+    return verts
 
 
 def post(mat, x, y, bottom, height, r, sides=16):
@@ -405,7 +406,13 @@ def bench():
         slab(walnut, x, 0.05, 0.39, 0.22, 1.57, 0.3)
     slab(green, 0.05, 0.05, 0.71, 4.62, 2.25, 0.09)
     slab(walnut, 0.05, 0.05, 0.85, 4.79, 2.39, 0.2)
-    block(steel, (0.05, 0.05, 0.966), (4.8, 2.4, 0.078), 0.016)
+    plate = steel.copy()
+    block(plate, (0, 0, -9.75), (1200, 600, 19.5), 4)
+    board = make_object("Breadboard", geometry.pop(plate), [plate])
+    board.location = (0.05, 0.05, 1.005)
+    metres_per_mm = 4 / 1000
+    board.scale = (metres_per_mm,) * 3
+    board["tapGrid"] = {"pitch": 25, "radius": 3, "top": 0}
     for side in (-1, 1):
         x, y = 0.05 + side * 2.4, 0.05 + side * 1.2
         # Run the long rails through the corners and fit the end rails between them.
@@ -418,16 +425,6 @@ def bench():
         for i in range(8):
             along = 0.05 + (i - 3.5) * 0.32
             shaft(brass, (x - 0.009, along, 0.84), (x + 0.009, along, 0.84), 0.012, 8)
-    bm = mesh(rubber)
-    for i in range(48):
-        for j in range(24):
-            x, y = (i - 23) * 0.1, (j - 11) * 0.1
-            bm.faces.new(
-                [
-                    bm.verts.new((x + 0.012 * cos(a * pi / 4), y + 0.012 * sin(a * pi / 4), 1.0055))
-                    for a in range(8)
-                ]
-            )
     return bounds
 
 
@@ -541,7 +538,7 @@ def workstation():
         block(black, (x, desk_y + 0.17, 0.95), (0.22, 0.28, 0.05), 0.01)
     for mat, y, r in [
         (black, 0.76, 0.586),
-        (steel, 0.638, 0.556),
+        (steel, 0.62, 0.556),
         (black, 0.616, 0.54),
         (brass, 0.596, 0.491),
         (rubber, 0.58, 0.48),
@@ -553,10 +550,15 @@ def workstation():
     for i in range(48):
         a = i * pi / 24
         x, z = 0.275 + 0.515 * cos(a), 1.91 + 0.515 * sin(a)
-        shaft(silver, (x, desk_y + 0.049, z), (x, desk_y + 0.039, z), 0.015 if i % 4 == 0 else 0.005, 8)
+        shaft(silver, (x, desk_y + 0.053, z), (x, desk_y + 0.039, z), 0.015 if i % 4 == 0 else 0.005, 8)
     light((0.28, desk_y - 0.09, 1.91), (0.28, desk_y - 0.98, 1), 30, (1, 0.012, 0.003), 0.8)
 
     slab(oak, -2, desk_y, 0.88, 5.8, 1, 0.09)
+    post(brass, -1.1, desk_y, 0.925, 0.005, 0.036, 20)
+    post(ivory, -1.1, desk_y, 0.93, 0.002, 0.026, 20)
+    for side in (-1, 1):
+        block(black, (-1.1 + side * 0.0065, desk_y + 0.005, 0.932), (0.003, 0.01, 0.002))
+    post(black, -1.1, desk_y - 0.007, 0.932, 0.001, 0.003, 8)
     obstacle(-2, desk_y, 5.8, 1.03)
     for x in [-4.43, -3.47, -0.61, 0.36]:
         block(walnut, (x, desk_y + 0.07, 0.02), (0.83, 0.74, 0.04))
@@ -942,10 +944,19 @@ def orrery(x, y, z):
             tilt = Euler((0.38, 0.44, 0))
             torus(brass, center, 0.112, 0.013, tilt=tilt)
             torus(bronze, center, 0.136, 0.006, tilt=tilt)
+            for a in (0, tau / 3, 2 * tau / 3):
+                direction = tilt.to_matrix() @ Vector((cos(a), sin(a), 0))
+                shaft(brass, center, Vector(center) + direction * 0.136, 0.002, 6)
 
 
 def library():
     # Tall bookshelves on the west wall, with a low cabinet and lights under each shelf.
+    archives = {
+        (0, 0): ("MAPS", "LOGS"),
+        (2, 2): ("MOON", "SUN"),
+        (3, 1): ("FILM", "SKY"),
+        (4, 0): ("DATA", "LENS"),
+    }
     obstacle(-5.46, 0.32, 0.98, 7.68)
     slab(walnut, -5.49, 0.32, 0.48, 0.81, 7.58, 0.96)
     slab(oak, -5.44, 0.32, 0.98, 0.93, 7.68, 0.09)
@@ -971,20 +982,30 @@ def library():
             if (level + bay) % 4 == 2:
                 plant(-5.4, y + 0.5, z, 0.32, linen)
                 books(-5.48, y + 1.02, z, 5, pi / 2)
-            elif (level + bay) % 4 == 0:
-                for offset in (0.42, 1.06):
+            elif (bay, level) in archives:
+                for offset, label in zip((0.42, 1.06), archives[bay, level]):
                     slab(rust if level else green, -5.51, y + offset, z + 0.16, 0.38, 0.59, 0.32)
                     slab(walnut, -5.5, y + offset, z + 0.336, 0.403, 0.612, 0.046)
                     block(brass, (-5.31, y + offset, z + 0.16), (0.02, 0.174, 0.083))
                     block(paper, (-5.298, y + offset, z + 0.16), (0.005, 0.14, 0.05))
+                    letters(label, (-5.295, y + offset, z + 0.149), 0.032, graphite, pi / 2, flat=True)
             else:
                 pos = y + 0.082
                 while pos < y + 1.33:
                     w, h = rng.uniform(0.056, 0.127), rng.uniform(0.287, 0.49)
                     m = rng.choice([rust, plaster, green, graphite, gold, paper, clay])
-                    slab(m, -5.51, pos + w / 2, z + h / 2, 0.32, w - 0.006, h)
-                    for height in (0.056, h - 0.067, h - 0.045):
-                        block(brass, (-5.347, pos + w / 2, z + height), (0.005, w - 0.017, 0.009))
+                    if w > 0.096:
+                        covers = (m, graphite, m) if w > 0.11 else (m, green)
+                        width = w / len(covers)
+                        for i, cover in enumerate(covers):
+                            spine = pos + (i + 0.5) * width
+                            height = h * (0.58, 0.51, 0.56)[i]
+                            slab(cover, -5.46, spine, z + height / 2, 0.19, width - 0.003, height)
+                            block(paper, (-5.364, spine, z + height * 0.74), (0.003, width - 0.01, 0.044))
+                    else:
+                        slab(m, -5.51, pos + w / 2, z + h / 2, 0.32, w - 0.006, h)
+                        for height in (0.056, h - 0.067, h - 0.045):
+                            block(brass, (-5.348, pos + w / 2, z + height), (0.005, w - 0.017, 0.009))
                     pos += w
         if bay == 1:
             field_camera(-5.34, y + 0.75, 1.025)
@@ -1188,8 +1209,10 @@ def poppies():
     torus(brass, (0, 0, 0.016), 0.066, 0.002)
     torus(brass, (0, 0, 0.26), 0.04, 0.002)
     torus(green, (0, 0, 0.208), 0.035, 0.003)
+    radii, heights = zip(*vase[:6])
     for i in range(9):
-        torus(celadon, (0, 0, 0.088 + i * 0.005), 0.095 - (5 - i) ** 2 * 0.00024, 0.001)
+        h = 0.088 + i * 0.005
+        torus(celadon, (0, 0, h), np.interp(h, heights, radii), 0.001)
 
     flowers = (
         (-0.166, 0.018, 0.436, 0.92, persimmon),
@@ -1255,9 +1278,11 @@ def lounge():
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
-            foot = (x + 0.39 * cos(a), y + 0.39 * sin(a), 0.01)
-            top = (x + 0.255 * cos(a), y + 0.255 * sin(a), 0.49)
-            shaft(walnut, foot, top, 0.031, 12, 0.047)
+            leg = shaft(walnut, (x, y, 0), (x, y, 0.49), 0.031, 12, 0.047)
+            for v in leg:
+                radius = 0.39 + (0.255 - 0.39) * v.co.z / 0.49
+                v.co.x += radius * cos(a)
+                v.co.y += radius * sin(a)
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
     x, y = coffee_table
@@ -1323,7 +1348,7 @@ def articulate_doors(room):
             # including the curved metalwork, but excluding the jambs and threshold.
             for v in fixed.verts:
                 x, y, z = v.co
-                v.select = 0 < side * x < 1.216 and -6.06 < y < -5.87 and 0.015 < z < 3.085
+                v.select = 0 < side * x < 1.22 and -6.06 < y < -5.87 and 0.015 < z < 3.085
             part = fixed.copy()
             bmesh.ops.delete(part, geom=[v for v in part.verts if not v.select], context="VERTS")
             bmesh.ops.delete(fixed, geom=[v for v in fixed.verts if v.select], context="VERTS")
@@ -1404,6 +1429,8 @@ def entrance():
     slab(oak, 0, -5.887, 3.251, 2.82, 0.046, 0.026)
     slab(teak, 0, -5.88, 3.294, 2.9, 0.06, 0.06)
     slab(oak, 0, -5.965, 0.005, 2.44, 0.21, 0.01)
+    block(brass, (1.54, -5.904, 1.18), (0.082, 0.014, 0.126), 0.005)
+    block(ivory, (1.54, -5.892, 1.18), (0.042, 0.019, 0.059), 0.005)
     # Temporary light blocker for the bake. Keep its islands in the existing atlas.
     slab(walnut, 0, -6.08, 1.545, 2.44, 0.02, 3.09)
     face = -5.99
@@ -1417,6 +1444,18 @@ def entrance():
             slab(walnut, x, face + 0.025, z, 0.866, 0.014, height - 0.07)
             slab(green, x, face + 0.038, z, 0.776, 0.012, height - 0.16)
         door_pull(s * 0.075, face)
+        for height in (0.28, 1.55, 2.82):
+            post(brass, s * 1.212, -6.05, height - 0.069, 0.138, 0.007)
+            block(bronze, (s * 1.172, -6.052, height), (0.08, 0.004, 0.084))
+        if s < 0:
+            stile_bevel = 0.002 / 0.06
+            strike_thickness, projection = 0.002, 0.0003
+            for depth, z, width, height in (
+                (0.035, 1.263, 0.04, 0.05), (0.035, 1.357, 0.04, 0.05),
+                (0.02, 1.31, 0.01, 0.044), (0.049, 1.31, 0.012, 0.044),
+            ):
+                x = projection - strike_thickness / 2 - depth * stile_bevel
+                block(brass, (x, -6.05 + depth, z), (strike_thickness, width, height), angle=stile_bevel)
         x = s * 1.976
         slab(walnut, x, -5.815, 2.11, 0.32, 0.19, 0.68)
         shaft(brass, (x, -5.725, 1.91), (x, -5.408, 1.91), 0.031)
@@ -1469,10 +1508,13 @@ def entrance():
     light((-3.74, -5.13, 3.55), (-3.74, -5.91, 2.27), 34, amber, 2.1, 0.32)
 
 
-def letters(text, pos, size, mat, angle=0):
+def letters(text, pos, size, mat, angle=0, *, flat=False):
     curve = bpy.data.curves.new(text, "FONT")
     curve.body, curve.size, curve.align_x = text, size, "CENTER"
-    curve.extrude = 0.002
+    if flat:
+        curve.resolution_u = 2
+    else:
+        curve.extrude = 0.002
     curve.space_character = 1.13
     curve.materials.append(mat)
     obj = bpy.data.objects.new(text, curve)
@@ -1483,6 +1525,10 @@ def letters(text, pos, size, mat, angle=0):
     obj.select_set(True)
     bpy.ops.object.convert(target="MESH")
     obj.select_set(False)
+    if flat:
+        obj.data.transform(obj.matrix_world)
+        mesh(mat).from_mesh(obj.data)
+        bpy.data.objects.remove(obj, do_unlink=True)
 
 
 def add_finishes(room, colors):

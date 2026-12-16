@@ -69,11 +69,10 @@ def hall_tree(w, d, h):
     drape(pegs)
     block(oak, (0, 0.064, 2.275), (clear, 0.42, 0.052))
     block(walnut, (0, -0.071, h - 0.049), (w, d - 0.193, 0.096))
-    # Woven storage bins, with oval label pulls.
     for i in range(4):
         with at((i - 1.5) * clear / 4, 0.055, 2.39):
-            block(linen, (0, 0, 0), (0.669, 0.365, 0.178), 0.016)
+            block(linen, (0, 0, 0), (0.669, 0.365, 0.178))
             for j in range(-2, 3):
-                block(honey, (0, 0.183, j * 0.034), (0.647, 0.011, 0.016), mode="Soft")
+                block(honey, (0, 0.185, j * 0.032), (0.647, 0.006, 0.012), mode="Soft")
             block(umber, (0, 0.196, 0), (0.162, 0.025, 0.052), 0.012)
             block(oak, (0, 0.208, 0), (0.136, 0.007, 0.036), mode="Soft")

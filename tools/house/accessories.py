@@ -13,8 +13,10 @@ from geometry import (
     cedar,
     finish,
     globe,
+    hinges,
     pine,
     plaster,
+    point,
     reed,
     rod,
     tube,
@@ -150,16 +152,24 @@ def clock(x, z, y, angle):
     with at(x, z, y, angle, "Regulator"):
         block(walnut, (0, 0.07, -0.17), (0.519, 0.14, 0.81))
         block(umber, (0, 0.145, -0.31), (0.392, 0.023, 0.43))
-        pin((0, 0.17, 0), (0, 0.17, -0.422), 0.012)
-        pin((0, 0.15, -0.41), (0, 0.18, -0.41), 0.081)
+        with at(name="ClockPendulum"):
+            hinges["ClockPendulum"] = point((0, 0.175, 0))
+            pin((0, 0.175, 0), (0, 0.175, -0.422), 0.012)
+            pin((0, 0.16, -0.41), (0, 0.19, -0.41), 0.081)
         for r, mat, depth in [(0.35, walnut, 0.194), (0.307, brass, 0.208), (0.284, plaster, 0.217)]:
             rod(mat, (0, depth - 0.038, 0), (0, depth, 0), r, 40, mode="Solid")
         for i in range(12):
             a = tau * i / 12
             rod(umber, (0.222 * sin(a), 0.22, 0.222 * cos(a)), (0.26 * sin(a), 0.22, 0.26 * cos(a)), 0.008, 6)
-        rod(black, (0, 0.231, 0), (0.149, 0.231, 0.129), 0.011, 8)
-        rod(black, (0, 0.231, 0), (-0.122, 0.231, 0.061), 0.016, 8)
-        pin((0, 0.21, 0), (0, 0.255, 0), 0.022)
+        for name, depth, length, radius, turns in [
+            ("ClockHour", 0.234, 0.136, 0.016, (10 + 8 / 60) / 12),
+            ("ClockMinute", 0.262, 0.197, 0.011, 8 / 60),
+        ]:
+            with at(name=name):
+                hinges[name] = point((0, depth, 0))
+                tip = (length * sin(tau * turns), depth, length * cos(tau * turns))
+                rod(black, (0, depth, 0), tip, radius, 8, mode="Solid")
+        pin((0, 0.21, 0), (0, 0.28, 0), 0.022)
 
 
 def orrery():
@@ -189,8 +199,14 @@ def turntable():
             rod(black, (x, z, 0), (x, z, 0.027), 0.029, 10, mode="Solid")
     block(cedar, (0, 0, 0.065), (0.527, 0.433, 0.079))
     block(black, (0, 0, 0.108), (0.509, 0.416, 0.014), mode="Solid")
-    for mat, r, y in [(brass, 0.181, 0.115), (black, 0.173, 0.132), (rust, 0.058, 0.141), (brass, 0.005, 0.144)]:
-        rod(mat, (-0.043, 0, y), (-0.043, 0, y + (0.018 if mat == brass else 0.01)), r, 44, mode="Solid")
+    platter, vinyl = 0.133, 0.135
+    for mat, r, bottom, top in [
+        (brass, 0.158, 0.115, platter),
+        (black, 0.1525, platter, vinyl),
+        (rust, 0.05, vinyl, vinyl + 0.0006),
+        (brass, 0.0036, vinyl, 0.15),
+    ]:
+        rod(mat, (-0.043, 0, bottom), (-0.043, 0, top), r, 44, mode="Solid")
     pin((0.193, -0.151, 0.109), (0.193, -0.151, 0.183), 0.039)
     tube(
         brass,
@@ -198,13 +214,14 @@ def turntable():
             (0.194, -0.217, 0.176),
             (0.193, -0.154, 0.176),
             (0.138, 0.05, 0.17),
-            (0.106, 0.091, 0.16),
-            (0.067, 0.099, 0.16),
+            (0.106, 0.084, 0.159),
+            (0.067, 0.09, 0.154),
         ],
         0.009,
         8,
         mode="Solid",
     )
-    block(black, (0.075, 0.097, 0.159), (0.055, 0.026, 0.027), mode="Solid")
+    block(black, (0.07, 0.09, 0.154), (0.046, 0.022, 0.022), mode="Solid")
+    pin((0.057, 0.09, vinyl), (0.057, 0.09, 0.144), 0.0006, 0.002)
     for x in [0.149, 0.219]:
         pin((x, 0.156, 0.114), (x, 0.156, 0.13), 0.021)

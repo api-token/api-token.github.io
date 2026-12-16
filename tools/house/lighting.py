@@ -191,9 +191,9 @@ def lighting():
         sconce(x, 6.08)
     x, z = ISLAND_CENTER
     for offset in (-0.94, 0, 0.94):
-        pendant(x + offset, z, 2.36, 0.325, 81)
+        pendant(x + offset, z, 2.04, 0.325, 54)
     for z in (13.17, 14.29, 15.41):
-        pendant(-9.47, z, 2.39, 0.385, 66, shade=walnut)
+        pendant(-9.47, z, 1.98, 0.385, 37, shade=walnut)
     for x, z in [(-15.65, 11.82), (-11.91, 11.6), (-15.31, 16.43), (-6.91, 12.61), (-9.1, 17.92)]:
         area((x, z, 3.23), (x, z, 0), 96, 1.35, warm)
     lantern(-15.6, -1.43, 2.89, r=0.393, watts=128)

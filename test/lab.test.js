@@ -494,3 +494,46 @@ test('the walkable table and its collision box match the editor footprint', () =
   edges.forEach((edge, i) => assert.ok(Math.abs(table[i] - edge * scale) < 1e-6));
   assert.ok(obstacles.some((_, i) => i % 4 === 0 && table.every((v, j) => obstacles[i + j] === v)));
 });
+
+test('the circular display markers sit on the bezel', () => {
+  for (let i = 0; i < 48; i++) {
+    const angle = i * Math.PI / 24;
+    const origin = new Vector3(0.275 + 0.515 * Math.cos(angle), 1.91 + 0.515 * Math.sin(angle), -5);
+    const ray = new Raycaster(origin, new Vector3(0, 0, -1), 0, 0.2);
+    const hits = ray.intersectObject(scene);
+    const back = hits.filter(hit => hit.object.name === 'Alloy').at(-1);
+    const face = hits.find(hit => hit.object.name === 'Anodized');
+    assert.equal(hits[0].object.name, 'Alloy');
+    assert.ok(back.distance >= face.distance - 1e-5, `floating marker ${i}`);
+  }
+});
+
+test('both edges of each splayed table foot rest on the floor', () => {
+  const legs = scene.getObjectByName('Walnut');
+  for (const [x, z] of [[3.64, 3.79], [4.66, -1.48]]) {
+    for (let i = 0; i < 3; i++) {
+      const angle = i * 2 * Math.PI / 3;
+      for (const r of [0.365, 0.415]) {
+        const origin = new Vector3(x + r * Math.cos(angle), -0.02, z - r * Math.sin(angle));
+        const [foot] = new Raycaster(origin, new Vector3(0, 1, 0), 0, 0.05).intersectObject(legs);
+        assert.ok(foot && Math.abs(foot.point.y) < 1e-5, `foot at ${origin.toArray()}`);
+      }
+    }
+  }
+});
+
+test('the shaded taps line up with the editor grid on the steel plate', () => {
+  const plate = scene.getObjectByName('Breadboard');
+  assert.ok(plate?.userData.tapGrid, 'missing tapped surface');
+  const { pitch, radius, top } = plate.userData.tapGrid;
+  assert.ok(Math.abs(radius * plate.scale.x - 0.012) < 1e-6);
+  for (const x of [-23, 0, 24]) {
+    for (const y of [-11, 0, 12]) {
+      const tap = plate.localToWorld(new Vector3((x - 0.5) * pitch, top, (0.5 - y) * pitch));
+      const origin = new Vector3(x * 0.1, 1.01, -y * 0.1);
+      const [surface] = new Raycaster(origin, new Vector3(0, -1, 0), 0, 0.01).intersectObject(scene);
+      assert.equal(surface.object.name, plate.name);
+      assert.ok(surface.point.distanceTo(tap) < 1e-6);
+    }
+  }
+});

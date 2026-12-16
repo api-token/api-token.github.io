@@ -14,6 +14,7 @@ import { installLandscape } from './landscape.js';
 import { addChandelierDetails } from './chandelier.js';
 import { addSteam } from './steam.js';
 import './style.css';
+import { gridMaterial } from './mechanics/gridMaterial.js';
 import { connectLibrary } from './mechanics/library.js';
 import { createMechanics } from './mechanics/workspace.js';
 import { createEditor } from './bench/editor.js';
@@ -23,6 +24,7 @@ const status = document.querySelector('#status');
 const help = document.querySelector('#help');
 const helpButton = document.querySelector('#helpButton');
 const doorButton = document.querySelector('#doorAction');
+const benchButton = document.querySelector('#openBench');
 
 function firstVisitHint() {
   const hint = document.querySelector('#houseHint');
@@ -124,6 +126,7 @@ async function loadLab(scene, renderer, reflections, mobile, invalidate) {
   shell.material = walls;
   room.traverse((obj) => {
     if (obj.userData.labPanel) obj.material = walls;
+    if (obj.userData.tapGrid) obj.material = gridMaterial(obj.userData.tapGrid);
   });
   furnishings.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   scene.add(room);
@@ -248,7 +251,7 @@ function start() {
   };
   window.addEventListener('keydown', (e) => {
     if (editor.active() || mechanics.active()) return;
-    if (e.code === 'KeyE' && !e.repeat && help.hidden && !e.ctrlKey && !e.metaKey && !e.altKey)
+    if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)
       lab?.house.toggle();
     if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) reset();
     if (e.key === 'Escape' && !help.hidden) helpButton.click();
@@ -256,7 +259,6 @@ function start() {
 
   const ray = new THREE.Raycaster();
   const input = createInput(canvas, document.querySelector('#stick'), (clientX, clientY) => {
-    if (!help.hidden) return helpButton.click();
     if (!lab) return;
     const { room, table: [xMin, zMin, xMax, zMax], optics } = lab;
     ray.setFromCamera({ x: (clientX / innerWidth) * 2 - 1, y: 1 - (clientY / innerHeight) * 2 }, camera);
@@ -318,6 +320,7 @@ function start() {
       p.y = eyeHeight + lab.house.floorHeight(p.x, p.z);
       houseHint ??= firstVisitHint();
       const windows = lab.house.update(camera, doorButton, houseHint);
+      benchButton.classList.toggle('distant', !doorButton.hidden || p.x * p.x + p.z * p.z > 5.5 ** 2);
       advanceLake = lab.updateLandscape(camera, windows);
       advanceSteam = lab.updateSteam(camera);
     }

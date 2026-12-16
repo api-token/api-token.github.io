@@ -32,6 +32,7 @@ from geometry import (
     windows,
     woods,
 )
+from layout import BEDROOMS, KITCHEN, SERVICE
 from plan import ENTRY_SPAN, LAKE_WINDOW, POCKETS, PORCH, ROOMS, WALLS, room_at
 
 EAVES = 4.23
@@ -102,7 +103,7 @@ def window(a, b, sill, head, side, *, east_bay=False, fanlight=False):
     if width > 4 and count % 2 == 0:
         count += 1
     gap = width / count
-    jamb_height = head - sill - (0.085 if east_bay or fanlight else 0)
+    jamb_height = head - sill - 0.085
     for i in range(count + 1):
         block(walnut, (a + gap * i, 0, h), (0.083, 0.207, jamb_height))
     for y in (sill,) if fanlight else (head, sill):
@@ -155,15 +156,17 @@ def door_casing(a, b, height, side, *, lab=False, back=0.077, reveal=0.0075):
         block(honey, (x, side * 0.13, height / 2), (0.108, 0.018, height))
         for cy, size in ((0.12, 0.24), (height - 0.13, 0.092)):
             block(walnut, (x, side * 0.145, cy), (0.178, 0.058, size))
+    under_cornice = side == 1 and height + 0.194 > CEILING - 0.292
+    if under_cornice:
+        block(cedar, (mid, 0.1135, height + 0.033), (w, 0.067, 0.066))
+        block(oak, (mid, 0.127, height + 0.081), (w + 0.094, 0.094, 0.03))
+        return
     for mat, y, width, rear, front, h in [
         (cedar, height + 0.056, w, back if lab else 0.08, 0.147, 0.112),
         (oak, height + 0.13, w + 0.094, 0.08, 0.174, 0.036),
         (walnut, height + 0.171, w + 0.15, 0.08, 0.193, 0.046),
     ]:
         block(mat, (mid, side * (rear + front) / 2, y), (width, front - rear, h))
-    if lab:
-        return
-    block(walnut, (mid, 0, height + 0.003), (b - a + 0.02, 0.166, 0.018))
 
 
 def slider(kind, a, b, head):
@@ -174,17 +177,28 @@ def slider(kind, a, b, head):
     name = kind.title() + "Door"
     slides[name] = [x, z, x1, z1, round(ex - x, 4), round(ez - z, 4)]
     with at(mid, name=name):
-        block(walnut, (0, 0, head / 2), (width + 0.01, 0.04, head - 0.008), mode="Door")
+        hand = (width / 2 - 0.062) * -POCKETS[kind]
+        edge = width / 2 + 0.005
+        for low, high in [(0.004, 0.95), (1.15, head - 0.004)]:
+            block(walnut, (0, 0, (low + high) / 2), (2 * edge, 0.04, high - low), mode="Door")
+        for left, right in [(-edge, hand - 0.026), (hand + 0.026, edge)]:
+            block(walnut, ((left + right) / 2, 0, 1.05), (right - left, 0.04, 0.2), mode="Door")
+        block(umber, (hand, 0, 1.05), (0.052, 0.004, 0.2), mode="Door")
         for side in [-1, 1]:
             for height, length in [(0.49, 0.71), (1.72, 1.35)]:
                 for depth, trim, mat in [(0.023, 0.205, cedar), (0.026, 0.288, pine)]:
                     block(mat, (0, side * depth, height), (width - trim, 0.005, length - trim + 0.205), mode="Door")
             for x in [-0.19, 0, 0.19]:
                 block(honey, (x, 0.031 * side, 1.72), (0.024, 0.006, 1.27), mode="Door")
-            hand = (width / 2 - 0.062) * (-1 if dx > 0 else 1)
-            for mat, depth, w, h in [(brass, 0.024, 0.054, 0.265), (umber, 0.029, 0.041, 0.205)]:
-                block(mat, (hand, depth * side, 1.05), (w, 0.007, h), mode="Door")
-            rod(brass, (hand, 0.04 * side, 0.966), (hand, 0.04 * side, 1.134), 0.009, mode="Door")
+            for sign in (-1, 1):
+                block(brass, (hand + sign * 0.026, side * 0.023, 1.05), (0.012, 0.006, 0.19), 0.001, mode="Door")
+                block(brass, (hand, side * 0.023, 1.05 + sign * 0.107), (0.064, 0.006, 0.024), 0.002, mode="Door")
+            if kind in ("bath", "powder"):
+                rod(brass, (hand, side * 0.02, 1.22), (hand, side * 0.026, 1.22), 0.029, 20, mode="Door")
+                inside = side == (1 if kind == "bath" else -1)
+                depth = 0.016 if inside else 0.001
+                size = (0.044, depth, 0.012) if inside else (0.019, depth, 0.003)
+                block(black, (hand, side * (0.026 + depth / 2), 1.22), size, 0.002, mode="Door")
 
 
 def front_door(a, b, head):
@@ -210,6 +224,13 @@ def front_door(a, b, head):
             block(umber, (x, 0, bottom - 0.0025), (r - 0.004, 0.054, 0.005), mode="Door")
             if name == "NorthDoor":
                 block(walnut, (r, -0.046, y), (0.036, 0.018, top - bottom), mode="Door")
+                for sign in (-1, 1):
+                    block(brass, (r - 0.0015, 0, 1.31 + sign * 0.047), (0.001, 0.054, 0.05), mode="Door")
+                    block(brass, (r - 0.0015, sign * 0.018, 1.31), (0.001, 0.018, 0.044), mode="Door")
+            for height in (0.28, 1.52, 2.76):
+                rod(brass, (0, 0, height - 0.069), (0, 0, height + 0.069), 0.013, mode="Door")
+                block(brass, (-side * 0.04, -0.039, height), (0.076, 0.004, 0.084), mode="Door")
+                block(brass, (-side * 0.002, -0.024, height), (0.004, 0.03, 0.084), mode="Door")
             for face in [-1, 1]:
                 for y, h in [(0.51, 0.75), (1.85, 1.68), (2.81, 0.15)]:
                     block(oak, (x, face * 0.047, y), (0.51, 0.022, h), mode="Door")
@@ -231,10 +252,27 @@ def porch(entry):
     with at(mid, name="Porch"):
         for i in range(10):
             block(walnut, (0, (i + 0.5) * depth / 10, -0.071), (span, depth / 10 - 0.003, 0.124))
-        block(stone, (0, depth / 2, -0.26), (span - 0.08, depth, 0.254))
-        block(cedar, (0, depth / 2, PORCH_SOFFIT + PORCH_ROOF / 2), (span, depth, PORCH_ROOF))
-
         edge, front = span / 2 - 0.133, depth - 0.14
+        run = front - 0.13
+        block(stone, (0, run / 2, -0.26), (span - 0.18, run, 0.254))
+        block(umber, (0, front, -0.178), (span - 0.02, 0.26, 0.09))
+
+        high = PORCH_SOFFIT + PORCH_ROOF
+        low = high - 0.02 * (depth - 0.08)
+        lip = depth + 0.05
+        with at(angle=90):
+            cut_timber(cedar, [
+                (0.08, PORCH_SOFFIT), (depth, PORCH_SOFFIT), (depth, low), (0.08, high),
+            ], span)
+            cut_timber(stone, [
+                (0.08, high), (lip, low - 0.001), (lip, low + 0.011), (0.08, high + 0.012),
+            ], span)
+            cut_timber(stone, [
+                (0.08, high + 0.012), (0.13, high + 0.011), (0.13, CEILING), (0.08, CEILING),
+            ], span)
+        block(stone, (0, lip - 0.006, low - 0.019), (span, 0.012, 0.036))
+        block(oak, (0, depth + 0.015, low - 0.09), (span, 0.03, 0.17))
+
         end = front - 0.1065
         height = PORCH_SOFFIT - PORCH_PLATE
         center = PORCH_PLATE + height / 2
@@ -243,6 +281,8 @@ def porch(entry):
         gate = entry - mid
         for side in (-1, 1):
             x = side * edge
+            block(umber, (side * (span / 2 - 0.05), run / 2, -0.178), (0.08, run, 0.09))
+            block(stone, (x, front, -0.333), (0.26, 0.26, 0.22))
             block(walnut, (x, (0.21 + end) / 2, center), (0.169, end - 0.21, height))
             block(walnut, (x, front, (PORCH_PLATE - 0.009) / 2), (0.208, 0.213, PORCH_PLATE + 0.009))
             for y in (0.16, PORCH_PLATE - 0.026):
@@ -345,11 +385,7 @@ def exterior(a, b, low, high, *, porch_wall=False):
     n = round((b - a) / 0.412)
     for i in range(n):
         x = a + (b - a) * (i + 0.5) / n
-        top = high
-        if porch_wall and PORCH[1] < x < PORCH[3]:
-            roof = PORCH_SOFFIT + PORCH_ROOF
-            block(lodge, (x, 0.097, (high + roof) / 2), (0.045, 0.04, high - roof))
-            top = PORCH_PLATE
+        top = PORCH_PLATE if porch_wall and PORCH[1] < x < PORCH[3] else high
         block(lodge, (x, 0.097, (top + low) / 2), (0.045, 0.04, top - low))
 
 
@@ -462,6 +498,7 @@ def wall(axis, q, start, end, openings):
                             block(walnut, (x + direction * 0.012, 0, high / 2), (0.01, 0.095, high))
                     else:
                         block(walnut, (x, 0, high / 2), (0.036, 0.166, high))
+                block(walnut, ((a + b) / 2, 0, high + 0.009), (b - a + 0.02, 0.166, 0.018))
                 for s in (-1, 1):
                     door_casing(a, b, high, s)
                 if kind == "entry":
@@ -563,8 +600,14 @@ def great_room_frame():
             length = b - a - POST_WIDTH
             mid = (a + b) / 2
             block(walnut, (0, mid, RIDGE - 0.16), (0.22, length, 0.32))
-            for x in (-3.77, -1.8, 1.8, 3.77):
-                block(walnut, (x, mid, roofline(x) - 0.129), (0.22, length, 0.279))
+            with at(0, mid):
+                for x in (-3.77, -1.8, 1.8, 3.77):
+                    left, right = x - 0.11, x + 0.11
+                    bottom = roofline(x) - 0.2685
+                    cut_timber(walnut, [
+                        (left, bottom), (right, bottom),
+                        (right, roofline(right)), (left, roofline(left)),
+                    ], length)
 
     for z in EAST_POSTS:
         # The two end frames follow the gable walls around the fanlight.
@@ -584,7 +627,12 @@ def great_room_frame():
             # The continuous tie seats on both plates. The king post hangs
             # the tie at midspan, with struts rising to the inner purlins.
             top = seat + 0.26
-            block(walnut, (0, 0, (seat + top) / 2), (11.84, 0.24, top - seat))
+            shoulder = seat + 0.009
+            block(walnut, (0, 0, (shoulder + top) / 2), (11.84, 0.24, top - shoulder))
+            with at(angle=90):
+                cut_timber(walnut, [
+                    (-0.111, seat), (0.111, seat), (0.12, shoulder), (-0.12, shoulder),
+                ], 11.84)
             block(cedar, (0, 0, (top + RIDGE) / 2), (2 * neck, POST_WIDTH, RIDGE - top))
             foot = top + 0.16
             slope = (roofline(1.8) - 0.32 - foot) / (1.8 - neck)
@@ -610,11 +658,47 @@ def roof():
     with at(name="Gallery beams"):
         for x in (-19, -17.24, -14.0, -11.4, -8.86, -6.18):
             block(walnut, (x, 8.1, 3.512), (0.17, 4.1, 0.278))
-        for z in (6.21, 9.99):
-            block(cedar, (-12.6, z, 3.469), (13.08, 0.218, 0.357))
+        for z, end in ((6.21, -6.06), (9.99, -6.19)):
+            block(cedar, ((-19.14 + end) / 2, z, 3.469), (end + 19.14, 0.218, 0.357))
         for z in (10.46, 11.75, 16.95):
             block(walnut, (-12, z, 3.51), (11.9, 0.201, 0.28))
         block(walnut, (-12.02, 14, 3.455), (0.206, 7.51, 0.371))
+
+
+def outlet():
+    block(brass, (0, 0.006, 0), (0.082, 0.014, 0.126), 0.005, mode="Solid")
+    block(chalk, (0, 0.014, 0), (0.041, 0.009, 0.09), 0.003, mode="Solid")
+    for y in (-0.025, 0.025):
+        for x in (-0.0065, 0.0065):
+            block(black, (x, 0.019, y + 0.005), (0.003, 0.002, 0.01), mode="Solid")
+        rod(black, (0, 0.018, y - 0.007), (0, 0.02, y - 0.007), 0.003, 8, mode="Solid")
+    for y in (-0.004, 0.004):
+        block(stone, (0, 0.02, y), (0.015, 0.004, 0.005), mode="Solid")
+
+
+def electrics():
+    for x, z, angle in [(-11.69, 1.12, 180), (-11.11, 1.12, 180), (-19.12, 8.86, -90), (-1.54, 6.08, 0)]:
+        with at(x, z, 1.18, angle, room_at(x, z) + " switch"):
+            block(brass, (0, 0.006, 0), (0.082, 0.014, 0.126), 0.005, mode="Solid")
+            block(chalk, (0, 0.018, 0), (0.042, 0.019, 0.059), 0.005, mode="Solid")
+    for x, z in [(-13.57, 1.28), (-8.095, 3.8)]:
+        with at(x, z, 1.18, name=room_at(x, z) + " outlet"):
+            outlet()
+    for name, x, z, angle, _, d, h in KITCHEN + SERVICE + BEDROOMS:
+        with at(x, z, 0, angle, name):
+            if name == "Coffee bar":
+                with at(-0.12, -d / 2 + 0.057, 1.18):
+                    outlet()
+            elif name == "Wash counter":
+                with at(0.24, -0.48 + 0.046, 1.18):
+                    outlet()
+            elif name == "Writing desk":
+                with at(0.29, -0.295, h):
+                    rod(brass, (0, 0, 0), (0, 0, 0.005), 0.036, 20, mode="Solid")
+                    rod(chalk, (0, 0, 0.005), (0, 0, 0.007), 0.026, 20, mode="Solid")
+                    for i in (-1, 1):
+                        block(black, (i * 0.0065, -0.005, 0.007), (0.003, 0.01, 0.002), mode="Solid")
+                    rod(black, (0, 0.007, 0.007), (0, 0.007, 0.008), 0.003, 8, mode="Solid")
 
 
 def structure():

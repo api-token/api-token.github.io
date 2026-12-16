@@ -14,6 +14,7 @@ from geometry import (
     brass,
     cedar,
     oak,
+    obstacle,
     panel,
     pine,
     plaster,
@@ -33,7 +34,7 @@ def handle(x, z, h, side, width):
     span = 0.083 if side else min(0.114, width * 0.24)
     u, v = (0, span) if side else (span, 0)
     for s in (-1, 1):
-        block(brass, (x + s * u, z + 0.013, h + s * v), (0.026, 0.031, 0.034), mode="Solid")
+        block(brass, (x + s * u, z + 0.014, h + s * v), (0.026, 0.03, 0.034), mode="Solid")
     rod(brass, (x - u, z + 0.029, h - v), (x + u, z + 0.029, h + v), 0.009, 8, mode="Solid")
 
 
@@ -41,9 +42,11 @@ def leaf(x, z, y, width, height, mat, side=0):
     """Inset field on a cupboard or the front of a deep drawer."""
     block(walnut, (x, z + 0.014, y), (width - 0.009, 0.03, height - 0.011))
     if height > 0.33:
-        block(mat, (x, z + 0.033, y), (width - 0.082, 0.016, height - 0.087))
+        face = z + 0.041
+        block(mat, (x, face - 0.008, y), (width - 0.082, 0.016, height - 0.087))
         if height > 0.64:
-            block(cedar, (x, z + 0.043, y), (width - 0.151, 0.009, height - 0.168))
+            face = z + 0.0475
+            block(cedar, (x, face - 0.0045, y), (width - 0.151, 0.009, height - 0.168))
             for s in (-1, 1):
                 for dy in (-0.297, 0.297):
                     block(
@@ -54,14 +57,15 @@ def leaf(x, z, y, width, height, mat, side=0):
             for r, wood, offset in [(a, oak, 0.049), (0.67 * a, mat, 0.051)]:
                 panel(wood, (x, z + offset, y + 0.273 * height - r), (r, 0, r), (-r, 0, r))
     else:
-        block(mat, (x, z + 0.031, y), (width - 0.06, 0.014, height - 0.051))
-    handle(x + side * (width / 2 - 0.089), z + 0.042, min(y, 1.22), side, width)
+        face = z + 0.038
+        block(mat, (x, face - 0.007, y), (width - 0.06, 0.014, height - 0.051))
+    handle(x + side * (width / 2 - 0.089), face, min(y, 1.22), side, width)
 
 
 def cabinet(w, d, h, layout, mat=cedar):
     """Each pair of letters is a pair of doors. Digits specify drawer counts."""
     tall = h > 1.3
-    z, stop = d / 2 - 0.08, h - (0.154 if tall else 0.083)
+    z, stop = d / 2 - 0.08, h - (0.154 if tall else 0.08)
     base = 0.155 if h > 0.55 else 0.056
     width = (w - 0.19) / len(layout)
     block(umber, (0, -0.027, (base + stop) / 2), (w - 0.108, d - 0.105, stop - base))
@@ -102,6 +106,12 @@ def casework(name, w, d, h):
         lamp(s * 0.065, -0.066, h, 0.94 if w > 0.7 else 0.83)
         if left:
             books(0.156, 0.117, h, 2, 0.247)
+        elif name == "Main right":
+            with at(-0.18, 0.122, h, 24):
+                block(walnut, (0, 0, 0.031), (0.163, 0.104, 0.062), 0.005)
+                block(brass, (0, 0, 0.063), (0.16, 0.101, 0.002), mode="Solid")
+                block(cedar, (0, 0, 0.073), (0.165, 0.106, 0.018), 0.004)
+                block(brass, (0, 0.053, 0.054), (0.026, 0.005, 0.027), 0.002, mode="Solid")
         else:
             bowl(-0.17, 0.105, h, 0.104, rust)
     elif name == "Library":
@@ -203,6 +213,17 @@ def library(w, d, h):
     for y in [1.644, 2.486, 2.928]:
         area((0, 0.184, y - 0.008), (0, 0.036, y - 0.322), 12, 0.066, amber, w - 0.217)
 
+    with at(w / 2 + 0.39, 0.07):
+        obstacle(0, 0, 0.69, 0.4)
+        for s in (-1, 1):
+            block(walnut, (0, s * 0.16, 0.021), (0.67, 0.046, 0.042))
+        for i in (-1, 0, 1):
+            x, top = i * 0.23, (2 - i) * 0.21
+            block(oak, (x, 0, top - 0.015), (0.23, 0.4, 0.03))
+            leg = top - 0.03 - 0.042
+            for s in (-1, 1):
+                block(walnut, (x, s * 0.16, 0.042 + leg / 2), (0.144, 0.038, leg))
+
 
 def bench(name, w, d, h):
     back = name == "Gallery bench"
@@ -228,7 +249,12 @@ def bench(name, w, d, h):
         block(walnut, (0, -d / 2 + 0.032, (h + base) / 2), (w, 0.063, h - base))
         block(oak, (0, -d / 2 + 0.042, h - 0.029), (w, 0.085, 0.058))
     if n > 1:
-        inset, depth, rise = (0.52, -0.062, 0.194) if name == "Dining seat" else (0.377, -0.135, 0.198)
+        if name == "Dining seat":
+            inset, depth, rise = 0.52, -0.062, 0.194
+        elif back:
+            inset, depth, rise = 0.377, -0.122, 0.191
+        else:
+            inset, depth, rise = 0.377, -0.135, 0.198
         for s in [-1, 1]:
             with at(s * (w / 2 - inset), depth, seat + rise, s * 16):
                 pillow(0.556, 0.402, 0.12, 0.358, (rust if mat == velvet else velvet, honey, linen), s)
