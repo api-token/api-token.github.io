@@ -29,7 +29,7 @@ function unitFitting() {
     turn([[0.08, -1.38], [0.17, -1.33], [0.15, -1.23], [0.26, -1.19], [0.26, -1.13]], gilt, 12),
     turn([[0.26, -1.13], [0.23, -1.08], [0.36, -0.99], [0.45, -0.94], [0.44, -0.87]], brass),
   ];
-  const meridian = new THREE.TorusGeometry(1.014, 0.023, 4, 8, 2.04).rotateZ(-1.2);
+  const meridian = new THREE.TorusGeometry(1.031, 0.023, 4, 12, 2.04).rotateZ(-1.2);
   const flute = new THREE.CubicBezierCurve3(
     new THREE.Vector3(0, 0.69, 1.01), new THREE.Vector3(0, 0.78, 0.75),
     new THREE.Vector3(0, 0.95, 0.65), new THREE.Vector3(0, 1.15, 0.52),
@@ -66,8 +66,8 @@ function arm(reach) {
 }
 
 function spindle() {
-  const parts = [
-    turn([[0.05, 4.06], [0.105, 4.08], [0.12, 4.12], [0.23, 4.17], [0.32, 4.185], [0.32, 4.205]], brass, 24),
+  return mergeGeometries([
+    turn([[0.036, 4.06], [0.105, 4.08], [0.12, 4.12], [0.23, 4.17], [0.32, 4.185], [0.32, 4.205]], brass, 24),
     turn([[0.185, 4.145], [0.196, 4.15], [0.195, 4.165], [0.17, 4.17]], patina, 24),
     turn([[0.3, 4.183], [0.345, 4.185], [0.35, 4.2], [0.345, 4.212]], gilt, 24),
     turn([
@@ -76,14 +76,8 @@ function spindle() {
     ], patina, 24),
     turn([[0.13, 3.69], [0.153, 3.704], [0.153, 3.72], [0.14, 3.73]], gilt, 24),
     turn([[0.062, 3.825], [0.096, 3.835], [0.098, 3.86], [0.035, 3.873]], brass, 24),
-  ];
-  for (let i = 0; i < 3; i++) {
-    const link = new THREE.TorusGeometry(0.059, 0.01, 5, 12)
-      .rotateY(Math.PI / 4 + i * Math.PI / 2)
-      .translate(0, 3.89 + i * 0.08, 0);
-    parts.push(finish(link, gilt));
-  }
-  return mergeGeometries(parts);
+    turn([[0.036, 3.94], [0.055, 3.952], [0.055, 3.975], [0.036, 3.987]], gilt),
+  ]);
 }
 
 function cutCrystal() {

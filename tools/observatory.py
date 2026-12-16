@@ -126,6 +126,7 @@ def shaft(mat, a, b, r, sides=16, top=None):
     )["verts"]
     for v in verts:
         v.co = (a + b) / 2 + rot @ v.co
+    return verts
 
 
 def post(mat, x, y, bottom, height, r, sides=16):
@@ -541,7 +542,7 @@ def workstation():
         block(black, (x, desk_y + 0.17, 0.95), (0.22, 0.28, 0.05), 0.01)
     for mat, y, r in [
         (black, 0.76, 0.586),
-        (steel, 0.638, 0.556),
+        (steel, 0.62, 0.556),
         (black, 0.616, 0.54),
         (brass, 0.596, 0.491),
         (rubber, 0.58, 0.48),
@@ -553,7 +554,7 @@ def workstation():
     for i in range(48):
         a = i * pi / 24
         x, z = 0.275 + 0.515 * cos(a), 1.91 + 0.515 * sin(a)
-        shaft(silver, (x, desk_y + 0.049, z), (x, desk_y + 0.039, z), 0.015 if i % 4 == 0 else 0.005, 8)
+        shaft(silver, (x, desk_y + 0.053, z), (x, desk_y + 0.039, z), 0.015 if i % 4 == 0 else 0.005, 8)
     light((0.28, desk_y - 0.09, 1.91), (0.28, desk_y - 0.98, 1), 30, (1, 0.012, 0.003), 0.8)
 
     slab(oak, -2, desk_y, 0.88, 5.8, 1, 0.09)
@@ -1188,8 +1189,10 @@ def poppies():
     torus(brass, (0, 0, 0.016), 0.066, 0.002)
     torus(brass, (0, 0, 0.26), 0.04, 0.002)
     torus(green, (0, 0, 0.208), 0.035, 0.003)
+    radii, heights = zip(*vase[:6])
     for i in range(9):
-        torus(celadon, (0, 0, 0.088 + i * 0.005), 0.095 - (5 - i) ** 2 * 0.00024, 0.001)
+        h = 0.088 + i * 0.005
+        torus(celadon, (0, 0, h), np.interp(h, heights, radii), 0.001)
 
     flowers = (
         (-0.166, 0.018, 0.436, 0.92, persimmon),
@@ -1255,9 +1258,11 @@ def lounge():
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
-            foot = (x + 0.39 * cos(a), y + 0.39 * sin(a), 0.01)
-            top = (x + 0.255 * cos(a), y + 0.255 * sin(a), 0.49)
-            shaft(walnut, foot, top, 0.031, 12, 0.047)
+            # Shear a vertical taper so both ends stay parallel to the floor.
+            for v in shaft(walnut, (x, y, 0), (x, y, 0.49), 0.031, 12, 0.047):
+                radius = 0.39 + (0.255 - 0.39) * v.co.z / 0.49
+                v.co.x += radius * cos(a)
+                v.co.y += radius * sin(a)
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
     x, y = coffee_table
