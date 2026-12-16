@@ -330,11 +330,14 @@ def flame(x, z, y, r, h, lean):
     _, middle = mesh("Fire", gold)
     _, tip = mesh("Fire", coal)
     uv = bm.loops.layers.uv.get("Heat") or bm.loops.layers.uv.new("Heat")
+    sides = 12
     lower = None
     for height, radius, dx, dz, mat in [
         (0, 0, 0, 0, hot),
         (0.17, 1, -0.18, 0, hot),
+        (0.29, 0.96, -0.06, 0.14, hot),
         (0.41, 0.78, 0.22, 0.25, middle),
+        (0.55, 0.58, 0.61, 0.12, middle),
         (0.68, 0.39, 0.91, -0.15, middle),
         (0.84, 0.2, 0.86, -0.28, tip),
         (1, 0, 1.19, 0, tip),
@@ -342,14 +345,15 @@ def flame(x, z, y, r, h, lean):
         p = Vector((x + lean * dx, z + dz * r, y + h * height))
         if radius:
             row = [
-                bm.verts.new(point(p + Vector((cos(i * tau / 7), -0.67 * sin(i * tau / 7), 0)) * radius * r))
-                for i in range(7)
+                bm.verts.new(point(p + Vector((cos(i * tau / sides), -0.67 * sin(i * tau / sides), 0)) * radius * r))
+                for i in range(sides)
             ]
         else:
-            row = [bm.verts.new(point(p))] * 7
+            row = [bm.verts.new(point(p))] * sides
         if lower:
-            for i in range(7):
+            for i in range(sides):
                 face = bm.faces.new(list(dict.fromkeys([lower[i - 1], lower[i], row[i], row[i - 1]])))
+                face.smooth = True
                 face.material_index = mat
                 for loop in face.loops:
                     loop[uv].uv = (loop.vert.co.z - y) / h, 0.5 + x
