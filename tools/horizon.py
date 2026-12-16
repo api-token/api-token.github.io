@@ -10,6 +10,7 @@ width = 4096
 height = width // 2
 x = np.arange(width)
 moon = 1250, 925
+moon_radius = 0.52 / 2 * width / 360
 # Only the band around the horizon needs terrain and atmospheric detail.
 top, bottom = 740, 1200
 y = np.arange(top, bottom, dtype=np.float32)[:, None]
@@ -76,18 +77,15 @@ for u, v, value in zip(
             star[:, 1] += value * 18
 
 # A tight aureole and a softer outer halo around the moon.
-near = slice(moon[0] - 250, moon[0] + 250)
-mx, my = x[near] - moon[0], y - moon[1]
+near = slice(moon[0] - 150, moon[0] + 150)
+latitude = (height / 2 - moon[1]) * np.pi / height
+mx, my = (x[near] + 0.5 - moon[0]) * np.cos(latitude), y + 0.5 - moon[1]
 r = np.hypot(mx, my)
-halo = np.exp(-((r / 89) ** 2))[..., None] * [49, 62, 87]
-halo += np.exp(-((r / 32) ** 2))[..., None] * [110, 122, 135]
+halo = np.exp(-((r / 45) ** 2))[..., None] * [32, 39, 54]
+halo += np.exp(-((r / 10) ** 2))[..., None] * [95, 102, 120]
 band[:, near] += halo * (1 - band[:, near] / 255)
-disc = clamp(21.5 - r)[..., None]
-# Keep the maria just visible against the bright lunar disc.
-maria = np.zeros_like(r)
-for dx, dy, size in [(-8, -6, 5), (-12, 2, 4), (1, -10, 3), (5, -4, 3), (11, 0, 4)]:
-    maria += np.exp(-((mx - dx) ** 2 + (my - dy) ** 2) / size**2)
-band[:, near] += disc * ([255, 250, 224] - (maria * 12)[..., None] - band[:, near])
+disc = clamp(moon_radius + 0.5 - r)[..., None]
+band[:, near] += disc * ([255, 250, 224] - band[:, near])
 
 
 def skyline(level, anchors, roughness):
