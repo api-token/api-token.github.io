@@ -1,4 +1,4 @@
-import { Box3, Frustum, Group, Matrix4, Vector3 } from 'three';
+import { Box3, Frustum, Group, Matrix4, Raycaster, Vector3 } from 'three';
 import { lightHearth } from './hearth.js';
 
 const radius = 0.25;
@@ -75,6 +75,8 @@ export function createHouse(room, load, invalidate) {
   const mirrors = [];
   let house, loading, failed, nearby, fire, showerTray;
   const projected = new Vector3();
+  const raycaster = new Raycaster();
+  const candidates = [], leaves = [], hits = [];
 
   async function toggle(door = nearby) {
     if (!door || loading) return;
@@ -113,18 +115,21 @@ export function createHouse(room, load, invalidate) {
     invalidate();
   }
 
-  function tap(obj) {
+  function doorFor(obj) {
     for (; obj && obj !== room; obj = obj.parent) {
       const door = doors.find((d) => d.leaves.includes(obj));
-      if (door) {
-        toggle(door);
-        return true;
-      }
+      if (door) return door;
     }
-    return false;
   }
 
-  // Test the line to the centre of the opening against the solid walls.
+  function tap(obj) {
+    const door = doorFor(obj);
+    if (!door) return false;
+    toggle(door);
+    return true;
+  }
+
+  // Test the line to the leaf or opening against the solid walls.
   // This keeps the prompt out of adjacent rooms and around blind corners.
   function behindWall(x, z, center) {
     const dx = center.x - x || 1e-9, dz = center.z - z || 1e-9;
@@ -181,6 +186,51 @@ export function createHouse(room, load, invalidate) {
     return changed;
   }
 
+  function firstLeaf(distance = Infinity) {
+    raycaster.far = distance;
+    hits.length = 0;
+    return raycaster.intersectObjects(leaves, true, hits)[0];
+  }
+
+  function facingDoor(camera, inLab) {
+    const { x, z } = camera.position;
+    candidates.length = leaves.length = 0;
+    for (const door of doors) {
+      if (door !== entrance && inLab) continue;
+      if (door.center.distanceTo(camera.position) > (door.leaves.length === 2 ? 4.5 : 2.25)) continue;
+      candidates.push(door);
+      for (const leaf of door.leaves) {
+        // Animation runs before the renderer updates the world matrices.
+        leaf.updateWorldMatrix(true, true);
+        leaves.push(leaf);
+      }
+    }
+    if (!candidates.length) return;
+
+    // Prefer the same visible leaf as a centre tap, even mid-swing.
+    raycaster.ray.origin.copy(camera.position);
+    camera.getWorldDirection(raycaster.ray.direction);
+    const hit = firstLeaf();
+    if (hit && !behindWall(x, z, hit.point)) return doorFor(hit.object);
+
+    // Keep open doorways actionable, unless another leaf hides the opening.
+    let best, bestAim = Infinity;
+    for (const door of candidates) {
+      projected.copy(door.center).project(camera);
+      if (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1 || Math.abs(projected.z) > 1) continue;
+      const aim = projected.x ** 2 + projected.y ** 2;
+      if (aim >= bestAim || behindWall(x, z, door.center)) continue;
+      if (candidates.length > 1) {
+        raycaster.ray.lookAt(door.center);
+        const blocker = firstLeaf(door.center.distanceTo(camera.position));
+        if (blocker && doorFor(blocker.object) !== door) continue;
+      }
+      bestAim = aim;
+      best = door;
+    }
+    return best;
+  }
+
   function update(camera, button) {
     const { x, z } = camera.position;
     const inLab = x > -6 && z < 6;
@@ -193,23 +243,14 @@ export function createHouse(room, load, invalidate) {
       // Only the occupied bathroom can request a reflection pass.
       for (const mirror of mirrors) mirror.visible = inside(x, z, ...mirror.userData.mirrorRoom);
     }
-    nearby = null;
-    let bestAim = Infinity;
-    for (const door of doors) {
-      if (door !== entrance && inLab) continue;
-      const d = door.center.distanceTo(camera.position);
-      if (d > (door.leaves.length === 2 ? 4.5 : 2.25)) continue;
-      projected.copy(door.center).project(camera);
-      if (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1 || Math.abs(projected.z) > 1) continue;
-      const aim = projected.x ** 2 + projected.y ** 2;
-      if (aim >= bestAim || behindWall(x, z, door.center)) continue;
-      bestAim = aim;
-      nearby = door;
-    }
+    const facing = facingDoor(camera, inLab);
+    // A walker between stalled leaves must be able to reverse them even
+    // after turning away from the opening.
+    nearby = facing ?? doors.find((door) => door.waiting);
     button.hidden = !nearby;
     if (nearby) {
       const label = loading ? 'Opening house…' : !house && failed ? 'Retry opening house' :
-        nearby.waiting ? 'Step clear of door' :
+        facing?.waiting ? 'Step clear of door' :
         (nearby.target ? 'Close ' : 'Open ') + nearby.label;
       if (button.firstElementChild.textContent !== label) button.firstElementChild.textContent = label;
     }

@@ -428,14 +428,17 @@ for (const [near, far, pose] of [
     walk.animate(0.425, camera.position, false);
     assert.equal(face(...pose), 'Close ' + near);
     tapCenter();
-    step();
+    walk.animate(0.1, camera.position, false);
     assert.equal(face(...pose), 'Open ' + near);
+    step();
     tapCenter();
     step();
     assert.equal(face(...pose), 'Open ' + far);
+    assert.ok(walk.blocked(pose[2], pose[3]));
     await walk.toggle();
     step();
     assert.equal(face(...pose), 'Close ' + far);
+    assert.ok(!walk.blocked(pose[2], pose[3]));
   });
 }
 
