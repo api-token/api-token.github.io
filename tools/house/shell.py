@@ -31,7 +31,7 @@ from geometry import (
     windows,
     woods,
 )
-from plan import ENTRY_SPAN, POCKETS, PORCH, ROOMS, WALLS, room_at
+from plan import ENTRY_SPAN, LAKE_WINDOW, POCKETS, PORCH, ROOMS, WALLS, room_at
 
 EAVES = 4.23
 RIDGE = 6.35
@@ -85,7 +85,7 @@ def hardwood(left, back, right, front):
             x += w
 
 
-def window(a, b, sill, head, side, *, east_bay=False):
+def window(a, b, sill, head, side, *, east_bay=False, fanlight=False):
     width = b - a
     mid, h = (a + b) / 2, (sill + head) / 2
     x, z, r, t = footprint(mid, 0, width, 0.25)
@@ -95,10 +95,10 @@ def window(a, b, sill, head, side, *, east_bay=False):
     if width > 4 and count % 2 == 0:
         count += 1
     gap = width / count
-    jamb_height = head - sill - (0.085 if east_bay else 0)
+    jamb_height = head - sill - (0.085 if east_bay or fanlight else 0)
     for i in range(count + 1):
         block(walnut, (a + gap * i, 0, h), (0.083, 0.207, jamb_height))
-    for y in (head, sill):
+    for y in (sill,) if fanlight else (head, sill):
         block(walnut, (mid, 0, y), (width + 0.083, 0.207, 0.085))
     # Narrow lights across the top of each pane. Keep the broad central view open.
     for i in range(count):
@@ -118,10 +118,15 @@ def window(a, b, sill, head, side, *, east_bay=False):
         block(oak, (mid, 0.058, sill + 0.042), (width + 0.2, 0.28, 0.036))
         block(cedar, (mid, 0.101, sill - 0.017), (width + 2 * BAY_CASING, 0.04, 0.082))
         return
-    for x in (a - 0.066, b + 0.066):
-        block(cedar, (x, side * 0.108, h), (0.114, 0.052, head - sill + 0.042))
-    block(cedar, (mid, side * 0.108, head + 0.067), (width + 0.246, 0.052, 0.092))
-    block(oak, (mid, side * 0.119, head + 0.133), (width + 0.29, 0.077, 0.04))
+    if fanlight:
+        bottom, top = sill + 0.0795, head - 0.0425
+        for x in (a - 0.066, b + 0.066):
+            block(cedar, (x, side * 0.133, (bottom + top) / 2), (0.114, 0.106, top - bottom))
+    else:
+        for x in (a - 0.066, b + 0.066):
+            block(cedar, (x, side * 0.108, h), (0.114, 0.052, head - sill + 0.042))
+        block(cedar, (mid, side * 0.108, head + 0.067), (width + 0.246, 0.052, 0.092))
+        block(oak, (mid, side * 0.119, head + 0.133), (width + 0.29, 0.077, 0.04))
     block(oak, (mid, side * 0.082, sill + 0.056), (width + 0.28, 0.299, 0.047))
     block(cedar, (mid, side * 0.127, sill - 0.025), (width + 0.19, 0.072, 0.098))
 
@@ -270,7 +275,6 @@ def trim(a, b, side, top, mat, base=True, crown=True):
 
 
 def exterior(a, b, low, high):
-    """Spruce board and batten on the two elevations seen from the porch."""
     panel(pine, (a, 0.08, low), (b - a, 0, 0), (0, 0, high - low))
     n = round((b - a) / 0.412)
     for i in range(n):
@@ -297,7 +301,15 @@ def wall(axis, q, start, end, openings):
     side = 1 if (axis, q) in [("x", -6), ("z", 6)] else -1
     frame = (0, q, 0, 0) if axis == "x" else (q, 0, 0, 90)
     east_bay = axis == "z" and q == 6
+    lake_wall = LAKE_WINDOW in openings
     with at(*frame, name="Walls"):
+        if lake_wall:
+            _, left, right, _, head = LAKE_WINDOW
+            top = head - 0.0425
+            block(walnut, (0, -0.058, (EAVES + top) / 2), (11.84, 0.324, EAVES - top))
+            block(honey, (0, -0.23, top + 0.028), (11.84, 0.02, 0.037))
+            for l, r in [(start + 0.30, left - 0.123), (right + 0.123, end - 0.30)]:
+                trim(l, r, side, top, lodge, base=False)
         west_face = axis == "z" and q in (-19.2, -18)
         if west_face:
             eaves(start, PORCH[1] if q == -19.2 else end)
@@ -337,12 +349,13 @@ def wall(axis, q, start, end, openings):
                                     trim(edge, post - POST_WIDTH / 2, s, high, mat, crown=False)
                                     edge = post + POST_WIDTH / 2
                         trim(edge, end_trim, s, high, mat, crown=False)
-                    if high == top and not eave_wall:
+                    if high == top and not eave_wall and not lake_wall:
                         height = CEILING if axis == "z" and q == -6 and s == 1 else top
                         trim(l, r, s, height, mat, base=False)
 
         edge = start
-        for kind, a, b, low, high in openings:
+        for opening in openings:
+            kind, a, b, low, high = opening
             infill(edge, a, 0, top)
             obstacle((edge + a) / 2, 0, a - edge, 0.16)
             infill(a, b, high, top)
@@ -350,7 +363,7 @@ def wall(axis, q, start, end, openings):
             if low:
                 obstacle((a + b) / 2, 0, b - a, 0.16)
             if kind == "window":
-                window(a, b, low, high, side, east_bay=east_bay)
+                window(a, b, low, high, side, east_bay=east_bay, fanlight=opening == LAKE_WINDOW)
                 if west_face:
                     for x in (a - 0.054, b + 0.054):
                         block(cedar, (x, 0.125, (low + high) / 2), (0.144, 0.09, high - low))
@@ -402,8 +415,9 @@ def gable(z, rear=False):
                 x, y = arch(i * 4)
                 rod(walnut, (0, 0.045, 0), (x, 0.045, y), 0.032, 10)
             area((0, -0.25, 0.85), (0, 2, 0.2), 245, 2.6, SKY, 1.4)
-        block(walnut, (0, 0.05, -0.016), (11.84, 0.18, 0.145))
-        block(honey, (0, 0.104, -0.094), (11.84, 0.112, 0.037))
+        else:
+            block(walnut, (0, 0.05, -0.016), (11.84, 0.18, 0.145))
+            block(honey, (0, 0.104, -0.094), (11.84, 0.112, 0.037))
 
 
 WEST = [(-12.6, 2.1, 13.2, 16.2), (-12, 14, 12, 7.6), (-9, 18.65, 6, 1.7)]
@@ -554,3 +568,8 @@ def structure():
         block(umber, (0, 0, 0.085), (0.29, 0.31, 0.17))
         block(oak, (0, 0, CEILING - 0.29), (0.33, 0.39, 0.06))
         obstacle(0, 0, 0.26, 0.28)
+
+    with at(corner_x, corner_z, angle=90, name="Dining return"):
+        span = front - corner_z
+        exterior(0.14, span - 0.08, 0, CEILING)
+        block(cedar, (span, 0.06, CEILING / 2), (0.16, 0.12, CEILING))

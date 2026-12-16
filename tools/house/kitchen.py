@@ -398,16 +398,19 @@ def island(w, d, h):
         fruit()
     # Gallery side is furniture. The cook works from the opposite side.
     inlay(w - 0.2, z, top, 3)
+    post_inset = 0.091
+    foot = 0.103
+    bank = (w - 2 * post_inset - foot) / 3
     with at(angle=180):
         for i in (-1, 0, 1):
-            drawers(i * (w - 0.204) / 3, z, (w - 0.204) / 3, top)
+            drawers(i * bank, z, bank, top)
     for s in (-1, 1):
         with at(angle=s * 90):
             inlay(d - 0.206, w / 2 - 0.039, top, 1)
             for t in (-1, 1):
                 x = t * (d / 2 - 0.092)
-                block(walnut, (x, w / 2 - 0.091, top / 2), (0.094, 0.094, top))
-                block(oak, (x, w / 2 - 0.091, 0.115), (0.103, 0.103, 0.036))
+                block(walnut, (x, w / 2 - post_inset, top / 2), (0.094, 0.094, top))
+                block(oak, (x, w / 2 - post_inset, 0.115), (foot, foot, 0.036))
                 for y in (0.191, top - 0.07):
                     block(brass, (x, w / 2 - 0.04, y), (0.017, 0.011, 0.017), mode="Solid")
 

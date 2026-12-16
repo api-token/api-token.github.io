@@ -219,10 +219,11 @@ def bench(name, w, d, h):
     mat = velvet if name in ("Lake seat", "Bed bench") else rust
     n = 3 if w > 2.4 else 1
     width = (w - 0.072) / n
+    sill_inset = 0.108 if name == "Lake seat" else 0
     for i in range(n):
         x = (i + 0.5 - n / 2) * width
-        block(mat, (x, 0, seat - 0.063), (width - 0.009, d - 0.07, 0.126), 0.049)
-        block(honey, (x, 0, seat - 0.051), (width - 0.012, d - 0.067, 0.009), 0.004)
+        block(mat, (x, sill_inset / 2, seat - 0.063), (width - 0.009, d - sill_inset - 0.07, 0.126), 0.049)
+        block(honey, (x, sill_inset / 2, seat - 0.051), (width - 0.012, d - sill_inset - 0.067, 0.009), 0.004)
     if back:
         block(walnut, (0, -d / 2 + 0.032, (h + base) / 2), (w, 0.063, h - base))
         block(oak, (0, -d / 2 + 0.042, h - 0.029), (w, 0.085, 0.058))

@@ -111,6 +111,38 @@ test('swing and pocket doors wait for the walker, including with reduced motion'
   assert.equal(face(-10.2, 0.65, -12.5, 1.2), null);
 });
 
+test('a walker caught between closing lab doors can reopen them while facing the lake', async () => {
+  const { face, walk, step, enter } = fixture();
+  await enter();
+  face(0, 6.55, 0, 6);
+  await walk.toggle();
+  for (let i = 0; i < 20; i++) step(false);
+  assert.ok(!walk.blocked(0, 6.55));
+  assert.ok(walk.blocked(0, 6.65));
+  assert.equal(face(0, 6.55, 0, 12), 'Open lab doors');
+  await walk.toggle();
+  for (let i = 0; i < 20; i++) step(false);
+  for (let z = 6.55; z <= 8; z += 0.05) assert.ok(!walk.blocked(0, z));
+  assert.equal(face(0, 8, 0, 12), null);
+});
+
+test('a walker facing away can reverse a stalled opening after switching to reduced motion', async () => {
+  const { face, walk, step, enter } = fixture();
+  await enter();
+  face(0, 8, 0, 6);
+  await walk.toggle();
+  step();
+  face(0, 6.55, 0, 6);
+  await walk.toggle();
+  assert.ok(step(false));
+  assert.ok(!step());
+  assert.equal(face(0, 6.55, 0, 12), 'Close lab doors');
+  await walk.toggle();
+  assert.ok(step());
+  assert.equal(face(0, 6.55, 0, 6), 'Open lab doors');
+  assert.ok(!walk.blocked(0, 6.65));
+});
+
 test('the walk to the record player follows the curved side of the grand piano', async () => {
   const { walk, enter } = fixture();
   await enter();
@@ -125,6 +157,41 @@ test('the walk to the record player follows the curved side of the grand piano',
   assert.ok(walk.blocked(2.8, 8), 'rounded tail');
   assert.ok(walk.blocked(3.4, 8.2), 'curved rim');
   assert.ok(walk.blocked(4.9, 8.8), 'keyboard');
+});
+
+test('the shower is walkable through the opening and bounded by the glass', async () => {
+  const { walk, enter } = fixture();
+  await enter();
+  for (const x of [-17.25, -17.02]) {
+    for (let z = 3.1; z > 1.85; z -= 0.05) {
+      assert.ok(!walk.blocked(x, z), 'blocked shower entry at ' + [x, z]);
+    }
+  }
+  for (const x of [-17.31, -16.55]) {
+    for (let z = 1.85; z < 2.33; z += 0.05) {
+      assert.ok(!walk.blocked(x, z), 'blocked alongside the glass at ' + [x, z]);
+    }
+  }
+  assert.ok(walk.blocked(-17.4, 2), 'west glass');
+  assert.ok(walk.blocked(-16.46, 2), 'east glass');
+  assert.ok(walk.blocked(-16.6, 2.45), 'glass return');
+  assert.ok(walk.blocked(-17, 1.57), 'tiled back');
+  assert.equal(walk.floorHeight(-17.1, 2.7), 0);
+  assert.ok(Math.abs(walk.floorHeight(-17.1, 2.6) - 0.086) < 0.001);
+  assert.ok(Math.abs(walk.floorHeight(-17.1, 1.9) - 0.072) < 0.001);
+});
+
+test('the shower tray falls toward a recessed drain', () => {
+  house.updateMatrixWorld();
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 0.18);
+  function height(z) {
+    ray.ray.origin.set(-16.91, 0.2, z);
+    return ray.intersectObject(house)[0].point.y;
+  }
+  const low = height(1.51);
+  assert.ok(Math.abs(height(2.51) - low - 0.02) < 0.001, '2% fall toward the back');
+  assert.ok(height(1.488) < low, 'grate below the tray');
+  assert.ok(height(1.474) < height(1.488), 'open drain slots');
 });
 
 test('the house has continuous walkable routes through every room and back to the lab', async () => {
@@ -184,6 +251,20 @@ test('the house has continuous walkable routes through every room and back to th
   }
 });
 
+test('all three lake transoms are clear up to the fanlight base', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const ray = new Raycaster(new Vector3(), new Vector3(0, 0, 1), 0, 0.7);
+  for (const x of [-4.1 / 3, 0, 4.1 / 3]) {
+    for (const y of [3.73, 3.95, 4.02, 4.09]) {
+      ray.ray.origin.set(x, y, 19);
+      assert.equal(ray.intersectObject(walls).length, 0, `blocked transom at x=${x}, y=${y}`);
+    }
+    ray.ray.origin.set(x, 4.15, 19);
+    assert.ok(ray.intersectObject(walls).length, 'missing head at x=' + x);
+  }
+});
+
 test('the piano and reading bays have clear glass from sill to transom', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
@@ -218,6 +299,19 @@ test('the kitchen wall meets the dining return from both sides', () => {
     const west = new Raycaster(new Vector3(-11, y, 17.76), new Vector3(-1, 0, 0), 0, 1);
     assert.ok(south.intersectObject(walls).length, 'kitchen side at ' + y);
     assert.ok(west.intersectObject(walls).length, 'dining side at ' + y);
+  }
+});
+
+test('the dining return has an exterior face along the kitchen window view', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const ray = new Raycaster(new Vector3(), new Vector3(1, 0, 0), 0, 0.5);
+  for (const z of [17.95, 18.4, 18.9, 19.49]) {
+    for (const y of [0.5, 1.73, 3.1]) {
+      ray.ray.origin.set(-12.5, y, z);
+      const [hit] = ray.intersectObject(walls);
+      assert.ok(hit && hit.point.x < -12, `exposed dining room at y=${y}, z=${z}`);
+    }
   }
 });
 
@@ -335,6 +429,54 @@ test('the bedrooms have separate controls and each pocket door works from inside
     step();
     assert.ok(!walk.blocked(x, 1.2));
   }
+});
+
+for (const [near, far, pose] of [
+  ['guest room', 'laundry', [-10.48, 0.51, -9.6, 2.005]],
+  ['laundry', 'guest room', [-9.2, 2.4, -10.31, 1.2]],
+]) {
+  test('E and a center tap select the visible door from the ' + near, async () => {
+    const { camera, face, walk, step, enter, room } = fixture();
+    await enter();
+    face(-10.48, 0.51, -10.31, 1.2);
+    await walk.toggle();
+    step();
+
+    const ray = new Raycaster();
+    function tapCenter() {
+      room.updateMatrixWorld();
+      ray.setFromCamera({ x: 0, y: 0 }, camera);
+      const hit = ray.intersectObject(room).find((hit) => hit.object.isMesh);
+      assert.ok(walk.tap(hit.object));
+    }
+
+    assert.equal(face(...pose), 'Open ' + near);
+    await walk.toggle();
+    walk.animate(0.425, camera.position, false);
+    assert.equal(face(...pose), 'Close ' + near);
+    tapCenter();
+    walk.animate(0.1, camera.position, false);
+    assert.equal(face(...pose), 'Open ' + near);
+    step();
+    tapCenter();
+    step();
+    assert.equal(face(...pose), 'Open ' + far);
+    assert.ok(walk.blocked(pose[2], pose[3]));
+    tapCenter();
+    step();
+    assert.equal(face(...pose), 'Close ' + far);
+    assert.ok(!walk.blocked(pose[2], pose[3]));
+  });
+}
+
+test('only the visible guest leaf is actionable when its opening center is offscreen', async () => {
+  const { face, walk, step, enter } = fixture();
+  await enter();
+  face(-10.48, 0.51, -10.31, 1.2);
+  await walk.toggle();
+  step();
+  assert.equal(face(-10.05, 0.8, -9.6, 2.005), 'Open guest room');
+  assert.equal(face(-10.48, 0.51, -7.5, 2.005), null);
 });
 
 test('an interrupted swing refreshes the step-clear prompt once while the walker stands still', async () => {

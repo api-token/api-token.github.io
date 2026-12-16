@@ -10,9 +10,11 @@ from geometry import (
     cedar,
     chalk,
     finish,
+    footprint,
     globe,
     mesh,
     oak,
+    obstacle,
     pine,
     plaster,
     panel,
@@ -315,12 +317,34 @@ def privacy(w, d, h):
                 lozenge(mist, x, 0.046, y, 0.046)
 
 
+shower_tray = []
+
+
 def shower(w, d, h):
-    back = -d / 2
-    block(mist, (0, 0, 0.043), (w, d, 0.086), 0.019)
-    block(stone, (0, back + 0.174, 0.086), (0.79, 0.038, 0.005))
-    for i in range(-4, 5):
-        block(black, (i * 0.085, back + 0.174, 0.089), (0.074, 0.016, 0.003))
+    back, front = -d / 2, d / 2
+    rim, slope = 0.086, 0.02
+    span = w - 0.08
+    wall = back + 0.051
+    drain = back + 0.174
+    near, far = drain + 0.019, drain - 0.019
+    low = rim - slope * (front - near)
+    base = low - 0.012
+    shower_tray[:] = [*footprint(0, (near + front) / 2, span, front - near), rim, slope]
+    block(mist, (0, 0, base / 2), (w, d, base))
+    for side in (-1, 1):
+        block(mist, (side * (w / 2 - 0.02), 0, (rim + base) / 2), (0.04, d, rim - base))
+    panel(mist, (-span / 2, front, base), (span, 0, 0), (0, 0, rim - base))
+    panel(mist, (-span / 2, front, rim), (span, 0, 0), (0, near - front, low - rim))
+    panel(mist, (-span / 2, far, low), (span, 0, 0), (0, wall - far, slope * (far - wall)))
+
+    panel(black, (-span / 2, near, base + 0.001), (span, 0, 0), (0, far - near, 0))
+    for side in (-1, 1):
+        panel(mist, (side * span / 2, drain + side * 0.019, low - 0.002), (-side * span, 0, 0), (0, 0, 0.002))
+        block(stone, (0, drain + side * 0.014, base + 0.005), (span, 0.01, 0.01))
+    for i in range(-7, 8):
+        block(stone, (i * span / 15, drain, base + 0.005), (0.011, 0.018, 0.01))
+
+    obstacle(0, back + 0.016, w, 0.07)
     block(mist, (0, back + 0.016, h / 2), (w, 0.07, h))
     for i in range(8):
         for j in range(7):
@@ -338,6 +362,7 @@ def shower(w, d, h):
 
     # Open entry with one transparent face per pane.
     def pane(x, z, dx, dz):
+        obstacle(x + dx / 2, z + dz / 2, abs(dx) + 0.018, abs(dz) + 0.018)
         bm, index = mesh("Solid", glass)
         bm.faces.new(
             [
@@ -347,13 +372,14 @@ def shower(w, d, h):
         ).material_index = index
         for y in (0.094, 2.23):
             block(brass, (x + dx / 2, z + dz / 2, y), (abs(dx) or 0.017, abs(dz) or 0.017, 0.017), mode="Solid")
-        pin((x + dx, z + dz, 0.086), (x + dx, z + dz, 2.233), 0.009)
+        pin((x + dx, z + dz, rim), (x + dx, z + dz, 2.233), 0.009)
 
     for s in (-1, 1):
-        pane(s * (w / 2 - 0.023), back + 0.051, 0, d - 0.077)
-    pane(w / 2 - 0.0315, d / 2 - 0.026, -0.452, 0)
+        pane(s * (w / 2 - 0.023), wall, 0, front - 0.026 - wall)
+    pane(w / 2 - 0.0315, front - 0.026, -0.452, 0)
     # Exposed riser with thermostatic bar, rain rose and a hand shower.
     z = back + 0.157
+    obstacle(-0.1, z, 0.65, 0.13)
     for x in (-0.118, 0.118):
         pin((x, back + 0.05, 1.16), (x, z, 1.16), 0.021)
         pin((x, back + 0.05, 1.16), (x, back + 0.075, 1.16), 0.048, 0.035)
@@ -406,6 +432,7 @@ def shower(w, d, h):
         0.009,
         mode="Solid",
     )
+    obstacle(0.457, back + 0.158, 0.346, 0.213)
     block(oak, (0.457, back + 0.158, 1.006), (0.346, 0.213, 0.038))
     bottle(0.382, back + 0.167, 1.025, pine, 0.204)
     bottle(0.517, back + 0.144, 1.025, clay)
@@ -494,9 +521,9 @@ def laundry(w, d, h):
     block(plaster, (x, (back - 0.172) / 2, h - 0.032), (0.838, -0.172 - back, 0.064))
     block(chalk, (x, 0.109, h - 0.218), (0.838, 0.562, 0.04))
     for s in (-1, 1):
-        block(chalk, (x + s * 0.396, 0.109, h - 0.093), (0.046, 0.562, 0.211), 0.009)
+        block(chalk, (x + s * 0.396, 0.109, h - 0.093), (0.046, 0.562 - 2 * 0.046, 0.21))
     for z in (-0.149, front - 0.023):
-        block(chalk, (x, z, h - 0.093), (0.762, 0.046, 0.211), 0.008)
+        block(chalk, (x, z, h - 0.093), (0.838, 0.046, 0.21))
     rod(stone, (x, 0.07, h - 0.2), (x, 0.07, h - 0.194), 0.049, 18)
     tap(x, -0.269, h, 0.285)
     block(celadon, (0, back + 0.023, h + 0.347), (w, 0.046, 0.694))

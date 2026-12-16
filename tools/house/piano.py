@@ -134,46 +134,54 @@ def belly(contour):
     face(edge, reversed(contour(0.006, 0.611)), "Solid")
     face(spruce, contour(0.074, 0.828), cuts=3)
     moulding([(0.073, 0.83, None), (0.073, 0.868, plate), (0.11, 0.868, gilt), (0.11, 0.83, plate)], contour)
-    # Fan the plain courses out to a curved bridge. Bass crosses above them.
+    block(plate, (0, 0.676, 0.856), (1.49, 0.11, 0.056), 0.008, mode="Solid")
+    block(felt, (-0.51, 0.621, 0.896), (0.41, 0.02, 0.036), mode="Soft")
+    block(felt, (0.205, 0.621, 0.884), (1.02, 0.02, 0.012), mode="Soft")
+
+    def course(mat, count, front, x, z):
+        bass = mat == copper
+        height, radius, pitch = (0.914, 0.002, 0.006) if bass else (0.89, 0.001, 0.004)
+        slope = (front - x) / (0.636 - z)
+        for j in range(count):
+            offset = (j - (count - 1) / 2) * pitch
+            pin = (front + offset + slope * j * 0.012, 0.636 + j * 0.012)
+            rod(gilt, (*pin, 0.88), (*pin, height + 0.008), 0.0025, 6, mode="Solid")
+            rod(mat, (*pin, height), (x + offset, z, height), radius, 5 if bass else 4, mode="Solid")
+
+    bass_bridge = [(-0.57, -1.105, 0.871), (-0.17, -1.025, 0.871)]
+    tube(plate, bass_bridge, 0.044, 8, mode="Solid")
+    single_bass, paired_bass = 10, 14
+    bass_notes = single_bass + paired_bass
+    for i in range(bass_notes):
+        t = (i + 0.5) / bass_notes
+        x, z, _ = Vector(bass_bridge[0]).lerp(Vector(bass_bridge[1]), t)
+        course(copper, 1 if i < single_bass else 2, -0.684 + 0.36 * t, x, z)
+
     bridge = [
-        (-0.51, -1.065, 0.861),
-        (-0.18, -0.875, 0.861),
-        (-0.07, -0.61, 0.861),
-        (0.19, -0.255, 0.861),
-        (0.5, 0.005, 0.861),
-        (0.655, 0.195, 0.861),
+        (-0.46, -0.95, 0.86),
+        (-0.18, -0.83, 0.86),
+        (-0.07, -0.61, 0.86),
+        (0.19, -0.255, 0.86),
+        (0.5, 0.005, 0.86),
+        (0.655, 0.195, 0.86),
     ]
-    tube(plate, bridge, 0.032, 8, mode="Solid")
-    for a, b in zip(bridge, bridge[1:]):
-        for i in range(12):
-            t = (i + 0.5) / 12
-            x, z, _ = Vector(a).lerp(Vector(b), t)
-            rod(wire, (0.8 * x + 0.11, 0.635, 0.894), (x, z, 0.89), 0.0015, 4, mode="Solid")
-    tube(plate, [(-0.566, -1.098, 0.877), (-0.182, -0.857, 0.877)], 0.039, 8, mode="Solid")
-    for i in range(17):
-        t = i / 16
-        rod(
-            copper,
-            (-0.68 + 0.33 * t, 0.635, 0.919),
-            (-0.55 + 0.36 * t, -1.085 + 0.223 * t, 0.916),
-            0.0032,
-            5,
-            mode="Solid",
-        )
+    tube(plate, bridge, 0.033, 8, mode="Solid")
+    treble_notes = (16, 8, 16, 16, 8)
+    for a, b, notes in zip(bridge, bridge[1:], treble_notes):
+        for i in range(notes):
+            x, z, _ = Vector(a).lerp(Vector(b), (i + 0.5) / notes)
+            course(wire, 3, 0.86 * x + 0.104, x, z)
+
     for x, u, z in [
         (-0.699, -0.67, -1.015),
         (-0.319, -0.12, -0.962),
-        (0.029, 0.082, -0.38),
-        (0.356, 0.43, -0.054),
+        (0.029, 0.11, -0.46),
+        (0.356, 0.454, -0.106),
         (0.706, 0.698, 0.21),
     ]:
-        rod(plate, (u, z, 0.823), (u, z, 0.906), 0.036, 10, 0.023, mode="Solid")
-        rod(plate, (x, 0.687, 0.912), (u, z, 0.907), 0.029, 8, 0.019, mode="Solid")
-    block(plate, (0, 0.676, 0.892), (1.49, 0.11, 0.082), 0.008, mode="Solid")
-    block(felt, (0, 0.611, 0.882), (1.43, 0.018, 0.018), mode="Soft")
-    for i in range(36):
-        x = -0.674 + i * 0.0384
-        rod(gilt, (x, 0.659, 0.931), (x, 0.659, 0.947), 0.007, 6, mode="Solid")
+        rod(plate, (x, 0.686, 0.876), (x, 0.686, 0.952), 0.018, 10, mode="Solid")
+        rod(plate, (u, z, 0.823), (u, z, 0.95), 0.024, 10, 0.019, mode="Solid")
+        rod(plate, (x, 0.686, 0.952), (u, z, 0.95), 0.023, 8, 0.019, mode="Solid")
 
 
 def lid(contour, r, height):

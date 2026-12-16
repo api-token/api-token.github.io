@@ -40,7 +40,7 @@ from dining import dining
 from cabinetry import casework, bench
 from piano import piano
 from kitchen import kitchen
-from baths import bath_details, service
+from baths import bath_details, service, shower_tray
 from lighting import lighting
 from tables import tables
 from accessories import clock
@@ -56,8 +56,8 @@ if stage not in ("shell", "mass", "finished"):
 
 def place(item):
     name, _, _, _, w, d, h = item
-    # The finished grand supplies its own bounds along the bent rim.
-    if stage == "mass" or name != "Grand piano":
+    custom_bounds = name in ("Grand piano", "Shower")
+    if stage == "mass" or not custom_bounds:
         obstacle(0, 0, w, d)
     if stage == "mass":
         mat = pine if "chair" in name or "bed" in name or name == "Sofa" else reed if h > 2 else walnut
@@ -275,6 +275,8 @@ room_batches(batches.get("Solid"), "Fittings")
 flames = combine(batches.get("Fire"), "Fire")
 shell["obstacles"] = obstacles
 shell["windows"] = windows
+if shower_tray:
+    shell["showerTray"] = shower_tray
 if lights:
     shell["glows"] = lights
 bake(shell, soft, patches, dest)

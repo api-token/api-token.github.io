@@ -1,4 +1,4 @@
-import { Box3, Frustum, Group, Matrix4, Vector3 } from 'three';
+import { Box3, Frustum, Group, Matrix4, Raycaster, Vector3 } from 'three';
 import { lightHearth } from './hearth.js';
 
 const radius = 0.25;
@@ -73,8 +73,10 @@ export function createHouse(room, load, invalidate) {
   room.add(interior);
   const windows = [];
   const mirrors = [];
-  let house, loading, failed, nearby, fire;
+  let house, loading, failed, nearby, fire, showerTray;
   const projected = new Vector3();
+  const raycaster = new Raycaster();
+  const candidates = [], leaves = [], hits = [];
 
   async function toggle(door = nearby) {
     if (!door || loading) return;
@@ -88,6 +90,7 @@ export function createHouse(room, load, invalidate) {
         const sliders = model.children.filter((obj) => obj.userData.slide).map(pocketDoor);
         fire = lightHearth(model);
         bounds.push(...layout.obstacles);
+        showerTray = layout.showerTray;
         for (let i = 0; i < layout.windows.length; i += 6) {
           windows.push(new Box3(
             new Vector3().fromArray(layout.windows, i),
@@ -112,19 +115,20 @@ export function createHouse(room, load, invalidate) {
     invalidate();
   }
 
-  function tap(obj) {
+  function doorFor(obj) {
     for (; obj && obj !== room; obj = obj.parent) {
       const door = doors.find((d) => d.leaves.includes(obj));
-      if (door) {
-        toggle(door);
-        return true;
-      }
+      if (door) return door;
     }
-    return false;
   }
 
-  // Test the line to the centre of the opening against the solid walls.
-  // This keeps the prompt out of adjacent rooms and around blind corners.
+  function tap(obj) {
+    const door = doorFor(obj);
+    if (!door) return false;
+    toggle(door);
+    return true;
+  }
+
   function behindWall(x, z, center) {
     const dx = center.x - x || 1e-9, dz = center.z - z || 1e-9;
     for (let i = 0; i < bounds.length; i += 4) {
@@ -134,6 +138,13 @@ export function createHouse(room, load, invalidate) {
         return true;
     }
     return false;
+  }
+
+  function floorHeight(x, z) {
+    if (!showerTray) return 0;
+    const [left, back, right, front, rim, slope] = showerTray;
+    if (x < left || x > right || z < back || z > front) return 0;
+    return rim - (front - z) * slope;
   }
 
   function blocked(x, z) {
@@ -173,6 +184,53 @@ export function createHouse(room, load, invalidate) {
     return changed;
   }
 
+  function firstLeaf(distance = Infinity) {
+    raycaster.far = distance;
+    hits.length = 0;
+    return raycaster.intersectObjects(leaves, true, hits)[0];
+  }
+
+  function facingDoor(camera, inLab) {
+    const { x, z } = camera.position;
+    candidates.length = leaves.length = 0;
+    for (const door of doors) {
+      if (door !== entrance && inLab) continue;
+      if (door.center.distanceTo(camera.position) > (door.leaves.length === 2 ? 4.5 : 2.25)) continue;
+      candidates.push(door);
+      for (const leaf of door.leaves) {
+        // Animation runs before the renderer updates the world matrices.
+        leaf.updateWorldMatrix(true, true);
+        leaves.push(leaf);
+      }
+    }
+    if (!candidates.length) return;
+
+    raycaster.ray.origin.copy(camera.position);
+    camera.getWorldDirection(raycaster.ray.direction);
+    const hit = firstLeaf();
+    if (hit && !behindWall(x, z, hit.point)) return doorFor(hit.object);
+    return facingOpening(camera);
+  }
+
+  function facingOpening(camera) {
+    const { x, z } = camera.position;
+    let best, bestAim = Infinity;
+    for (const door of candidates) {
+      projected.copy(door.center).project(camera);
+      if (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1 || Math.abs(projected.z) > 1) continue;
+      const aim = projected.x ** 2 + projected.y ** 2;
+      if (aim >= bestAim || behindWall(x, z, door.center)) continue;
+      if (candidates.length > 1) {
+        raycaster.ray.lookAt(door.center);
+        const blocker = firstLeaf(door.center.distanceTo(camera.position));
+        if (blocker && doorFor(blocker.object) !== door) continue;
+      }
+      bestAim = aim;
+      best = door;
+    }
+    return best;
+  }
+
   function update(camera, button) {
     const { x, z } = camera.position;
     const inLab = x > -6 && z < 6;
@@ -185,23 +243,12 @@ export function createHouse(room, load, invalidate) {
       // Only the occupied bathroom can request a reflection pass.
       for (const mirror of mirrors) mirror.visible = inside(x, z, ...mirror.userData.mirrorRoom);
     }
-    nearby = null;
-    let bestAim = Infinity;
-    for (const door of doors) {
-      if (door !== entrance && inLab) continue;
-      const d = door.center.distanceTo(camera.position);
-      if (d > (door.leaves.length === 2 ? 4.5 : 2.25)) continue;
-      projected.copy(door.center).project(camera);
-      if (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1 || Math.abs(projected.z) > 1) continue;
-      const aim = projected.x ** 2 + projected.y ** 2;
-      if (aim >= bestAim || behindWall(x, z, door.center)) continue;
-      bestAim = aim;
-      nearby = door;
-    }
+    const facing = facingDoor(camera, inLab);
+    nearby = facing ?? doors.find((door) => door.waiting);
     button.hidden = !nearby;
     if (nearby) {
       const label = loading ? 'Opening house…' : !house && failed ? 'Retry opening house' :
-        nearby.waiting ? 'Step clear of door' :
+        facing?.waiting ? 'Step clear of door' :
         (nearby.target ? 'Close ' : 'Open ') + nearby.label;
       if (button.firstElementChild.textContent !== label) button.firstElementChild.textContent = label;
     }
@@ -212,5 +259,5 @@ export function createHouse(room, load, invalidate) {
     return house?.visible && fire?.(dt, frustum, position);
   }
 
-  return { toggle, tap, blocked, animate, update, flicker };
+  return { toggle, tap, blocked, floorHeight, animate, update, flicker };
 }
