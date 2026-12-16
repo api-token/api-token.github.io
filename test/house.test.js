@@ -369,6 +369,23 @@ test('the oven handles have a two-cook aisle to the island', () => {
   assert.ok(island.distance + handle.distance >= 1.22);
 });
 
+test('both ovens show the rack rails behind glass and in front of the enamel', () => {
+  house.updateMatrixWorld();
+  const inward = new Raycaster(new Vector3(), new Vector3(-1, 0, 0));
+  function throughGlass(height) {
+    inward.ray.origin.set(-16.5, height, 13.58);
+    const [pane, inside] = inward.intersectObject(house);
+    const { transparent, opacity } = pane.object.material;
+    assert.ok(transparent && opacity > 0 && opacity < 1, 'tinted pane at ' + height);
+    assert.ok(inside.distance > pane.distance + 0.005, 'recess at ' + height);
+    return inside.distance;
+  }
+  for (const bottom of [0.54, 1.138]) {
+    const back = throughGlass(bottom + 0.175);
+    for (const rail of [0.139, 0.211]) assert.ok(throughGlass(bottom + rail) < back - 0.003);
+  }
+});
+
 test('the grocery counter beside the fridge is clear to the back of a shopping bag', () => {
   house.updateMatrixWorld();
   for (const z of [12.48, 12.76, 13.04]) {
