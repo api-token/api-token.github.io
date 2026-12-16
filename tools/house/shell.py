@@ -156,7 +156,8 @@ def door_casing(a, b, height, side, *, lab=False, back=0.077, reveal=0.0075):
         block(honey, (x, side * 0.13, height / 2), (0.108, 0.018, height))
         for cy, size in ((0.12, 0.24), (height - 0.13, 0.092)):
             block(walnut, (x, side * 0.145, cy), (0.178, 0.058, size))
-    if side == 1 and height + 0.194 > CEILING - 0.292:
+    under_cornice = side == 1 and height + 0.194 > CEILING - 0.292
+    if under_cornice:
         block(cedar, (mid, 0.1135, height + 0.033), (w, 0.067, 0.066))
         block(oak, (mid, 0.127, height + 0.081), (w + 0.094, 0.094, 0.03))
         return

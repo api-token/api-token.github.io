@@ -393,11 +393,12 @@ def music_desk():
 
 
 def undercarriage(r):
-    axle = 0.012 + 0.033
+    compressed_pile, wheel_radius = 0.012, 0.033
+    axle = compressed_pile + wheel_radius
     for x, z in [(-r + 0.135, 1.049), (r - 0.135, 1.049), (-0.403, -1.061)]:
         # Split brass casters below a fluted, tapered leg.
         for offset in (-0.017, 0.017):
-            rod(gilt, (x + offset - 0.012, z, axle), (x + offset + 0.012, z, axle), 0.033, 12, mode="Solid")
+            rod(gilt, (x + offset - 0.012, z, axle), (x + offset + 0.012, z, axle), wheel_radius, 12, mode="Solid")
         rod(edge, (x - 0.034, z, axle), (x + 0.034, z, axle), 0.01, 8, mode="Solid")
         turn(
             gilt,

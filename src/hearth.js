@@ -16,11 +16,12 @@ export function lightHearth(model) {
       void main() {
         height = uv.x;
         vec4 p = modelMatrix * vec4(position, 1.0);
-        float phase = uv.y * 31.0;
+        float tongue = uv.y;
+        float phase = tongue * 31.0;
         float pulse = time * (5.6 + 1.3 * sin(phase));
         float rise = pulse - height * 4.0;
         float drift = sin(rise + phase);
-        float curl = sin(rise * 1.77 + uv.y * 21.0);
+        float curl = sin(rise * 1.77 + tongue * 21.0);
         p.x += height * height * 0.028 * curl;
         p.z += height * height * 0.048 * drift;
         p.y += height * (0.048 * sin(pulse + phase) + 0.021 * drift);

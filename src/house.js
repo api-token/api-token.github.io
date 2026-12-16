@@ -92,14 +92,12 @@ export function createHouse(room, load, invalidate) {
         bounds.push(...layout.obstacles);
         const hour = model.getObjectByName('ClockHour');
         if (hour) {
-          const { x, z } = hour.position;
           clock = {
             hour,
             minute: model.getObjectByName('ClockMinute'),
             pendulum: model.getObjectByName('ClockPendulum'),
             dial: new Box3(new Vector3(-0.21, -0.5, -0.09), new Vector3(0.21, 0.21, 0.04)).translate(hour.position),
-            console: bounds.findIndex((left, i) => i % 4 === 0 && x > left && x < bounds[i + 2] &&
-              z > bounds[i + 1] && z < bounds[i + 3]),
+            console: containingObstacle(hour.position),
             sliders,
             seconds: 0,
           };
@@ -145,6 +143,12 @@ export function createHouse(room, load, invalidate) {
     if (!door) return false;
     toggle(door);
     return true;
+  }
+
+  function containingObstacle({ x, z }) {
+    for (let i = 0; i < bounds.length; i += 4) {
+      if (x > bounds[i] && x < bounds[i + 2] && z > bounds[i + 1] && z < bounds[i + 3]) return i;
+    }
   }
 
   function behindWall(x, z, center, ignore) {

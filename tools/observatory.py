@@ -410,7 +410,8 @@ def bench():
     block(plate, (0, 0, -9.75), (1200, 600, 19.5), 4)
     board = make_object("Breadboard", geometry.pop(plate), [plate])
     board.location = (0.05, 0.05, 1.005)
-    board.scale = (0.004,) * 3
+    metres_per_mm = 4 / 1000
+    board.scale = (metres_per_mm,) * 3
     board["tapGrid"] = {"pitch": 25, "radius": 3, "top": 0}
     for side in (-1, 1):
         x, y = 0.05 + side * 2.4, 0.05 + side * 1.2
@@ -1277,7 +1278,8 @@ def lounge():
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
-            for v in shaft(walnut, (x, y, 0), (x, y, 0.49), 0.031, 12, 0.047):
+            leg = shaft(walnut, (x, y, 0), (x, y, 0.49), 0.031, 12, 0.047)
+            for v in leg:
                 radius = 0.39 + (0.255 - 0.39) * v.co.z / 0.49
                 v.co.x += radius * cos(a)
                 v.co.y += radius * sin(a)
@@ -1446,12 +1448,14 @@ def entrance():
             post(brass, s * 1.212, -6.05, height - 0.069, 0.138, 0.007)
             block(bronze, (s * 1.172, -6.052, height), (0.08, 0.004, 0.084))
         if s < 0:
-            bevel = 0.002 / 0.06
+            stile_bevel = 0.002 / 0.06
+            strike_thickness, projection = 0.002, 0.0003
             for depth, z, width, height in (
                 (0.035, 1.263, 0.04, 0.05), (0.035, 1.357, 0.04, 0.05),
                 (0.02, 1.31, 0.01, 0.044), (0.049, 1.31, 0.012, 0.044),
             ):
-                block(brass, (-depth * bevel - 0.0007, -6.05 + depth, z), (0.002, width, height), angle=bevel)
+                x = projection - strike_thickness / 2 - depth * stile_bevel
+                block(brass, (x, -6.05 + depth, z), (strike_thickness, width, height), angle=stile_bevel)
         x = s * 1.976
         slab(walnut, x, -5.815, 2.11, 0.32, 0.19, 0.68)
         shaft(brass, (x, -5.725, 1.91), (x, -5.408, 1.91), 0.031)
