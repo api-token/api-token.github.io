@@ -127,6 +127,28 @@ test('the walk to the record player follows the curved side of the grand piano',
   assert.ok(walk.blocked(4.9, 8.8), 'keyboard');
 });
 
+test('the shower is walkable through the opening and bounded by the glass', async () => {
+  const { walk, enter } = fixture();
+  await enter();
+  for (const x of [-17.25, -17.02]) {
+    for (let z = 3.1; z > 1.85; z -= 0.05) {
+      assert.ok(!walk.blocked(x, z), 'blocked shower entry at ' + [x, z]);
+    }
+  }
+  for (const x of [-17.31, -16.55]) {
+    for (let z = 1.85; z < 2.33; z += 0.05) {
+      assert.ok(!walk.blocked(x, z), 'blocked alongside the glass at ' + [x, z]);
+    }
+  }
+  assert.ok(walk.blocked(-17.4, 2), 'west glass');
+  assert.ok(walk.blocked(-16.46, 2), 'east glass');
+  assert.ok(walk.blocked(-16.6, 2.45), 'glass return');
+  assert.ok(walk.blocked(-17, 1.57), 'tiled back');
+  assert.equal(walk.floorHeight(-17.1, 2.7), 0);
+  assert.ok(Math.abs(walk.floorHeight(-17.1, 2.6) - 0.086) < 0.001);
+  assert.ok(Math.abs(walk.floorHeight(-17.1, 1.9) - 0.072) < 0.001);
+});
+
 test('the house has continuous walkable routes through every room and back to the lab', async () => {
   const { face, step, walk, room, enter } = fixture();
   await enter();
