@@ -338,7 +338,7 @@ def trim(a, b, side, top, mat, base=True, crown=True, face=0.08, return_face=Non
         strip(honey, top - 0.272, 0.106, 0.04)
 
 
-def exterior(a, b, low, high, porch_wall):
+def exterior(a, b, low, high, *, porch_wall=False):
     panel(pine, (a, 0.08, low), (b - a, 0, 0), (0, 0, high - low))
     n = round((b - a) / 0.412)
     for i in range(n):
@@ -398,7 +398,7 @@ def wall(axis, q, start, end, openings):
                     mat = wall_finishes.get(room)
                     if not mat:
                         if west_face and s == 1:
-                            exterior(l, r, low, high, q == PORCH[2])
+                            exterior(l, r, low, high, porch_wall=q == PORCH[2])
                         continue
                     eave_wall = axis == "z" and mat == lodge
                     # The roof has already risen above the eave at the inner face.
