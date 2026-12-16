@@ -149,6 +149,19 @@ test('the shower is walkable through the opening and bounded by the glass', asyn
   assert.ok(Math.abs(walk.floorHeight(-17.1, 1.9) - 0.072) < 0.001);
 });
 
+test('the shower tray falls toward a recessed drain', () => {
+  house.updateMatrixWorld();
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 0.18);
+  function height(z) {
+    ray.ray.origin.set(-16.91, 0.2, z);
+    return ray.intersectObject(house)[0].point.y;
+  }
+  const low = height(1.51);
+  assert.ok(Math.abs(height(2.51) - low - 0.02) < 0.001, '2% fall toward the back');
+  assert.ok(height(1.488) < low, 'grate below the tray');
+  assert.ok(height(1.474) < height(1.488), 'open drain slots');
+});
+
 test('the house has continuous walkable routes through every room and back to the lab', async () => {
   const { face, step, walk, room, enter } = fixture();
   await enter();
