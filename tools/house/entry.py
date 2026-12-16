@@ -46,15 +46,18 @@ def umbrellas():
 
 def hall_tree(w, d, h):
     cabinet(w, d, 0.416, "11111")
-    block(velvet, (0, 0.058, 0.448), (w - 0.172, d - 0.191, 0.068), 0.031)
+    post = w / 2 - 0.08
+    post_width = 0.109
+    clear = 2 * post - post_width
+    block(velvet, (0, 0.081, 0.45), (clear - 0.03, 0.42, 0.068), 0.031)
     block(umber, (0, -0.219, 1.454), (w - 0.124, 0.124, 2.12))
     for i in range(15):
         step = (w - 0.169) / 15
         block(walnut if i % 2 else cedar, ((i - 7) * step, -0.156, 1.43), (step - 0.008, 0.019, 2.023))
-    for x in (-w / 2 + 0.08, w / 2 - 0.08):
-        block(walnut, (x, -0.109, 1.47), (0.109, 0.27, h - 0.418))
+    for x in (-post, post):
+        block(walnut, (x, -0.109, 1.47), (post_width, 0.27, h - 0.418))
         block(oak, (x, 0.028, 1.47), (0.068, 0.012, h - 0.469))
-    for y in (0.565, 1.885, 2.26):
+    for y in (0.565, 1.885, 2.183):
         block(walnut, (0, -0.105, y), (w - 0.203, 0.102, 0.132))
     pegs = []
     for i in range(6):
@@ -64,13 +67,13 @@ def hall_tree(w, d, h):
         if i in (1, 4):
             pegs.append(x)
     drape(pegs)
-    block(oak, (0, -0.008, 2.275), (w - 0.094, 0.563, 0.052))
+    block(oak, (0, 0.064, 2.275), (clear, 0.42, 0.052))
     block(walnut, (0, -0.071, h - 0.049), (w, d - 0.193, 0.096))
     # Woven storage bins, with oval label pulls.
     for i in range(4):
-        x = (i - 1.5) * 0.762
-        block(linen, (x, -0.004, 2.39), (0.669, 0.365, 0.177), 0.016)
-        for j in range(5):
-            block(honey, (x, 0.179, 2.32 + j * 0.034), (0.647, 0.011, 0.016), mode="Soft")
-        block(umber, (x, 0.192, 2.39), (0.162, 0.025, 0.052), 0.012)
-        block(oak, (x, 0.204, 2.39), (0.136, 0.007, 0.036), mode="Soft")
+        with at((i - 1.5) * clear / 4, 0.055, 2.39):
+            block(linen, (0, 0, 0), (0.669, 0.365, 0.178), 0.016)
+            for j in range(-2, 3):
+                block(honey, (0, 0.183, j * 0.034), (0.647, 0.011, 0.016), mode="Soft")
+            block(umber, (0, 0.196, 0), (0.162, 0.025, 0.052), 0.012)
+            block(oak, (0, 0.208, 0), (0.136, 0.007, 0.036), mode="Soft")

@@ -19,6 +19,7 @@ from geometry import (
     walnut,
 )
 
+from layout import ISLAND_CENTER
 from plan import room_at
 
 amber = (1, 0.53, 0.25)
@@ -174,8 +175,9 @@ def lighting():
         lantern(x, 8.1, r=0.29, watts=152)
     for x in (-13.58, -9.19):
         sconce(x, 6.08)
-    for x in (-15.62, -14.68, -13.74):
-        pendant(x, 13.64, 2.36, 0.325, 81)
+    x, z = ISLAND_CENTER
+    for offset in (-0.94, 0, 0.94):
+        pendant(x + offset, z, 2.36, 0.325, 81)
     for z in (13.17, 14.29, 15.41):
         pendant(-9.47, z, 2.39, 0.385, 66, shade=walnut)
     for x, z in [(-15.65, 11.82), (-11.91, 11.6), (-15.31, 16.43), (-6.91, 12.61), (-9.1, 17.92)]:
