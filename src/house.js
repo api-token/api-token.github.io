@@ -243,8 +243,8 @@ export function createHouse(room, load, invalidate) {
 
     const leaf = door.leaves[0];
     const jamb = leaf.userData.slide[3];
-    const dz = (mirror.position.z - z) * (door.center.x - x);
-    const a = z + dz / (glass.min.x - x), b = z + dz / (glass.max.x - x);
+    const projectToDoor = (edge) => z + (mirror.position.z - z) * (door.center.x - x) / (edge - x);
+    const a = projectToDoor(glass.min.x), b = projectToDoor(glass.max.x);
     const start = Math.max(jamb + leaf.position.z, Math.min(a, b));
     const end = Math.min(jamb, Math.max(a, b));
     return start < end && !behindWall(x, z, projected.set(door.center.x, 0, (start + end) / 2));

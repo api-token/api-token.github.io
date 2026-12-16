@@ -48,6 +48,7 @@ POST_WIDTH = 0.20
 BAY_CASING = 0.088
 DOOR_CASING = 0.1585
 SERVICE_FACE = 0.186
+SERVICE_WALL = ROOMS["Powder room"][2]
 SKY = (0.22, 0.43, 1)
 honey = finish("Honey oak", "b77e50")
 cherry = finish("Cherry", "9c583c")
@@ -141,11 +142,9 @@ def window(a, b, sill, head, side, *, east_bay=False, fanlight=False):
     block(cedar, (mid, side * 0.127, sill - 0.025), (width + 0.19, 0.072, 0.098))
 
 
-def door_casing(a, b, height, side, lab=False):
+def door_casing(a, b, height, side, *, lab=False, back=0.077, reveal=0.0075):
     mid = (a + b) / 2
     w = b - a + 0.30
-    back = 0.068 if lab else 0.077
-    reveal = 0.001 if lab else 0.0075
     if lab:
         height += reveal
     jamb_size = (DOOR_CASING - reveal, 0.135 - back, height)
@@ -209,7 +208,7 @@ def front_door(a, b, head):
             y = (top + bottom) / 2
             block(cherry, (x, 0, y), (r - 0.004, 0.074, top - bottom), mode="Door")
             block(umber, (x, 0, bottom - 0.0025), (r - 0.004, 0.054, 0.005), mode="Door")
-            if side < 0:
+            if name == "NorthDoor":
                 block(walnut, (r, -0.046, y), (0.036, 0.018, top - bottom), mode="Door")
             for face in [-1, 1]:
                 for y, h in [(0.51, 0.75), (1.85, 1.68), (2.81, 0.15)]:
@@ -395,7 +394,8 @@ def wall(axis, q, start, end, openings):
             for l, r in zip(edges, edges[1:]):
                 for s in (-1, 1):
                     x, z, *_ = footprint((l + r) / 2, s * 0.11, 0, 0)
-                    mat = wall_finishes.get(room_at(x, z))
+                    room = room_at(x, z)
+                    mat = wall_finishes.get(room)
                     if not mat:
                         if west_face and s == 1:
                             exterior(l, r, low, high, q == PORCH[2])
@@ -427,8 +427,8 @@ def wall(axis, q, start, end, openings):
                         trim(edge, end_trim, s, high, mat, crown=False)
                     if high == top and not eave_wall and not lake_wall:
                         height = CEILING if axis == "z" and q == -6 and s == 1 else top
-                        face = SERVICE_FACE if mat == clay and axis == "z" and q == -6 else 0.08
-                        end_face = SERVICE_FACE if mat == clay and axis == "x" and r == -6 else None
+                        face = SERVICE_FACE if room == "Powder room" and axis == "z" and q == SERVICE_WALL else 0.08
+                        end_face = SERVICE_FACE if room == "Powder room" and axis == "x" and r == SERVICE_WALL else None
                         trim(l, r, s, height, mat, base=False, face=face, return_face=end_face)
 
         edge = start
@@ -448,7 +448,7 @@ def wall(axis, q, start, end, openings):
                     for y in (low, high):
                         block(oak, ((a + b) / 2, 0.141, y), (b - a + 0.317, 0.186, 0.107))
             elif kind == "lab":
-                door_casing(a, b, high, 1, True)
+                door_casing(a, b, high, 1, lab=True, back=0.068, reveal=0.001)
             else:
                 # The opening has real, wood-lined returns. Keep a slot in
                 # the sliding door jambs where the leaf disappears.
@@ -630,9 +630,8 @@ def structure():
         hardwood(kitchen_left, back, right, corner_z)
         hardwood(corner_x, corner_z, right, front)
     # Give the shared service wall a deeper lining than the other partitions.
-    # Leaves overhanging the back of the old lab bookcase end at x=-6.167.
     with at(name="Service wall"):
-        center = -6 - SERVICE_FACE + 0.054
+        center = SERVICE_WALL - SERVICE_FACE + 0.054
         block(clay, (center, 4.86, CEILING / 2), (0.108, 2.28, CEILING))
         block(umber, (-6.197, 4.86, 0.088), (0.025, 2.28, 0.176))
         obstacle(center, 4.86, 0.108, 2.28)

@@ -480,7 +480,7 @@ def linen_press(w, d, h):
 
 def machine(x, front, dryer):
     height, depth = (0.845, 0.661) if dryer else (0.848, 0.632)
-    hand = -1 if dryer else 1
+    latch_side = -1 if dryer else 1
     with at(x, front):
         block(black, (0, -depth / 2, 0.03), (0.544, depth - 0.128, 0.06))
         block(
@@ -518,9 +518,9 @@ def machine(x, front, dryer):
                 closed=True,
                 mode="Solid",
             )
-        block(stone, (-hand * 0.242, -0.032, 0.416), (0.042, 0.039, 0.123), 0.009)
-        block(black, (hand * 0.216, -0.016, 0.416), (0.045, 0.028, 0.118), 0.011)
-        block(stone, (hand * 0.23, -0.011, 0.416), (0.019, 0.022, 0.098), 0.007)
+        block(stone, (-latch_side * 0.242, -0.032, 0.416), (0.042, 0.039, 0.123), 0.009)
+        block(black, (latch_side * 0.216, -0.016, 0.416), (0.045, 0.028, 0.118), 0.011)
+        block(stone, (latch_side * 0.23, -0.011, 0.416), (0.019, 0.022, 0.098), 0.007)
 
         block(stone, (0, -0.05, 0.762), (0.571, 0.019, 0.118), 0.009)
         pin((0, -0.042, 0.762), (0, -0.012, 0.762), 0.046)

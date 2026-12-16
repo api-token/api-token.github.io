@@ -86,7 +86,9 @@ def rugs():
 
 def drape(side, width, top, bottom, mat):
     """Soft pleats open under the tieback and flare towards the hem."""
-    obstacle(side * (width / 2 - 0.17), -0.105, 0.4, 0.07)
+    tieback_x = side * (width / 2 - 0.17)
+    fold_clearance = 0.105
+    obstacle(tieback_x, -fold_clearance, 0.4, 0.07)
     bm, index = mesh("Soft", mat)
     rows, folds = 21, 24
 

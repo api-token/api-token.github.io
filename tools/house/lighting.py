@@ -50,13 +50,18 @@ def hoop(x, z, y, r, wire, count=36):
     )
 
 
+def pitched_canopy(size):
+    x = point((0, 0, 0)).x
+    pitch = copysign((RIDGE - EAVES) / 6, x)
+    top = RIDGE - x * pitch
+    pin((-0.066 * pitch, 0, top - 0.066), (0, 0, top), size * 0.5, size)
+    globe(brass, (0, 0, top - 0.072), (0.034, 0.034, 0.034), mode="Solid")
+    return top
+
+
 def canopy(y, top, size):
     if top is None:
-        x = point((0, 0, 0)).x
-        pitch = copysign((RIDGE - EAVES) / 6, x)
-        top = RIDGE - x * pitch
-        pin((-0.066 * pitch, 0, top - 0.066), (0, 0, top), size * 0.5, size)
-        globe(brass, (0, 0, top - 0.072), (0.034, 0.034, 0.034), mode="Solid")
+        top = pitched_canopy(size)
     else:
         pin((0, 0, top - 0.066), (0, 0, top + 0.004), size * 0.5, size)
     pin((0, 0, y), (0, 0, top - 0.057), 0.016)

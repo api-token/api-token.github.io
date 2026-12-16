@@ -43,6 +43,7 @@ def pad(fabric, cord, w, d, thickness, kind):
     Local depth becomes the vertical dimension on the reclining backs.
     """
     back, arm = kind == "back", kind == "arm"
+    cap_rail_face = -0.071
     edge = list(outline(w, d, min(0.10, w * 0.38)))
     bm, index = mesh("Soft", fabric)
 
@@ -50,7 +51,7 @@ def pad(fabric, cord, w, d, thickness, kind):
         if back:
             # Sweep the shoulders forward and let the top corners fall away.
             u = 2 * x / w
-            depth = max(0.98 * t + 0.199 * z + 0.037 * u * u, -0.071)
+            depth = max(0.98 * t + 0.199 * z + 0.037 * u * u, cap_rail_face)
             return x, depth, -0.98 * z + 0.199 * t - 0.026 * u * u
         if arm:
             rise = (0.5 - z / d) ** 3
