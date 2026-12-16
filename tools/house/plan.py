@@ -2,6 +2,8 @@
 An opening is (kind, start, end, sill, head) measured along its wall.
 """
 
+LAKE_WINDOW = ("window", -2.05, 2.05, 0.43, 4.15)
+
 # The lab's door lining ends 7 cm past the centre line. The back of each
 # adjoining wall sits behind the original plaster.
 WALLS = [
@@ -50,7 +52,7 @@ WALLS = [
         6,
         [
             ("window", -5.46, -2.43, 0.56, 3.54),
-            ("window", -2.05, 2.05, 0.43, 4.15),
+            LAKE_WINDOW,
             ("window", 2.43, 5.46, 0.56, 3.54),
         ],
     ),
