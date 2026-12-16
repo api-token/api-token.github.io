@@ -13,6 +13,31 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
+test('each picture light has a support between its housing and the trim', () => {
+  for (const z of [2.48, 3.69, 4.9]) {
+    const ray = new Raycaster(new Vector3(5.64, 4.3, z), new Vector3(0, -1, 0), 0, 0.25);
+    assert.ok(ray.intersectObject(scene).length, `unsupported light at z=${z}`);
+  }
+});
+
+test('the desk cabinets have bases on either side of the seating bay', () => {
+  const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -1), 0, 0.8);
+  for (const x of [-4.43, -3.47, -0.61, 0.36, -2]) {
+    ray.ray.origin.set(x, 0.02, -4.4);
+    assert.equal(ray.intersectObject(scene).length > 0, x !== -2, `desk base at x=${x}`);
+  }
+});
+
+test('all five stool feet reach the floor', () => {
+  const rubber = scene.getObjectByName('Rubber');
+  const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -1), 0, 0.12);
+  for (let i = 0; i < 5; i++) {
+    const angle = i * 2 * Math.PI / 5;
+    ray.ray.origin.set(-2 + 0.31 * Math.cos(angle), 0.002, -3.7 - 0.31 * Math.sin(angle) + 0.08);
+    assert.ok(ray.intersectObject(rubber).length, `stool foot ${i}`);
+  }
+});
+
 test('the chandelier arms and shades align with the seven globes above the table', () => {
   const fittings = new Group();
   const { glows } = shell.userData;
