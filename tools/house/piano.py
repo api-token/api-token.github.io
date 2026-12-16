@@ -324,13 +324,20 @@ def music_desk():
             slat(s * x, width, 0.034, 0.31)
         for x in (0.277, 0.36):
             rod(gilt, desk(s * x, 0.325), desk(s * x, 0.325, 0.004), 0.007, 8, mode="Solid")
-    block(case, (0, 0.998, 0.958), (0.825, 0.108, 0.018), 0.004, mode="Solid")
+    lip_top = 0.009
+    block(case, (0, 0.998, 0.958), (0.825, 0.108, 2 * lip_top), 0.004, mode="Solid")
     block(gilt, (0, 1.052, 0.958), (0.796, 0.003, 0.004), mode="Solid")
+    across(
+        hide,
+        0,
+        0.008,
+        [desk(0, lip_top + y, t)[1:] for y, t in [(0.288, 0.01), (0.288, 0), (0, 0), (0, 0.01)]],
+    )
     for side in (-1, 1):
         # Two planes per page give a soft spine shadow and a lift at the fore-edge.
         def page(x, y, relief=0):
             bow = min(x * 0.25, 0.016 - 0.05 * x)
-            return desk(side * x, y + 0.012, 0.015 + bow + relief)
+            return desk(side * x, y + lip_top, 0.008 + bow + relief)
 
         def patch(mat, points, relief=0.0007):
             corners = [page(x, y, relief) for x, y in points]
@@ -343,6 +350,8 @@ def music_desk():
             rim = [page(a, 0.287), page(b, 0.287), page(b, 0.287, -0.007), page(a, 0.287, -0.007)]
             face(paper, rim if side == 1 else reversed(rim))
             patch(paper, [(a, 0), (b, 0), (b, 0.287), (a, 0.287)], 0)
+        fore_edge = [page(0.219, y, t) for y, t in [(0, 0), (0, -0.007), (0.287, -0.007), (0.287, 0)]]
+        face(paper, fore_edge if side == 1 else reversed(fore_edge))
         line(0.079, 0.261, 0.07, 0.0035)
         line(0.09, 0.255, 0.048, 0.001)
         # Paired staves, bar lines and beamed groups; all engraving is geometry.
@@ -384,16 +393,17 @@ def music_desk():
 
 
 def undercarriage(r):
+    axle = 0.012 + 0.033  # The wheels compress 2 mm of the 14 mm rug.
     for x, z in [(-r + 0.135, 1.049), (r - 0.135, 1.049), (-0.403, -1.061)]:
         # Split brass casters below a fluted, tapered leg.
         for offset in (-0.017, 0.017):
-            rod(gilt, (x + offset - 0.012, z, 0.033), (x + offset + 0.012, z, 0.033), 0.033, 12, mode="Solid")
-        rod(edge, (x - 0.034, z, 0.033), (x + 0.034, z, 0.033), 0.01, 8, mode="Solid")
+            rod(gilt, (x + offset - 0.012, z, axle), (x + offset + 0.012, z, axle), 0.033, 12, mode="Solid")
+        rod(edge, (x - 0.034, z, axle), (x + 0.034, z, axle), 0.01, 8, mode="Solid")
         turn(
             gilt,
             x,
             z,
-            [(0.01, 0.035), (0.01, 0.064), (0.046, 0.071), (0.046, 0.082), (0.038, 0.088), (0.038, 0.122)],
+            [(0.01, axle), (0.01, 0.076), (0.046, 0.083), (0.046, 0.094), (0.038, 0.1), (0.038, 0.122)],
             12,
             mode="Solid",
         )

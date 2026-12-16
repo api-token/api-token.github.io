@@ -106,7 +106,7 @@ def chair(w, d, h):
     # on each face. The splat narrows below the shoulder blades.
     with at(0, back, 0.406, 90):
         beam(walnut, (0, 0, 0), (-0.04, 0, 0.334), 0.026, 0.092)
-        beam(walnut, (-0.04, 0, 0.332), (-0.057, 0, 0.487), 0.028, 0.124)
+        beam(walnut, (-0.04, 0, 0.332), (-0.059, 0, 0.5), 0.028, 0.124)
     prev = None
     for i in range(-3, 4):
         y = h - 0.042 - 0.033 * (i / 3) ** 2
