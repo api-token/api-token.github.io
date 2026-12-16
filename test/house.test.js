@@ -566,6 +566,8 @@ test('the porch beams bear against the roof on all three sides', () => {
     const ray = new Raycaster(new Vector3(x, 3.42, z), new Vector3(dx, 0, dz), 0, 0.5);
     assert.ok(ray.intersectObject(walls).length, 'air under the roof at ' + [x, z]);
   }
+  const ledger = new Raycaster(new Vector3(-19.55, 3.34, 7.47), new Vector3(1, 0, 0), 0, 0.2);
+  assert.ok(ledger.intersectObject(walls).length, 'missing ledger over the doors');
 });
 
 test('the porch rail returns have full posts clear of the door casing', () => {
@@ -583,9 +585,11 @@ test('the porch rail returns have full posts clear of the door casing', () => {
 test('the porch steps descend to the island beyond the closed gate', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
+  const gate = new Raycaster(new Vector3(-20.7, 0.59, 7.47), new Vector3(-1, 0, 0), 0, 0.5);
+  assert.ok(gate.intersectObject(walls).length, 'missing gate at the walk limit');
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
   let top = 0;
-  for (const x of [-21.4, -21.8, -22.3]) {
+  for (const x of [-21.4, -21.8, -22.74]) {
     ray.ray.origin.set(x, 0.25, 7.47);
     const [hit] = ray.intersectObject(walls);
     assert.ok(hit && hit.point.y < top && top - hit.point.y < 0.2, 'missing step at ' + x);
