@@ -34,13 +34,14 @@ copper = finish("Persimmon", "c05429")
 leaf = finish("Basil", "639043")
 lemon = finish("Meyer lemon", "f0b535")
 ochre = finish("Ochre ceramic", "e7ad59")
+SPLASH_DEPTH = 0.028
 
 
-def pull(x, z, y, length=0.13, vertical=False):
+def pull(x, z, y, length=0.13, vertical=False, *, recess=0):
     """Square-footed brass bridge pull."""
     dx, dy = (0, length / 2) if vertical else (length / 2, 0)
     for s in (-1, 1):
-        block(brass, (x + s * dx, z + 0.015, y + s * dy), (0.016, 0.032, 0.016), mode="Solid")
+        block(brass, (x + s * dx, z + 0.015 - recess / 2, y + s * dy), (0.016, 0.032 + recess, 0.016), mode="Solid")
     rod(brass, (x - dx, z + 0.031, y - dy), (x + dx, z + 0.031, y + dy), 0.011, 8, mode="Solid")
 
 
@@ -49,14 +50,15 @@ def front(x, z, w, bottom, top, hand=0):
     h, y = top - bottom - 0.009, (top + bottom) / 2
     w -= 0.009
     rail = min(0.059, h * 0.24)
-    block(field, (x, z - 0.016, y), (w, 0.017, h))
+    recess = 0.0075
+    block(field, (x, z - recess - 0.0085, y), (w, 0.017, h))
     for s in (-1, 1):
         block(pine, (x + s * (w - rail) / 2, z - 0.004, y), (rail, 0.013, h))
         block(pine, (x, z - 0.004, y + s * (h - rail) / 2), (w - 2 * rail, 0.013, rail))
     if hand:
         pull(x + hand * (w / 2 - 0.046), z, min(top - 0.121, max(bottom + 0.12, 1.13)), min(h * 0.35, 0.21), True)
     else:
-        pull(x, z, y, min(w * 0.48, 0.23))
+        pull(x, z, y, min(w * 0.48, 0.23), recess=recess)
 
 
 def drawers(x, z, w, top):
@@ -71,7 +73,7 @@ def doors(x, z, w, top):
 
 def base(w, d, top, island=False, basin=None):
     """Continuous recessed plinth and stepped rails under the stone."""
-    back = -d / 2 + (0.084 if island else 0.002)
+    back = -d / 2 + (0.084 if island else 0.055)
     face = d / 2 - 0.06
     depth = face - 0.024 - back
     mid = back + depth / 2
@@ -109,16 +111,18 @@ def worktop(w, d, h, opening=None):
     slab(a, b, z + depth / 2, d / 2)
 
 
-def splash(w, z, h):
+def splash(w, z, h, *, corner=False):
     # One row below the wood sill, with a limestone cap.
-    block(ivory, (0, z + 0.014, h + 0.045), (w, 0.028, 0.09))
-    count = round(w / 0.166)
+    block(ivory, (0, z + SPLASH_DEPTH / 2, h + 0.031), (w, SPLASH_DEPTH, 0.062))
+    tiled = w - SPLASH_DEPTH if corner else w
+    count = round(tiled / 0.166)
+    step = tiled / count
     for i in range(count):
         panel(
             (reed, glaze, reed, field, glaze)[i % 5],
-            (-w / 2 + i * w / count + 0.002, z + 0.029, h + 0.004),
-            (w / count - 0.004, 0, 0),
-            (0, 0, 0.073),
+            (-w / 2 + i * step + 0.002, z + SPLASH_DEPTH + 0.001, h + 0.004),
+            (step - 0.004, 0, 0),
+            (0, 0, 0.049),
         )
 
 
@@ -133,7 +137,6 @@ def diamond(x, z, y, r):
 def pantry(w, d, h):
     z = d / 2 - 0.068
     block(umber, (0, -0.039, 0.057), (w - 0.18, d - 0.21, 0.114))
-    block(field, (0, -0.046, (h + 0.032) / 2), (w - 0.076, d - 0.094, h - 0.196))
     for y, height, mat, trim in (
         (0.126, 0.032, walnut, 0.066),
         (2.213, 0.046, walnut, 0.048),
@@ -143,9 +146,22 @@ def pantry(w, d, h):
     ):
         block(mat, (0, 0, y), (w - trim, d - trim, height))
 
-    # Full-height stiles divide appliance bays and the two larders.
     widths = (0.78, 0.865, 1.014, w - 0.16 - 0.78 - 0.865 - 1.014)
     left = -w / 2 + 0.08
+    a = left + widths[0] + 0.024
+    b = a + widths[1] - 0.048
+    half = w / 2 - 0.038
+    counter, upper = 0.94, 1.56
+    for start, end, low, high in (
+        (-half, a, 0.114, h - 0.082),
+        (b, half, 0.114, h - 0.082),
+        (a, b, 0.114, counter - 0.042),
+        (a, b, upper, h - 0.082),
+    ):
+        block(field, ((start + end) / 2, -0.046, (low + high) / 2), (end - start, d - 0.094, high - low))
+    with at((a + b) / 2):
+        block(oak, (0, -0.33, (upper + counter) / 2), (b - a, 0.096, upper - counter))
+        worktop(b - a, 0.72, counter)
     for i, width in enumerate(widths):
         x = left + width / 2
         block(pine, (left, z - 0.009, (h + 0.002) / 2), (0.048, 0.045, h - 0.282))
@@ -159,10 +175,13 @@ def pantry(w, d, h):
         elif i == 2:
             fridge(x, z)
         else:
+            bottom = upper if i == 1 else 0.627
             for s in (-1, 1):
-                front(x + s * (width - 0.05) / 4, z, (width - 0.05) / 2, 0.627, 2.188, -s)
-            front(x, z, width - 0.05, 0.144, 0.386)
-            front(x, z, width - 0.05, 0.386, 0.627)
+                front(x + s * (width - 0.05) / 4, z, (width - 0.05) / 2, bottom, 2.188, -s)
+            top = counter - 0.042 if i == 1 else bottom
+            mid = (0.144 + top) / 2
+            front(x, z, width - 0.05, 0.144, mid)
+            front(x, z, width - 0.05, mid, top)
         left += width
     block(pine, (left, z - 0.009, (h + 0.002) / 2), (0.048, 0.045, h - 0.282))
     for s in (-1, 1):
@@ -205,8 +224,9 @@ def sink(d, h):
     for s in (-1, 1):
         block(chalk, (s * 0.397, edge - 0.2915, h - 0.13), (0.036, 0.495, 0.26))
     block(chalk, (0, edge - 0.2915, h - 0.239), (0.758, 0.495, 0.042))
-    rod(stone, (0, -0.007, h - 0.218), (0, -0.007, h - 0.215), 0.056, 20)
-    rod(black, (0, -0.007, h - 0.215), (0, -0.007, h - 0.214), 0.035)
+    drain = edge - 0.402
+    rod(stone, (0, drain, h - 0.218), (0, drain, h - 0.215), 0.056, 20)
+    rod(black, (0, drain, h - 0.215), (0, drain, h - 0.214), 0.035)
     with at(0, edge - 0.648, h):
         for s in (-1, 1):
             x = s * 0.125
@@ -230,13 +250,13 @@ def sink_run(w, d, h):
     top = h - 0.062
     z = base(w, d, top, basin=(x - 0.415, x + 0.415))
     worktop(w, d, h, (x, d / 2 - 0.2875, 0.83, 0.575))
-    splash(w, -d / 2, h)
+    splash(w, -d / 2, h, corner=True)
     with at(x):
         doors(0, z, 0.83, h - 0.261)
         sink(d, h)
     # South run owns the blind corner. Return the splash to the west wall.
-    with at(w / 2 - 0.015, 0.015, 0, 90):
-        splash(d - 0.03, 0, h)
+    with at(w / 2, SPLASH_DEPTH / 2, 0, 90):
+        splash(d - SPLASH_DEPTH, 0, h)
     block(pine, (w / 2 - 0.424, z - 0.012, (top + 0.13) / 2), (0.68, 0.024, top - 0.13))
     doors(1.79, z, 0.65, top)
     drawers(-2.39, z, 0.86, top)
@@ -319,6 +339,14 @@ def kettle():
 
 def induction():
     block(glass, (0, 0, -0.014), (0.9, 0.52, 0.028), mode="Solid")
+    with at(0, 0.31):
+        block(black, (0, 0, -0.038), (0.9, 0.1, 0.008))
+        for s in (-1, 1):
+            block(black, (0, s * 0.044, -0.017), (0.9, 0.012, 0.034))
+        for x in (-0.444, 0, 0.444):
+            block(black, (x, 0, -0.02), (0.012, 0.076, 0.028))
+        for z in (-0.019, 0, 0.019):
+            block(stone, (0, z, -0.002), (0.9, 0.006, 0.008), mode="Solid")
     for x, z, r in ((-0.254, -0.119, 0.106), (-0.245, 0.118, 0.093), (0.23, 0.108, 0.121), (0.247, -0.135, 0.084)):
         tube(
             stone,
@@ -391,7 +419,7 @@ def inlay(w, z, top, count):
 def island(w, d, h):
     top = h - 0.062
     z = base(w, d, top, island=True)
-    worktop(w, d, h, (-0.38, -0.18, 0.9, 0.52))
+    worktop(w, d, h, (-0.38, -0.13, 0.9, 0.62))
     with at(-0.38, -0.18, h):
         induction()
     with at(0.86, 0.103, h):

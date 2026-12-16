@@ -24,6 +24,18 @@ const help = document.querySelector('#help');
 const helpButton = document.querySelector('#helpButton');
 const doorButton = document.querySelector('#doorAction');
 
+function firstVisitHint() {
+  const hint = document.querySelector('#houseHint');
+  const key = 'observatory:houseHint';
+  try {
+    if (localStorage.getItem(key)) return hint;
+    localStorage.setItem(key, 'seen');
+  } catch {}
+  hint.hidden = false;
+  setTimeout(() => { hint.hidden = true; }, 6000);
+  return hint;
+}
+
 function lightRoom(scene, renderer, reflections) {
   const ceiling = new THREE.DirectionalLight(0xffd4a1, 1.7);
   ceiling.position.set(-3, 6, 2);
@@ -162,7 +174,7 @@ function start() {
   const invalidate = () => {
     dirty = true;
   };
-  let lab;
+  let lab, houseHint;
   let requested = false;
   async function openLab() {
     requested = true;
@@ -304,7 +316,8 @@ function start() {
       if (!lab.house.blocked(x, p.z)) p.x = x;
       if (!lab.house.blocked(p.x, z)) p.z = z;
       p.y = eyeHeight + lab.house.floorHeight(p.x, p.z);
-      const windows = lab.house.update(camera, doorButton);
+      houseHint ??= firstVisitHint();
+      const windows = lab.house.update(camera, doorButton, houseHint);
       advanceLake = lab.updateLandscape(camera, windows);
       advanceSteam = lab.updateSteam(camera);
     }

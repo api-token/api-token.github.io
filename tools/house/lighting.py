@@ -1,6 +1,6 @@
 """Spun brass and opaline glass. Area lights are baked into the web model."""
 
-from math import cos, sin, tau
+from math import copysign, cos, sin, tau
 
 from geometry import (
     area,
@@ -19,7 +19,9 @@ from geometry import (
     walnut,
 )
 
+from layout import ISLAND_CENTER
 from plan import room_at
+from shell import EAVES, RIDGE
 
 amber = (1, 0.53, 0.25)
 warm = (1, 0.65, 0.40)
@@ -48,17 +50,30 @@ def hoop(x, z, y, r, wire, count=36):
     )
 
 
+def pitched_canopy(size):
+    x = point((0, 0, 0)).x
+    pitch = copysign((RIDGE - EAVES) / 6, x)
+    top = RIDGE - x * pitch
+    pin((-0.066 * pitch, 0, top - 0.066), (0, 0, top), size * 0.5, size)
+    globe(brass, (0, 0, top - 0.072), (0.034, 0.034, 0.034), mode="Solid")
+    return top
+
+
 def canopy(y, top, size):
-    pin((0, 0, top - 0.066), (0, 0, top + 0.004), size * 0.5, size)
+    if top is None:
+        top = pitched_canopy(size)
+    else:
+        pin((0, 0, top - 0.066), (0, 0, top + 0.004), size * 0.5, size)
     pin((0, 0, y), (0, 0, top - 0.057), 0.016)
     pin((0, 0, y - 0.036), (0, 0, y + 0.116), 0.093, 0.052)
+    return top
 
 
 def chandelier():
     # Two concentric tiers on a central stem. The long stays land on the
     # upper rim, with scalloped brackets supporting the lower tier.
     y = 3.88
-    canopy(y, 5.88, 0.27)
+    canopy(y, None, 0.16)
     for r, h, n in [(1.24, y, 10), (0.64, y + 0.68, 5)]:
         for offset in [-0.04, 0.04]:
             hoop(0, 0, h + offset, r, 0.022, 60)
@@ -123,7 +138,7 @@ def pendant(x, z, y, r, watts, *, top=3.64, shade=pine):
 
 def lantern(x, z, y=2.79, top=3.64, r=0.33, watts=109):
     with at(x, z, name=room_at(x, z) + " lanterns"):
-        canopy(y + r * 0.87, top, 0.19)
+        top = canopy(y + r * 0.87, top, 0.09 if top is None else 0.19)
         bulb(0, 0, y, r, 1.03)
         pin((0, 0, y + r * 0.89), (0, 0, y + r * 1.04), r * 0.5, r * 0.39)
         pin((0, 0, y - r * 1.22), (0, 0, y - r * 0.94), 0.038, r * 0.375)
@@ -167,15 +182,16 @@ def lighting():
             area((x, z, 3.82), (x * 0.71, z, 5.08), 88, 0.31, amber, 2.25)
     for x in (-2.14, 2.14):
         sconce(x, 6.08, y=2.45)
-    lantern(3.47, 8.44, 3.18, 5.12, 0.36, 148)
-    lantern(3.56, 17.23, 3.13, 5.1, 0.36, 127)
+    lantern(3.47, 8.44, 3.18, None, 0.36, 148)
+    lantern(3.56, 17.23, 3.13, None, 0.36, 127)
     lantern(-20.15, 7.48, 2.84, 3.43, 0.232, 64)
     for x in (-16.23, -12.82, -7.76):
         lantern(x, 8.1, r=0.29, watts=152)
     for x in (-13.58, -9.19):
         sconce(x, 6.08)
-    for x in (-15.62, -14.68, -13.74):
-        pendant(x, 13.64, 2.36, 0.325, 81)
+    x, z = ISLAND_CENTER
+    for offset in (-0.94, 0, 0.94):
+        pendant(x + offset, z, 2.36, 0.325, 81)
     for z in (13.17, 14.29, 15.41):
         pendant(-9.47, z, 2.39, 0.385, 66, shade=walnut)
     for x, z in [(-15.65, 11.82), (-11.91, 11.6), (-15.31, 16.43), (-6.91, 12.61), (-9.1, 17.92)]:

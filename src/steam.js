@@ -73,7 +73,7 @@ const far = 4;
 export function addSteam(scene, coordinates, lite) {
   if (!coordinates) return () => {};
   const [x, y, z, r] = coordinates;
-  const height = 0.34;
+  const height = r * 5.4;
   const geometry = new THREE.PlaneGeometry(r * 2.6, height).translate(0, height / 2, 0);
   const material = new THREE.ShaderMaterial({
     name: 'Steam',

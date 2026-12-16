@@ -98,7 +98,11 @@ export function createHouse(room, load, invalidate) {
           ));
         }
         doors.push(porch, ...sliders);
-        mirrors.push(...model.children.filter((obj) => obj.isReflector));
+        for (const mirror of model.children) {
+          if (!mirror.isReflector) continue;
+          const door = sliders.find(({ center }) => inside(center.x, center.z, ...mirror.userData.mirrorRoom));
+          mirrors.push({ mirror, door, glass: new Box3().setFromObject(mirror) });
+        }
         house = model;
         room.add(house);
       } catch (error) {
@@ -231,17 +235,33 @@ export function createHouse(room, load, invalidate) {
     return best;
   }
 
-  function update(camera, button) {
+  function seesVanity({ mirror, door, glass }, x, z) {
+    if (z <= mirror.position.z || !frustum.intersectsBox(glass)) return false;
+    const [left, back, right, front] = mirror.userData.mirrorRoom;
+    if (x >= left && x <= right) return z >= back && z <= front;
+    if (!door?.progress) return false;
+
+    const leaf = door.leaves[0];
+    const jamb = leaf.userData.slide[3];
+    const projectToDoor = (edge) => z + (mirror.position.z - z) * (door.center.x - x) / (edge - x);
+    const a = projectToDoor(glass.min.x), b = projectToDoor(glass.max.x);
+    const start = Math.max(jamb + leaf.position.z, Math.min(a, b));
+    const end = Math.min(jamb, Math.max(a, b));
+    return start < end && !behindWall(x, z, projected.set(door.center.x, 0, (start + end) / 2));
+  }
+
+  function update(camera, button, hint) {
     const { x, z } = camera.position;
     const inLab = x > -6 && z < 6;
     camera.updateMatrixWorld();
-    if (house) {
+    const showingHint = hint && !hint.hidden;
+    if (house || showingHint) {
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       const seesEntrance = frustum.intersectsBox(opening);
-      house.visible = !inLab || (entrance.progress > 0 && seesEntrance);
+      if (showingHint && seesEntrance) hint.hidden = true;
+      if (house) house.visible = !inLab || (entrance.progress > 0 && seesEntrance);
       interior.visible = inLab || (z >= 6 && seesEntrance);
-      // Only the occupied bathroom can request a reflection pass.
-      for (const mirror of mirrors) mirror.visible = inside(x, z, ...mirror.userData.mirrorRoom);
+      for (const vanity of mirrors) vanity.mirror.visible = !inLab && seesVanity(vanity, x, z);
     }
     const facing = facingDoor(camera, inLab);
     nearby = facing ?? doors.find((door) => door.waiting);

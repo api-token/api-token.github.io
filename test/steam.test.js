@@ -13,12 +13,12 @@ test('rooms without steam coordinates add no mesh and request no animation', () 
 
 test('steam animates only while the cup is on screen and near', () => {
   const scene = new Scene();
-  const update = addSteam(scene, [3.51, 0.701, 3.928, 0.063], false);
+  const update = addSteam(scene, [3.51, 0.65, 3.928, 0.0365], false);
   const [steam] = scene.children;
   const camera = new PerspectiveCamera(64, 1.6, 0.03, 150);
 
   camera.position.set(2.9, 1.25, 3.3);
-  camera.lookAt(3.51, 0.7, 3.928);
+  camera.lookAt(3.51, 0.65, 3.928);
   const advance = update(camera);
   const { time } = steam.material.uniforms;
   const before = time.value;
@@ -30,7 +30,7 @@ test('steam animates only while the cup is on screen and near', () => {
   assert.equal(steam.visible, true);
 
   camera.position.set(-1.54, 1.73, 4.81);
-  camera.lookAt(3.51, 0.7, 3.928);
+  camera.lookAt(3.51, 0.65, 3.928);
   assert.equal(update(camera), undefined);
   assert.equal(steam.visible, false);
 });

@@ -11,7 +11,7 @@ import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from curtains import TIE_BOTTOM, TIE_HEIGHT, TIE_TUBE, drape
+from curtains import TIE_BOTTOM, TIE_HALF_WIDTH, TIE_HEIGHT, TIE_TUBE, drape
 
 root = Path(__file__).resolve().parents[1]
 dest = root / "public" / "models"
@@ -178,6 +178,14 @@ def panel(mat, origin, across, up, print_rect=None):
     surfaces.append((mat, face, print_rect))
 
 
+def mounted_print(mat, origin, across, up, print_rect, depth):
+    panel(mat, origin, across, up, print_rect)
+    o, u, v = map(Vector, (origin, across, up))
+    back = v.cross(u).normalized() * depth
+    for a, b in pairwise((o, o + u, o + u + v, o + v, o)):
+        panel(graphite, a, back, b - a)
+
+
 def globe(mat, center, r, rings=10, sides=20, transform=None):
     bm = mesh(mat)
     verts = bmesh.ops.create_uvsphere(bm, u_segments=sides, v_segments=rings, radius=r)["verts"]
@@ -204,6 +212,10 @@ wall_obstacles = [
     [-6.5, 5.9, -1.22, 6.08],
     [1.22, 5.9, 6.5, 6.08],
 ]
+
+
+NORTH_JAMBS = (-3, -0.8, 1.4, 3.6, 5.8)
+EAST_JAMBS = (-1.5, 0.325, 2.15, 3.975, 5.8)
 
 
 def architecture():
@@ -258,12 +270,19 @@ def architecture():
         if abs(x) > casing_edge:
             block(teak, (x, -5.779, 0.5), (0.04, 0.04, 0.68))
         block(teak, (-5.779, -5.76 + i * 0.48, 0.5), (0.04, 0.04, 0.68))
-    for x in (-3, -0.8, 1.4, 3.6, 5.8):
+    for x in NORTH_JAMBS:
         slab(walnut, x, 5.85, 2.3, 0.15, 0.26, 4.6)
         block(bronze, (x, 5.71, 2.3), (0.029, 0.023, 4.6))
-    for y in (-1.5, 0.325, 2.15, 3.975, 5.8):
+    for y in EAST_JAMBS:
         slab(walnut, 5.85, y, 2.3, 0.26, 0.15, 4.6)
         block(bronze, (5.71, y, 2.3), (0.023, 0.029, 4.6))
+    corner = 5.85 - 0.26 / 2
+    for left, right in pairwise(NORTH_JAMBS):
+        for x in (left + 0.084, min(right - 0.075, corner) - 0.009):
+            block(oak, (x, 5.837, 2.3125), (0.018, 0.026, 3.315))
+    for left, right in pairwise(EAST_JAMBS):
+        for y in (left + 0.084, min(right - 0.075, corner) - 0.009):
+            block(oak, (5.837, y, 2.3125), (0.026, 0.018, 3.315))
     for z, h, m in ((0.3, 0.6, walnut), (4.315, 0.69, walnut), (0.61, 0.09, oak)):
         d = 0.49 if z == 0.61 else 0.23
         slab(m, 1.46, 5.83, z, 8.97, d, h)
@@ -271,14 +290,17 @@ def architecture():
     light((1.4, 6.18, 2.3), (0, 0, 0.5), 1060, night, 8, 3)
     light((6.18, 2.4, 2.4), (0, 2, 0.3), 750, night, 6, 2.7)
     cloth = drape()
-    curtain(cloth, -2.92, 5.45, False, behind_desk=True)
+    curtain(cloth, -2.92, 5.45, False, jamb=(-3, 5.74), behind_desk=True)
     # Leave room for the two perpendicular curtains to flare at the corner.
-    curtain(cloth, 4.9, 5.45, False)
-    for y in (-1.51, 4.9):
-        curtain(cloth, 5.46, y, True)
+    curtain(cloth, 4.9, 5.45, False, jamb=(5.735, 5.8))
+    curtain(cloth, 5.46, -1.51, True, jamb=(5.74, -1.5))
+    curtain(cloth, 5.46, 4.9, True, jamb=(5.8, 5.735))
 
 
-def curtain(cloth, x, y, side, *, behind_desk=False):
+def curtain(cloth, x, y, side, *, jamb, behind_desk=False):
+    def at(u, v, z):
+        return (x + v, y + u, z) if side else (x + u, y + v, z)
+
     obstacle(x, y, 0.3 if side else 0.76, 0.76 if side else 0.3)
     points, faces = cloth
     bm = mesh(curtain_cloth)
@@ -287,14 +309,30 @@ def curtain(cloth, x, y, side, *, behind_desk=False):
         if behind_desk and z < TIE_BOTTOM:
             t = min(1, (TIE_BOTTOM - z) / (TIE_BOTTOM - 1.1))
             v += (desk_y + 0.52 - y - v) * t * t * (3 - 2 * t)
-        point = (x + v, y + u, z) if side else (x + u, y + v, z)
-        verts.append(bm.verts.new(point))
+        verts.append(bm.verts.new(at(u, v, z)))
     for indices in faces:
         face = bm.faces.new([verts[i] for i in indices])
         if side:
             face.normal_flip()
         face.smooth = True
-    torus(brass, (x, y, TIE_HEIGHT), 0.156, TIE_TUBE)
+
+    top = max(z for _, _, z in points)
+    edge = sorted((u, v) for u, v, z in points if z == top)
+    rod = top + 0.078
+    shaft(bronze, at(-0.515, 0, rod), at(0.515, 0, rod), 0.018)
+    first_jamb = EAST_JAMBS[0] - y if side else NORTH_JAMBS[0] - x
+    for u in (max(-0.4, first_jamb), 0.4):
+        shaft(bronze, at(u, 0, rod), at(u, 0.28, rod), 0.013)
+    for (a, va), (b, vb) in pairwise(edge):
+        if (va < 0) != (vb < 0):
+            u = a + (b - a) * va / (va - vb)
+            shaft(brass, at(u, 0, top - 0.009), at(u, 0, rod), 0.009, 10)
+
+    radius = TIE_HALF_WIDTH + 0.0006 + TIE_TUBE
+    center = Vector((x, y, TIE_HEIGHT))
+    mount = Vector((*jamb, TIE_HEIGHT))
+    torus(brass, center, radius, TIE_TUBE)
+    shaft(bronze, center + (mount - center).normalized() * radius, mount, 0.016)
 
 
 def chandelier():
@@ -441,10 +479,10 @@ def monitor():
     bm.faces.new(prev[::-1])
 
 
-def place_prop(build, position, degrees):
+def place_prop(build, position, degrees, *, scale=1):
     existing = {v for bm in geometry.values() for v in bm.verts}
     build()
-    transform = Matrix.Translation(position) @ Matrix.Rotation(radians(degrees), 4, "Z")
+    transform = Matrix.Translation(position) @ Matrix.Rotation(radians(degrees), 4, "Z") @ Matrix.Scale(scale, 4)
     for bm in geometry.values():
         verts = [v for v in bm.verts if v not in existing]
         if verts:
@@ -459,10 +497,10 @@ def keyboard():
         [2.25] + [1] * 10 + [2.75],
         [1.25] * 3 + [6.25] + [1.25] * 4,
     )
-    pitch = 0.036
-    case = ((0.004, 0.947), (0, 0.943), (0, 0.929), (0.003, 0.925))
-    rounded_plate(black, 0, 0, 15 * pitch + 0.026, 5 * pitch + 0.026, case)
-    keycap = ((0.006, 0.963), (0.004, 0.961), (0.0015, 0.946))
+    pitch = 0.01905
+    case = ((0.003, 0.944), (0, 0.941), (0, 0.929), (0.003, 0.925))
+    rounded_plate(black, 0, 0, 15 * pitch + 0.008, 5 * pitch + 0.008, case, radius=0.005)
+    keycap = ((0.003, 0.957), (0.002, 0.956), (0.0008, 0.943))
     for row, widths in enumerate(ansi_60_rows):
         y = (2 - row) * pitch
         left = -7.5 * pitch
@@ -475,14 +513,15 @@ def keyboard():
 
 
 def mouse():
-    rounded_plate(black, 0, 0, 0.094, 0.160, ((0, 0.941), (0.003, 0.925)), radius=0.043)
+    rounded_plate(black, 0, 0, 0.06, 0.104, ((0, 0.934), (0.002, 0.925)), radius=0.027)
     bm = mesh(paper)
     prev = None
     for w, d, offset, z in (
-        (0.032, 0.048, -0.022, 0.988),
-        (0.072, 0.104, -0.017, 0.980),
-        (0.096, 0.146, -0.007, 0.963),
-        (0.100, 0.168, 0, 0.940),
+        (0.02, 0.032, -0.014, 0.966),
+        (0.046, 0.068, -0.011, 0.961),
+        (0.061, 0.095, -0.005, 0.95),
+        (0.064, 0.11, 0, 0.936),
+        (0.058, 0.102, 0, 0.934),
     ):
         outline = rounded_rect(w, d, w * 0.46, 5)
         ring = [bm.verts.new((dx, offset + dy, z)) for dx, dy in outline]
@@ -491,9 +530,9 @@ def mouse():
         else:
             join_rings(bm, prev, ring, smooth=True)
         prev = ring
-    shaft(black, (0, 0.035, 0.980), (0, 0.066, 0.963), 0.0016, 8)
-    shaft(black, (0, 0.066, 0.963), (0, 0.084, 0.940), 0.0016, 8)
-    shaft(black, (-0.006, 0.028, 0.977), (0.006, 0.028, 0.977), 0.015)
+    shaft(black, (0, 0.023, 0.961), (0, 0.0425, 0.95), 0.001, 8)
+    shaft(black, (0, 0.0425, 0.95), (0, 0.055, 0.936), 0.001, 8)
+    shaft(black, (-0.004, 0.018, 0.959), (0.004, 0.018, 0.959), 0.01)
 
 
 def workstation():
@@ -529,24 +568,27 @@ def workstation():
             block(brass, (x, desk_y - 0.44, z + 0.035), (0.31, 0.052, 0.018))
 
     monitor()
-    place_prop(keyboard, (-2.035, desk_y - 0.30, 0), -5)
-    place_prop(mouse, (-1.60, desk_y - 0.25, 0), 12)
+    place_prop(keyboard, (-2.035, desk_y - 0.35, 0), -5)
+    place_prop(mouse, (-1.79, desk_y - 0.33, 0), 12)
     light((-2, desk_y - 0.04, 1.48), (-2, desk_y - 0.52, 0.87), 18, (0.26, 0.59, 1), 0.9)
 
-    post(black, -2, 3.7, 0.03, 0.44, 0.05)
-    footrest = Vector((-2, 3.7, 0.282))
+    stool_y = desk_y - 0.79
+    post(black, -2, stool_y, 0.03, 0.43, 0.05)
+    post(steel, -2, stool_y, 0.46, 0.15, 0.032)
+    footrest = Vector((-2, stool_y, 0.282))
     ring_radius = 0.22
-    post(bronze, -2, 3.7, 0.26, 0.044, 0.066, 24)
+    post(bronze, -2, stool_y, 0.26, 0.044, 0.066, 24)
     torus(brass, footrest, ring_radius, 0.015)
     for i in range(5):
         a = i * pi * 0.4
         radial = Vector((cos(a), sin(a), 0))
         shaft(brass, footrest + radial * 0.055, footrest + radial * ring_radius, 0.01)
         x, y, _ = footrest + radial * 0.31
-        shaft(steel, (-2, 3.7, 0.15), (x, y, 0.07), 0.026)
+        shaft(steel, (-2, stool_y, 0.15), (x, y, 0.07), 0.026)
         post(rubber, x, y, 0, 0.08, 0.047)
-    post(clay, -2, 3.7, 0.46, 0.103, 0.342, 48)
-    obstacle(-2, 3.7, 0.64, 0.64)
+    post(black, -2, stool_y, 0.61, 0.018, 0.145, 32)
+    post(clay, -2, stool_y, 0.628, 0.062, 0.205, 48)
+    obstacle(-2, stool_y, 0.72, 0.72)
 
 
 def telescope():
@@ -603,6 +645,9 @@ def telescope():
     turn(black, [(0.806, 0.135), (0.602, 0.135), (0.602, 0.117), (0.593, 0.113)])
     turn(glass, [(0.592, 0.115), (0.599, 0.09), (0.604, 0.06), (0.607, 0.025)])
     shaft(glass, at(0.59), at(0.607), 0.025, 36)
+    turn(rubber, [(0.795, 0.151), (0.795, 0.156), (0.814, 0.156), (0.818, 0.152),
+                  (0.818, 0.139), (0.815, 0.136)])
+    shaft(rubber, at(0.809), at(0.815), 0.14, 36)
     for s in (-0.497, 0.46):
         turn(brass, [(s, 0.12), (s + 0.002, 0.123), (s + 0.01, 0.123), (s + 0.012, 0.12)])
 
@@ -686,6 +731,8 @@ def telescope():
         shaft(brass, end - stem * 0.004, end + stem * 0.006, 0.026)
 
     tray = floor + vertical * 0.69
+    underside = tray - vertical * 0.026
+    brace = underside - vertical * 0.0125
     for i in range(3):
         a = pi / 6 + i * 2 * pi / 3
         radial = Vector((cos(a), sin(a), 0))
@@ -709,8 +756,9 @@ def telescope():
         shaft(bronze, foot, hinge.lerp(foot, 0.914), 0.044, 16, 0.049)
         shaft(brass, hinge.lerp(foot, 0.917), hinge.lerp(foot, 0.932), 0.051, 16)
         shaft(rubber, foot - vertical * 0.064, foot + vertical * 0.013, 0.058, 20, 0.049)
-        rail(bronze, tray + radial * 0.136, hinge.lerp(foot, 0.49), tangent, 0.038, 0.025)
-    shaft(walnut, tray - vertical * 0.026, tray, 0.244, 36)
+        joint = hinge.lerp(foot, (hinge.z - brace.z) / (hinge.z - foot.z))
+        rail(bronze, brace + radial * 0.136, joint, tangent, 0.038, 0.025)
+    shaft(walnut, underside, tray, 0.244, 36)
     shaft(black, tray, tray + vertical * 0.006, 0.234, 36)
     torus(brass, tray + vertical * 0.004, 0.24, 0.01)
     for i, length in enumerate((0.097, 0.131, 0.112)):
@@ -719,7 +767,7 @@ def telescope():
         ocular(base + vertical * 0.02, vertical, length)
 
 
-def plant(x, y, z, scale=1, pot=clay):
+def plant(x, y, z, scale=1, pot=clay, angle=0):
     """Folded leaves with different heights on the inner and outer whorls."""
     s = scale
     shaft(pot, (x, y, z), (x, y, z + 0.49 * s), 0.21 * s, 28, 0.29 * s)
@@ -727,7 +775,7 @@ def plant(x, y, z, scale=1, pot=clay):
     post(rubber, x, y, z + 0.52 * s, 0.012 * s, 0.27 * s, 28)
     post(brass, x, y, z + 0.41 * s, 0.02 * s, 0.286 * s, 28)
     for i in range(17 if s > 0.55 else 11):
-        a = i * 2.4
+        a = angle + i * 2.4
         side = Vector((-sin(a), cos(a), 0))
         out = Vector((cos(a), sin(a), 0))
         up = Vector((0, 0, 1))
@@ -769,12 +817,13 @@ def books(x, y, z, count, angle=0):
 
 
 def mug(x, y, z):
-    post(bronze, x, y, z, 0.01, 0.117, 24)
+    post(bronze, x, y, z, 0.005, 0.055, 32)
+    coffee_radius = 0.0365
     # Revolve the wall up, over the lip and down to the coffee, about 70% up the cup.
     bm = mesh(linen)
     rings = [
         [bm.verts.new((x + r * cos(i * tau / 28), y + r * sin(i * tau / 28), z + h)) for i in range(28)]
-        for r, h in ((0.062, 0.01), (0.078, 0.162), (0.068, 0.162), (0.0636, 0.12))
+        for r, h in ((0.036, 0.005), (0.045, 0.095), (0.039, 0.095), (coffee_radius, 0.07))
     ]
     for a, b in pairwise(rings):
         for i in range(28):
@@ -782,10 +831,10 @@ def mug(x, y, z):
     bm.faces.new(rings[0][::-1])
     bm.faces.new(rings[-1])
     # The handle's open ends sink into the wall, clear of the cup's interior.
-    torus(linen, (x + 0.079, y, z + 0.095), 0.044, 0.012, True, 16, arc=(-2.2, 1.75))
-    torus(linen, (x, y, z + 0.162), 0.073, 0.006, count=28)
-    post(walnut, x, y, z + 0.12, 0.001, 0.063, 28)
-    steam.extend((x, z + 0.121, -y, 0.063))
+    torus(linen, (x + 0.046, y, z + 0.055), 0.026, 0.007, True, 16, arc=(-2.2, 1.75))
+    torus(linen, (x, y, z + 0.095), 0.042, 0.0035, count=28)
+    post(walnut, x, y, z + 0.07, 0.001, coffee_radius, 28)
+    steam.extend((x, z + 0.071, -y, coffee_radius))
 
 
 def shade(x, y, z, r):
@@ -920,7 +969,7 @@ def library():
         for level in range(3):
             z = 1.798 + level * 0.59
             if (level + bay) % 4 == 2:
-                plant(-5.46, y + 0.5, z, 0.32, linen)
+                plant(-5.4, y + 0.5, z, 0.32, linen)
                 books(-5.48, y + 1.02, z, 5, pi / 2)
             elif (level + bay) % 4 == 0:
                 for offset in (0.42, 1.06):
@@ -1004,25 +1053,32 @@ def slr_camera():
     globe(silver, (-0.016, -0.1435, 0.071), 1, 6, 12, glint)
     shaft(persimmon, (-0.066, -0.042, 0.093), (-0.066, -0.047, 0.093), 0.006)
 
-    post(rubber, 0.165, -0.057, 0, 0.012, 0.055, 32)
-    torus(black, (0.165, -0.057, 0.012), 0.048, 0.002, count=32)
+    post(rubber, 0.18, -0.057, 0, 0.012, 0.055, 32)
+    torus(black, (0.18, -0.057, 0.012), 0.048, 0.002, count=32)
     for side in (-1, 1):
-        block(black, (0.165 + side * 0.026, -0.057, 0.013), (0.019, 0.052, 0.005), 0.002)
+        block(black, (0.18 + side * 0.026, -0.057, 0.013), (0.019, 0.052, 0.005), 0.002)
 
 
 def desk_details():
+    block(walnut, (-4.41, 5.886, 3.39), (1.43, 0.048, 0.12))
     slab(walnut, -4.41, 5.8, 2.53, 1.81, 0.127, 2.21)
     slab(oak, -4.41, 5.723, 2.53, 1.74, 0.045, 2.14)
-    panel(relief, (-5.225, 5.69, 1.52), (1.63, 0, 0), (0, 0, 2.016), (1280.5, 544.5, 751, 927))
+    mounted_print(
+        relief, (-5.225, 5.69, 1.52), (1.63, 0, 0), (0, 0, 2.016), (1280.5, 544.5, 751, 927), 0.0105
+    )
     shaft(brass, (-5.04, 5.42, 3.73), (-3.78, 5.42, 3.73), 0.047)
     for x in (-4.79, -4.03):
         shaft(brass, (x, 5.42, 3.73), (x, 5.91, 3.73), 0.018)
     light((-4.41, 5.32, 3.68), (-4.41, 5.69, 2.4), 30, honey, 1.22, 0.12)
     plant(-4.53, desk_y + 0.07, 0.925, 0.55)
     shade(-3.07, desk_y + 0.03, 0.925, 0.188)
-    for x, y, s, pot in ((-5.2, -4.46, 1.3, clay), (4.01, 5.11, 0.94, green), (1.33, 5.04, 1.02, clay)):
+    for x, y, s, pot, angle in (
+        (-4.9, -4.46, 1.3, clay, 0),
+        (4.01, 5.11, 0.94, green, 0),
+        (1.53, 4.82, 1.02, clay, radians(-14)),
+    ):
         obstacle(x, y, 0.76 * s, 0.76 * s)
-        plant(x, y, 0, s, pot)
+        plant(x, y, 0, s, pot, angle)
 
 
 def cushion(mat, center, size, angle=(0, 0, 0), *, seat_top=False):
@@ -1058,30 +1114,30 @@ def cushion(mat, center, size, angle=(0, 0, 0), *, seat_top=False):
 
 
 def seat(y, count):
-    pitch, arm = 0.89, 0.18
+    pitch, arm = 0.712, 0.144
     x, w = 5.03, pitch * count
     width = w + 2 * arm
-    obstacle(x, y, 1.16, width)
-    slab(walnut, x, y, 0.25, 1.07, width, 0.14)
-    slab(teak, x + 0.45, y, 0.6825, 0.14, width, 0.725)
+    obstacle(x, y, 0.96, width)
+    slab(walnut, x, y, 0.2, 0.856, width, 0.112)
+    slab(teak, x + 0.36, y, 0.546, 0.112, width, 0.58)
     for side in (-1, 1):
         end = y + side * (w + arm) / 2
-        for dx in (-0.4, 0.4):
-            post(bronze, x + dx, end, 0, 0.18, 0.043)
+        for dx in (-0.32, 0.32):
+            post(bronze, x + dx, end, 0, 0.144, 0.034)
         # Fit the side panel between the uprights and put a separate pad on the rail.
-        slab(walnut, x - 0.47, end, 0.4675, 0.1, arm, 0.295)
-        cushion(velvet, (x - 0.02, end, 0.4675), (0.8, arm, 0.295))
-        slab(teak, x - 0.10, end, 0.67, 0.96, arm, 0.11)
-        cushion(velvet, (x - 0.075, end, 0.76), (0.88, 0.16, 0.07))
+        slab(walnut, x - 0.376, end, 0.374, 0.08, arm, 0.236)
+        cushion(velvet, (x - 0.016, end, 0.374), (0.64, arm, 0.236))
+        slab(teak, x - 0.08, end, 0.536, 0.768, arm, 0.088)
+        cushion(velvet, (x - 0.06, end, 0.608), (0.704, 0.128, 0.056))
     for i in range(count):
         pos = y - w / 2 + (i + 0.5) * pitch
-        cushion(velvet, (x - 0.109, pos, 0.445), (0.978, pitch, 0.25), seat_top=True)
-        cushion(velvet, (x + 0.221, pos, 0.932), (0.28, pitch, 0.72), (0, 0.15, 0))
+        cushion(velvet, (x - 0.087, pos, 0.356), (0.782, pitch, 0.2), seat_top=True)
+        cushion(velvet, (x + 0.177, pos, 0.746), (0.224, pitch, 0.576), (0, 0.15, 0))
     # The end pillows lean against the backs. The lumbar pillow rests against the russet one.
-    cushion(gold, (x - 0.103, y + w / 2 - 0.283, 0.848), (0.26, 0.53, 0.52), (0.075, 0.29, -0.14))
+    cushion(gold, (x - 0.082, y + w / 2 - 0.227, 0.679), (0.208, 0.424, 0.416), (0.075, 0.29, -0.14))
     if count > 1:
-        cushion(rust, (x - 0.1, y - w / 2 + 0.325, 0.879), (0.24, 0.62, 0.59), (-0.065, 0.32, 0.12))
-        cushion(linen, (x - 0.338, y - w / 2 + 0.79, 0.755), (0.22, 0.55, 0.35), (0, 0.28, -0.27))
+        cushion(rust, (x - 0.08, y - w / 2 + 0.26, 0.703), (0.192, 0.496, 0.472), (-0.065, 0.32, 0.12))
+        cushion(linen, (x - 0.27, y - w / 2 + 0.632, 0.604), (0.176, 0.44, 0.28), (0, 0.28, -0.27))
 
 
 def turned_profile(mat, x, y, profile, sides):
@@ -1182,10 +1238,12 @@ def lounge():
     obstacle(4.97, -1.11, 0.62, 0.62)
     for i in range(3):
         y = -2.48 - i * 1.21
+        block(walnut, (5.892, y, 2.72), (0.036, 0.91, 0.1))
         slab(walnut, 5.786, y, 2.39, 0.18, 1.161, 1.03)
         slab(teak, 5.689, y, 2.39, 0.03, 1.12, 0.989)
-        panel(
-            canvas, (5.668, y + 0.535, 1.924), (0, -1.07, 0), (0, 0, 0.932), (10 + 640 * i, 1498, 620, 540)
+        mounted_print(
+            canvas, (5.668, y + 0.535, 1.924), (0, -1.07, 0), (0, 0, 0.932),
+            (10 + 640 * i, 1498, 620, 540), 0.006
         )
         shaft(bronze, (5.765, y, 4.2), (5.792, y, 4.2), 0.066, 24)
         shaft(brass, (5.51, y, 4.2), (5.775, y, 4.2), 0.019)
@@ -1203,7 +1261,7 @@ def lounge():
         post(bronze, x, y, 0.47, 0.052, 0.493, 36)
         post(teak, x, y, 0.518, 0.061, 0.5, 48)
     x, y = coffee_table
-    mug(x - 0.13, y - 0.138, 0.58)
+    mug(x - 0.13, y - 0.138, 0.579)
 
 
 def door_pull(x, face):
@@ -1388,7 +1446,7 @@ def entrance():
         for mount in (x - 0.1, x + 0.1):
             shaft(bronze, (mount, face, z), (mount, grip, z), 0.012, 10)
         shaft(brass, (x - 0.13, grip, z), (x + 0.13, grip, z), 0.016, 10)
-    plant(4.09, y, 0.981, 0.446, linen)
+    plant(4.09, y, 0.9785, 0.446, linen, radians(108))
     post(bronze, x, y, 0.978, 0.064, 0.232, 24)
     post(brass, x, y, 1.04, 0.204, 0.049)
     center = Vector((x, y, 1.645))
@@ -1396,6 +1454,7 @@ def entrance():
     torus(brass, center, 0.43, 0.027, True, 52)
     torus(bronze, center, 0.38, 0.022, count=48)
     for j in (-1, 1):
+        shaft(brass, (x + j * 0.31, y, center.z), (x + j * 0.43, y, center.z), 0.009)
 
         def point(a, slope=j):
             return center + Vector((0.31 * cos(a), 0.21 * sin(a), slope * 0.26 * sin(a)))
@@ -1405,8 +1464,8 @@ def entrance():
         for i in range(32):
             shaft(brass, point(i * pi / 16), point((i + 1) * pi / 16), 0.012, 6)
     light((3.4, -5.05, 3.83), center, 58, amber, 0.6)
-    letters("RYAN BROWN", (-3.7, -5.886, 2.38), 0.28, paper, pi)
-    letters("ZERNIKE PRECISION OPTICS", (-3.7, -5.886, 2.12), 0.117, paper, pi)
+    letters("RYAN BROWN", (-3.7, -5.908, 2.38), 0.28, paper, pi)
+    letters("ZERNIKE PRECISION OPTICS", (-3.7, -5.908, 2.12), 0.117, paper, pi)
     light((-3.74, -5.13, 3.55), (-3.74, -5.91, 2.27), 34, amber, 2.1, 0.32)
 
 
@@ -1708,8 +1767,8 @@ desk_details()
 library()
 lounge()
 entrance()
-place_prop(slr_camera, (-4.02, desk_y - 0.25, 0.925), 46)
-place_prop(go_board, (3.736, -3.635, 0.579), -72)
+place_prop(slr_camera, (-4.02, desk_y - 0.25, 0.925), 46, scale=0.62)
+place_prop(go_board, (3.736, -3.635, 0.579), -72, scale=0.62)
 place_prop(poppies, (4.756, 1.635, 0.579), -65)
 place_prop(radio, (2.76, -5.406, 0.9785), 176)
 bake()

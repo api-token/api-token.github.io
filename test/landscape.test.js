@@ -67,6 +67,27 @@ test('house windows enable the exterior only while supplied and in view', async 
   assert.equal(requests.length, count);
 });
 
+test('glazing spans the lab and house windows and leaves the porch open', async () => {
+  const { scene, camera, update, ready } = fixture();
+  const side = new Box3(new Vector3(-19.325, 0.31, 6.38), new Vector3(-19.075, 3.04, 6.685));
+  const porch = new Box3(new Vector3(-21.2, 0, 6.1), new Vector3(-19.2, 3.54, 10.1));
+  camera.position.set(-17, 1.73, 7.47);
+  camera.lookAt(-21, 1.73, 7.47);
+  update(camera, [side, porch]);
+  await ready;
+  scene.updateMatrixWorld();
+  const panes = scene.getObjectsByProperty('name', 'Window glass');
+  const ray = new Raycaster();
+  function hits(x, z, dx, dz) {
+    ray.set(new Vector3(x, 1.73, z), new Vector3(dx, 0, dz));
+    return ray.intersectObjects(panes).map(hit => hit.distance);
+  }
+  assert.deepEqual(hits(1, 0, 0, -1).map(d => d.toFixed(2)), ['5.85']);
+  assert.deepEqual(hits(0, -1, 1, 0).map(d => d.toFixed(2)), ['5.85']);
+  assert.deepEqual(hits(-17, 6.5, -1, 0).map(d => d.toFixed(2)), ['2.20']);
+  assert.deepEqual(hits(-17, 7.47, -1, 0), []);
+});
+
 const { scene, camera, update, ready } = fixture();
 camera.position.set(-1.54, 1.73, 4.81);
 camera.lookAt(0, 1.49, 0);

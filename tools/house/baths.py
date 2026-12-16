@@ -50,11 +50,13 @@ def lozenge(mat, x, z, y, r):
     panel(mat, (x, z, y - r), (r, 0, r), (-r, 0, r))
 
 
-def cupboard(x, z, y, w, h, hand=0):
+def cupboard(x, z, y, w, h, hand=0, *, upper=False):
     """Frame, field and brass pull. z is the carcass face."""
     block(walnut, (x, z + 0.012, y), (w - 0.009, 0.026, h - 0.01))
     block(cedar, (x, z + 0.026, y), (w - 0.096, 0.012, h - 0.087))
     knob = x + hand * (w / 2 - 0.074)
+    if upper:
+        y -= h / 2 - 0.074
     pin((knob, z + 0.031, y), (knob, z + 0.054, y), 0.01, 0.019)
     pin((knob, z + 0.053, y), (knob, z + 0.062, y), 0.02)
 
@@ -167,8 +169,19 @@ def tub(w, d, h):
     )
     turn(umber, 0, 0.055, [(0, 0), (0.604, 0), (0.625, 0.052), (0, 0.052)], 32, stretch=0.52)
     rod(brass, (0.4, 0.055, 0.153), (0.4, 0.055, 0.16), 0.043, 20, mode="Solid")
-    block(walnut, (0.1, -d / 2 + 0.058, h / 2), (0.49, 0.116, h))
-    tap(0.1, -d / 2 + 0.054, h, 0.31)
+    post = -d / 2 + 0.064
+    block(brass, (0.1, post, 0.037), (0.5, 0.124, 0.074), 0.006, mode="Solid")
+    block(walnut, (0.1, post, (h + 0.04) / 2), (0.478, 0.103, h - 0.104))
+    block(stone, (0.1, post, h - 0.017), (0.51, 0.128, 0.034), 0.006)
+    tap(0.1, post, h, 0.31)
+    rail = []
+    for angle in (-3 * pi / 8, -pi / 4):
+        x, z = (r - 0.043) * cos(angle), 0.055 + 0.52 * (r - 0.043) * sin(angle)
+        pin((x, z, h - 0.003), (x, z, h + 0.016), 0.022, 0.019)
+        rail.append((x, z, h + 0.23))
+        pin((x, z, h + 0.013), rail[-1], 0.017)
+        globe(brass, rail[-1], (0.018, 0.018, 0.018), mode="Solid")
+    pin(*rail, 0.017)
     for i in (-1, 0, 1):
         block(oak, (-0.52 + i * 0.082, 0.055, h + 0.013), (0.076, 0.99, 0.028))
     for z in (-0.39, 0.5):
@@ -466,50 +479,94 @@ def linen_press(w, d, h):
 
 
 def machine(x, front, dryer):
+    height, depth = (0.845, 0.661) if dryer else (0.848, 0.632)
+    latch_side = -1 if dryer else 1
     with at(x, front):
-        block(umber, (0, -0.34, 0.038), (0.642, 0.6, 0.076))
-        block(mist if dryer else chalk, (0, -0.369, 0.467), (0.695, 0.657, 0.816), 0.026)
-        # Recessed porthole, rubber gasket and smoked door glass.
-        for mat, r, z, depth in (
-            (stone, 0.255, -0.043, 0.022),
-            (chalk, 0.241, -0.022, 0.021),
-            (black, 0.203, -0.002, 0.012),
-            (smoke, 0.178, 0.008, 0.013),
-        ):
-            rod(mat, (0, z, 0.429), (0, z + depth, 0.429), r, 36, mode="Solid")
-        tube(
-            brass,
-            [(0.224 * cos(i * tau / 36), 0.001, 0.429 + 0.224 * sin(i * tau / 36)) for i in range(36)],
-            0.005,
-            6,
-            closed=True,
-            mode="Solid",
+        block(black, (0, -depth / 2, 0.03), (0.544, depth - 0.128, 0.06))
+        block(
+            mist if dryer else chalk,
+            (0, -(depth + 0.05) / 2, (height + 0.04) / 2),
+            (0.598, depth - 0.05, height - 0.04),
+            0.019,
         )
-        block(stone, (0.214, 0.008, 0.429), (0.03, 0.021, 0.105), 0.009)
-        block(stone, (0, -0.039, 0.777), (0.66, 0.019, 0.118), 0.009)
-        pin((0, -0.03, 0.78), (0, -0.001, 0.78), 0.046)
-        block(black, (0, 0, 0.805), (0.005, 0.003, 0.021))
-        block(black, (0.185, -0.028, 0.78), (0.194, 0.007, 0.071))
+        for mat, r, z, end in (
+            (stone, 0.247, -0.052, -0.04),
+            (chalk, 0.234, -0.041, -0.025),
+            (black, 0.198, -0.026, -0.02),
+            (smoke, 0.179, -0.021, -0.015),
+            (stone, 0.135, -0.016, -0.012),
+        ):
+            rod(mat, (0, z, 0.416), (0, end, 0.416), r, 36, mode="Solid")
+        rod(smoke, (0, -0.013, 0.428), (0, -0.01, 0.428), 0.12, 36, mode="Solid")
         for i in range(3):
-            block(celadon, (0.131 + 0.049 * i, -0.023, 0.78), (0.026, 0.004, 0.011))
+            c, s = cos(i * tau / 3 + pi / 6), sin(i * tau / 3 + pi / 6)
+            rod(
+                stone,
+                (0.14 * c, -0.015, 0.416 + 0.14 * s),
+                (0.17 * c, -0.015, 0.416 + 0.17 * s),
+                0.007,
+                8,
+                0.011,
+                mode="Solid",
+            )
+        for mat, radius, z, section in ((chalk, 0.214, -0.024, 0.02), (brass, 0.214, -0.006, 0.005)):
+            tube(
+                mat,
+                [(radius * cos(i * tau / 36), z, 0.416 + radius * sin(i * tau / 36)) for i in range(36)],
+                section,
+                8,
+                closed=True,
+                mode="Solid",
+            )
+        block(stone, (-latch_side * 0.242, -0.032, 0.416), (0.042, 0.039, 0.123), 0.009)
+        block(black, (latch_side * 0.216, -0.016, 0.416), (0.045, 0.028, 0.118), 0.011)
+        block(stone, (latch_side * 0.23, -0.011, 0.416), (0.019, 0.022, 0.098), 0.007)
+
+        block(stone, (0, -0.05, 0.762), (0.571, 0.019, 0.118), 0.009)
+        pin((0, -0.042, 0.762), (0, -0.012, 0.762), 0.046)
+        block(black, (0, -0.012, 0.787), (0.005, 0.003, 0.021))
+        block(black, (0.166, -0.04, 0.762), (0.19, 0.007, 0.071))
+        for mark in (0.178, 0.222):
+            block(celadon, (mark, -0.035, 0.762), (0.026, 0.004, 0.011))
         if dryer:
-            for i in range(6):
-                block(stone, (-0.17 + i * 0.066, -0.04, 0.14), (0.048, 0.006, 0.014))
+            block(mist, (-0.169, -0.041, 0.73), (0.164, 0.013, 0.014), 0.005)
+            rod(linen, (0.116, -0.037, 0.762), (0.116, -0.032, 0.762), 0.012)
+            for i in range(8):
+                c, s = cos(i * pi / 4), sin(i * pi / 4)
+                pin(
+                    (0.116 + 0.016 * c, -0.036, 0.762 + 0.016 * s),
+                    (0.116 + 0.025 * c, -0.036, 0.762 + 0.025 * s),
+                    0.002,
+                )
+            block(black, (0, -0.05, 0.114), (0.416, 0.01, 0.07))
+            for i in range(4):
+                block(stone, (0, -0.043, 0.09 + i * 0.016), (0.408, 0.008, 0.008))
         else:
-            block(mist, (-0.189, -0.028, 0.779), (0.21, 0.01, 0.077), 0.005)
-            block(stone, (-0.189, -0.022, 0.793), (0.162, 0.006, 0.012))
+            for y in (0.755, 0.77):
+                tube(mist, [(0.089 + i * 0.0045, -0.035, y + 0.005 * sin(i * pi / 3)) for i in range(13)], 0.003)
+            block(mist, (-0.168, -0.04, 0.762), (0.194, 0.01, 0.077), 0.005)
+            block(stone, (-0.168, -0.034, 0.776), (0.151, 0.006, 0.012))
 
 
 def laundry(w, d, h):
-    back, front = -0.48, d / 2  # service chase behind appliances
-    for i in range(2):
-        machine(0.531 + 0.719 * i, front - 0.027, i == 1)
-    block(walnut, (w / 2 - 0.027, -0.024, 0.444), (0.054, d - 0.055, 0.888))
+    back, front = -0.48, d / 2
+    # Bosch WGA12400UC and WQB245B0UC, spec sheets p. 4, open under-counter
+    # minimum W/D/H 23⅞ × 28 × 34½ in.
+    slab = 0.058
+    opening = h - slab
+    for x, width in ((0.941, 0.05), (w / 2 - 0.027, 0.054)):
+        block(walnut, (x, -0.025, opening / 2), (width, d - 0.09, opening))
+    machine(0.596, front - 0.01, False)
+    machine(1.286, front - 0.01, True)
+    block(walnut, (0.206, 0.312, opening / 2), (0.14, 0.05, opening))
+    block(cedar, (0.206, 0.34, 0.491), (0.11, 0.012, 0.728))
+    for y in (0.156, 0.826):
+        pin((0.206, 0.345, y), (0.206, 0.35, y), 0.009)
     block(umber, (-0.747, -0.057, 0.065), (1.663, d - 0.18, 0.13))
     block(walnut, (-0.747, -0.035, 0.403), (1.766, d - 0.084, 0.598))
-    block(walnut, (-0.297, -0.035, 0.789), (0.866, d - 0.084, 0.174))
-    block(walnut, (-1.6, -0.035, 0.789), (0.06, d - 0.084, 0.174))
-    block(walnut, (-1.151, -0.277, 0.789), (0.838, 0.21, 0.174))
+    block(walnut, (-0.297, -0.035, 0.792), (0.866, d - 0.084, 0.18))
+    block(walnut, (-1.6, -0.035, 0.792), (0.06, d - 0.084, 0.18))
+    block(walnut, (-1.151, -0.277, 0.792), (0.838, 0.21, 0.18))
     for s in (-1, 1):
         cupboard(-1.151 + s * 0.219, front - 0.077, 0.394, 0.438, 0.521, -s)
     for i in range(3):
@@ -517,8 +574,8 @@ def laundry(w, d, h):
     # Farmhouse sink. The apron replaces the front edge of the slab.
     x = -1.151
     for a, b in ((-w / 2, x - 0.419), (x + 0.419, w / 2)):
-        block(plaster, ((a + b) / 2, (back + front) / 2, h - 0.032), (b - a, front - back, 0.064))
-    block(plaster, (x, (back - 0.172) / 2, h - 0.032), (0.838, -0.172 - back, 0.064))
+        block(plaster, ((a + b) / 2, (back + front) / 2, h - slab / 2), (b - a, front - back, slab))
+    block(plaster, (x, (back - 0.172) / 2, h - slab / 2), (0.838, -0.172 - back, slab))
     block(chalk, (x, 0.109, h - 0.218), (0.838, 0.562, 0.04))
     for s in (-1, 1):
         block(chalk, (x + s * 0.396, 0.109, h - 0.093), (0.046, 0.562 - 2 * 0.046, 0.21))
@@ -526,28 +583,29 @@ def laundry(w, d, h):
         block(chalk, (x, z, h - 0.093), (0.838, 0.046, 0.21))
     rod(stone, (x, 0.07, h - 0.2), (x, 0.07, h - 0.194), 0.049, 18)
     tap(x, -0.269, h, 0.285)
-    block(celadon, (0, back + 0.023, h + 0.347), (w, 0.046, 0.694))
+    block(celadon, (0, back + 0.023, h + 0.28), (w, 0.046, 0.56))
     # Drying rail and a folded hand towel above the work surface.
     for x in (0.437, 1.43):
-        pin((x, back + 0.045, 1.477), (x, back + 0.132, 1.477), 0.017)
-    pin((0.416, back + 0.131, 1.477), (1.451, back + 0.131, 1.477), 0.014)
-    block(linen, (0.729, back + 0.13, 1.293), (0.306, 0.056, 0.411), 0.022)
-    for y in (1.136, 1.158):
+        pin((x, back + 0.045, 1.397), (x, back + 0.132, 1.397), 0.017)
+    pin((0.416, back + 0.131, 1.397), (1.451, back + 0.131, 1.397), 0.014)
+    block(linen, (0.729, back + 0.13, 1.213), (0.306, 0.056, 0.411), 0.022)
+    for y in (1.056, 1.078):
         block(pine, (0.729, back + 0.158, y), (0.288, 0.004, 0.009))
-    block(oak, (0, back + 0.173, 1.653), (w, 0.346, 0.049))
-    block(walnut, (0, back + 0.181, 2.553), (w, 0.362, 0.073))
+    block(oak, (0, back + 0.228, 1.524), (w, 0.456, 0.048))
+    block(walnut, (0, back + 0.236, 2.424), (w, 0.472, 0.072))
     for s in (-1, 1):
-        block(umber, (1.103 * s, back + 0.147, 2.097), (1.108, 0.294, 0.84))
+        block(umber, (1.103 * s, back + 0.202, 1.968), (1.108, 0.404, 0.84))
         for i in (-1, 1):
-            cupboard(1.103 * s + i * 0.273, back + 0.294, 2.097, 0.546, 0.833, -i)
-    block(pine, (0, back + 0.022, 2.097), (1.098, 0.044, 0.84))
-    block(oak, (0, back + 0.157, 2.083), (1.1, 0.314, 0.043))
+            cupboard(1.103 * s + i * 0.273, back + 0.404, 1.968, 0.546, 0.833, -i, upper=True)
+    block(pine, (0, back + 0.022, 1.968), (1.098, 0.044, 0.84))
+    block(oak, (0, back + 0.234, 1.954), (1.098, 0.38, 0.044))
     for s in (-1, 1):
-        towels(s * 0.236, back + 0.173, 2.105, 0.398)
-    for x, mat in ((-0.334, mist), (-0.131, linen), (0.072, mist)):
-        rod(mat, (x, back + 0.17, 1.678), (x, back + 0.17, 1.884), 0.084, 16)
-        rod(oak, (x, back + 0.17, 1.881), (x, back + 0.17, 1.91), 0.088, 16)
-    bottle(0.337, back + 0.16, 1.678, clay, 0.245)
+        towels(s * 0.236, back + 0.269, 1.976, 0.398)
+    towels(-0.29, back + 0.309, 1.548, 0.412)
+    for x, mat in ((0.044, mist), (0.247, linen)):
+        rod(mat, (x, back + 0.348, 1.548), (x, back + 0.348, 1.754), 0.084, 16)
+        rod(oak, (x, back + 0.348, 1.751), (x, back + 0.348, 1.78), 0.088, 16)
+    bottle(0.434, back + 0.38, 1.548, clay, 0.245)
     herb(-0.48, -0.134, h)
     bottle(-0.25, -0.155, h, pine, 0.245)
     bottle(-0.117, -0.115, h, celadon, 0.19)
@@ -581,6 +639,24 @@ def towel_rail(width, length, colors):
 
 
 def bath_details():
+    for room, x, z, sx, sz, angle in [
+        ("Powder", -6.59, 4.24, -9.15, 5.92, 180),
+        ("Laundry", -8.91, 2.68, -9.16, 1.28, 0),
+        ("Bath", -17.02, 2.32, -13.28, 4.427, 90),
+    ]:
+        with at(x, z, 3.64, name=room + " exhaust"):
+            block(chalk, (0, 0, -0.012), (0.336, 0.257, 0.026), 0.009)
+            block(stone, (0, 0, -0.025), (0.296, 0.218, 0.009))
+            for i in range(-4, 5):
+                block(mist, (0, i * 0.024, -0.032), (0.299, 0.014, 0.011), mode="Solid")
+        with at(sx, sz, 1.18, angle, room + " switch"):
+            block(brass, (0, 0.006, 0), (0.082, 0.014, 0.126), 0.005, mode="Solid")
+            block(chalk, (0, 0.018, -0.014), (0.042, 0.019, 0.059), 0.005)
+            for i in range(3):
+                a = i * tau / 3
+                tip = (0.014 * cos(a), 0.014, 0.035 + 0.014 * sin(a))
+                rod(stone, (0, 0.014, 0.035), tip, 0.002, 8, 0.005, mode="Solid")
+
     for x, z, y, angle, w, h, colors in [
         (-18.28, 5.92, 1.53, 180, 1.27, 0.72, (mist, chalk)),
         (-13.28, 2.49, 1.4, 90, 0.57, 0.432, (linen,)),

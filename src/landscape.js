@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { firVariants, plantFirs } from './firs.js';
 
 const lakeLevel = -3.2;
@@ -576,8 +576,8 @@ function createLandscape(sky, [bough, detail, grove, soil]) {
 // The lab's north and east windows are present even before the house loads.
 // Include the frames so even a sliver of glass keeps the landscape visible.
 const windows = [
-  new THREE.Box3(new THREE.Vector3(-3.1, 0.6, -6), new THREE.Vector3(6, 4, -5.7)),
-  new THREE.Box3(new THREE.Vector3(5.7, 0.6, -6), new THREE.Vector3(6, 4, 1.6)),
+  new THREE.Box3(new THREE.Vector3(-3, 0.6, -6), new THREE.Vector3(5.85, 4, -5.7)),
+  new THREE.Box3(new THREE.Vector3(5.7, 0.6, -5.85), new THREE.Vector3(6, 4, 1.5)),
 ];
 const frustum = new THREE.Frustum();
 const projection = new THREE.Matrix4();
@@ -591,11 +591,60 @@ function seesWindows(camera, houseWindows) {
   return windows.some(visible) || houseWindows.some(visible);
 }
 
+function windowGlass(openings, sky) {
+  const panes = [];
+  for (const box of openings) {
+    const { x, y, z } = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const porch = box.min.y === 0;
+    if (porch) continue;
+    const width = Math.max(size.x, size.z);
+    const fanlight = box.min.y === 4.23;
+    const pane = fanlight
+      ? new THREE.CircleGeometry(width / 2, 32, 0, PI)
+      : new THREE.PlaneGeometry(width, size.y);
+    if (size.x < size.z) pane.rotateY(PI / 2);
+    panes.push(pane.translate(x, fanlight ? box.min.y : y, z));
+  }
+  const glass = new THREE.Mesh(mergeGeometries(panes), new THREE.ShaderMaterial({
+    name: 'Landscape',
+    uniforms: { sky: { value: sky } },
+    side: THREE.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 viewRay;
+      varying vec3 paneNormal;
+      void main() {
+        viewRay = position - cameraPosition;
+        paneNormal = normal;
+        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+      }
+    `,
+    fragmentShader: `
+      #include <common>
+      uniform sampler2D sky;
+      varying vec3 viewRay;
+      varying vec3 paneNormal;
+      void main() {
+        vec3 ray = normalize(viewRay);
+        float grazing = 1. - abs(dot(ray, paneNormal));
+        vec3 glint = texture2D(sky, equirectUv(reflect(ray, paneNormal)), 4.).rgb;
+        gl_FragColor = vec4(glint + vec3(.12, .11, .10), .012 + .58 * pow(grazing, 4.));
+        #include <colorspace_fragment>
+      }
+    `,
+  }));
+  glass.name = 'Window glass';
+  return glass;
+}
+
 export function installLandscape(scene, sky, textures, invalidate) {
   const dome = createSky(sky);
   const outside = new THREE.Group();
   outside.renderOrder = 2;
-  outside.add(dome);
+  outside.add(dome, windowGlass(windows, sky));
+  let houseGlass;
   scene.add(outside);
 
   let started = false;
@@ -604,6 +653,11 @@ export function installLandscape(scene, sky, textures, invalidate) {
     outside.visible = seesWindows(camera, houseWindows);
     if (!outside.visible) return;
     dome.position.copy(camera.position);
+    if (!houseGlass && houseWindows.length) {
+      houseGlass = windowGlass(houseWindows, sky);
+      outside.add(houseGlass);
+    }
+    if (houseGlass) houseGlass.visible = houseWindows.length > 0;
     if (started) return landscape?.resetLakeVisibility();
     started = true;
     Promise.all([

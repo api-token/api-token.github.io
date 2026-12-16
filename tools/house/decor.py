@@ -12,6 +12,7 @@ from geometry import (
     finish,
     globe,
     mesh,
+    obstacle,
     panel,
     point,
     rod,
@@ -85,6 +86,9 @@ def rugs():
 
 def drape(side, width, top, bottom, mat):
     """Soft pleats open under the tieback and flare towards the hem."""
+    tieback_x = side * (width / 2 - 0.17)
+    fold_clearance = 0.105
+    obstacle(tieback_x, -fold_clearance, 0.4, 0.07)
     bm, index = mesh("Soft", mat)
     rows, folds = 21, 24
 
@@ -129,14 +133,21 @@ def drape(side, width, top, bottom, mat):
 def fabric():
     # Keep the lake and the arch unobstructed, drawing the curtains to the
     # piers. Only the outside edge of each great room bay needs a panel.
-    for x, z, angle, w, top, sill, mat, sides in [
-        (-19.2, -2.58, -90, 5.08, 3.2, 0.72, rust, [-1, 1]),
-        (-8.7, -6, 0, 3.88, 3.2, 0.81, rust, [-1, 1]),
-        (-9, 19.5, 180, 4.76, 3.26, 0.69, velvet, [-1, 1]),
-        (-3.945, 19.5, 180, 3.03, 3.69, 0.68, rust, [1]),
-        (3.945, 19.5, 180, 3.03, 3.69, 0.68, rust, [-1]),
+    for x, z, angle, w, top, sill, mat, sides, rollers in [
+        (-19.2, -2.58, -90, 5.08, 3.2, 0.72, rust, [-1, 1], 5),
+        (-8.7, -6, 0, 3.88, 3.2, 0.81, rust, [-1, 1], 3),
+        (-9, 19.5, 180, 4.76, 3.26, 0.69, velvet, [-1, 1], 0),
+        (-3.945, 19.5, 180, 3.03, 3.69, 0.68, rust, [1], 0),
+        (3.945, 19.5, 180, 3.03, 3.69, 0.68, rust, [-1], 0),
     ]:
         with at(x, z, 0, angle, f"Curtains {x:g}, {z:g}"):
+            if rollers:
+                block(walnut, (0, 0.172, 3.068), (w + 0.08, 0.076, 0.088))
+                pitch = w / rollers
+                for i in range(rollers):
+                    center = (i + 0.5) * pitch - w / 2
+                    block(linen, (center, 0.172, 2.936), (pitch - 0.022, 0.006, 0.176))
+                    block(cedar, (center, 0.172, 2.836), (pitch - 0.012, 0.022, 0.024))
             with at(z=0.28):
                 pin((-w / 2 - 0.13, 0, top + 0.025), (w / 2 + 0.13, 0, top + 0.025), 0.023)
                 for side in (-1, 1):
@@ -162,6 +173,17 @@ def fabric():
             for side in (-1, 1):
                 block(rust, (side * 0.586, 0.053, -0.218), (0.037, 0.009, 0.552))
             block(walnut, (0, 0.038, 0.06), (1.567, 0.117, 0.102))
+
+    with at(-19.0765, 3.6, 1.4995, -90, "Bath shade"):
+        for y in (0.018, 0.554):
+            block(cedar, (0, 0, y), (3.036, 0.04, 0.036))
+        for x in (-1.51, 0, 1.51):
+            block(walnut, (x, 0, 0.286), (0.016, 0.04, 0.5))
+        for x in (-0.755, 0.755):
+            block(chalk, (x, 0, 0.286), (1.494, 0.012, 0.5))
+            for i in range(1, 5):
+                for side in (-1, 1):
+                    block(linen, (x, side * 0.009, 0.036 + i * 0.1), (1.494, 0.006, 0.009))
 
 
 def decorate():
