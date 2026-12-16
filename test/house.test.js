@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { PerspectiveCamera, Raycaster, Vector3 } from 'three';
+import { Box3, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createHouse } from '../src/house.js';
@@ -532,6 +532,65 @@ test('an interrupted swing refreshes the step-clear prompt once while the walker
   face(0, 8.4, 0, 6);
   assert.ok(step());
   assert.equal(face(0, 8.4, 0, 6), 'Close lab doors');
+});
+
+test('both porch leaves clear the oak saddle even at the hinges', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  for (const name of ['NorthDoor', 'SouthDoor']) {
+    const leaf = house.getObjectByName(name);
+    const { x, z } = leaf.position;
+    const ray = new Raycaster(new Vector3(x, 0.1, z), new Vector3(0, -1, 0), 0, 0.12);
+    const [saddle] = ray.intersectObject(walls);
+    // Rotation about the vertical hinge preserves the lowest point for the entire swing.
+    assert.ok(new Box3().setFromObject(leaf, true).min.y > saddle.point.y, name);
+  }
+});
+
+test('the closed porch doors seal the meeting line from either side', () => {
+  house.updateMatrixWorld();
+  const leaves = ['NorthDoor', 'SouthDoor'].map((name) => house.getObjectByName(name));
+  for (const side of [-1, 1]) {
+    const ray = new Raycaster(new Vector3(), new Vector3(-side, 0, 0), 0, 0.4);
+    for (const y of [0.12, 1.73, 2.98]) {
+      ray.ray.origin.set(-19.2 + side * 0.2, y, 7.47);
+      assert.ok(ray.intersectObjects(leaves).length, 'daylight at ' + y);
+    }
+  }
+});
+
+test('the porch beams bear against the roof on all three sides', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  for (const [x, z, dx, dz] of [[-20.2, 6.6, 0, -1], [-20.2, 9.6, 0, 1], [-20.7, 8.1, -1, 0]]) {
+    const ray = new Raycaster(new Vector3(x, 3.42, z), new Vector3(dx, 0, dz), 0, 0.5);
+    assert.ok(ray.intersectObject(walls).length, 'air under the roof at ' + [x, z]);
+  }
+});
+
+test('the porch rail returns have full posts clear of the door casing', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  for (const side of [-1, 1]) {
+    const ray = new Raycaster(new Vector3(), new Vector3(0, 0, side), 0, 0.5);
+    for (const x of [-19.42, -19.53]) {
+      ray.ray.origin.set(x, 0.65, 8.1 + side * 1.5);
+      assert.ok(ray.intersectObject(walls).length, 'missing post at ' + [x, side]);
+    }
+  }
+});
+
+test('the porch steps descend to the island beyond the closed gate', () => {
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
+  let top = 0;
+  for (const x of [-21.4, -21.8, -22.3]) {
+    ray.ray.origin.set(x, 0.25, 7.47);
+    const [hit] = ray.intersectObject(walls);
+    assert.ok(hit && hit.point.y < top && top - hit.point.y < 0.2, 'missing step at ' + x);
+    top = hit.point.y;
+  }
 });
 
 test('the porch can be closed and reopened from the lookout without walking through the rails', async () => {
