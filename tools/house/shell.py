@@ -298,8 +298,10 @@ def approach():
     block(stone, (0, 0.18, -0.29), (1.34, 0.36, 0.22), 0.008, mode="Solid")
     block(oak, (0, 0.19, -0.164), (1.38, 0.38, 0.032), 0.006, mode="Solid")
     block(stone, (0, 0.83, -0.39), (1.38, 0.94, 0.206), 0.012, mode="Solid")
+    granite = finish("Granite", "56697a")
     for i in range(8):
-        block(stone, (0, 1.54 + i * 0.46, -0.47 - i * 0.085), (1.14, 0.444, 0.20), 0.008, mode="Solid")
+        slab = granite if i % 2 == 0 else stone
+        block(slab, (0, 1.54 + i * 0.46, -0.47 - i * 0.085), (1.14, 0.444, 0.20), 0.008, mode="Solid")
 
 
 wall_finishes = {
