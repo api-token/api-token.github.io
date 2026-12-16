@@ -232,6 +232,24 @@ test('the shower is walkable through the opening and bounded by the glass', asyn
   assert.ok(Math.abs(walk.floorHeight(-17.1, 1.9) - 0.072) < 0.001);
 });
 
+test('both laundry machines have leveling room and space for hoses behind them', () => {
+  house.updateMatrixWorld();
+  const ray = new Raycaster();
+  for (const x of [-8.396, -9.086]) {
+    ray.ray.origin.set(x, 0.8755, 3.1);
+    ray.ray.direction.set(0, 1, 0);
+    const slab = ray.intersectObject(house)[0].point.y;
+    ray.ray.direction.set(0, -1, 0);
+    const top = ray.intersectObject(house)[0].point.y;
+    assert.ok(top > 0.83 && slab - top >= 0.03, 'machine top and slab ' + [top, slab]);
+
+    ray.ray.origin.set(x, 0.5, 3.6);
+    ray.ray.direction.set(0, 0, -1);
+    const rear = ray.intersectObject(house)[0].point.z;
+    assert.ok(rear > 3.35 && rear < 3.5, 'machine rear at ' + rear);
+  }
+});
+
 test('the shower tray falls toward a recessed drain', () => {
   house.updateMatrixWorld();
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 0.18);
