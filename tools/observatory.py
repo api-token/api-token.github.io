@@ -1343,7 +1343,7 @@ def articulate_doors(room):
             # including the curved metalwork, but excluding the jambs and threshold.
             for v in fixed.verts:
                 x, y, z = v.co
-                v.select = 0 < side * x < 1.216 and -6.06 < y < -5.87 and 0.015 < z < 3.085
+                v.select = 0 < side * x < 1.22 and -6.06 < y < -5.87 and 0.015 < z < 3.085
             part = fixed.copy()
             bmesh.ops.delete(part, geom=[v for v in part.verts if not v.select], context="VERTS")
             bmesh.ops.delete(fixed, geom=[v for v in fixed.verts if v.select], context="VERTS")
@@ -1437,6 +1437,17 @@ def entrance():
             slab(walnut, x, face + 0.025, z, 0.866, 0.014, height - 0.07)
             slab(green, x, face + 0.038, z, 0.776, 0.012, height - 0.16)
         door_pull(s * 0.075, face)
+        for height in (0.28, 1.55, 2.82):
+            post(brass, s * 1.212, -6.05, height - 0.069, 0.138, 0.007)
+            block(bronze, (s * 1.172, -6.052, height), (0.08, 0.004, 0.084))
+        if s < 0:
+            # Follow the 2 mm bevel across the 60 mm stile. Only 0.3 mm stands proud.
+            bevel = 0.002 / 0.06
+            for depth, z, width, height in (
+                (0.035, 1.263, 0.04, 0.05), (0.035, 1.357, 0.04, 0.05),
+                (0.02, 1.31, 0.01, 0.044), (0.049, 1.31, 0.012, 0.044),
+            ):
+                block(brass, (-depth * bevel - 0.0007, -6.05 + depth, z), (0.002, width, height), angle=bevel)
         x = s * 1.976
         slab(walnut, x, -5.815, 2.11, 0.32, 0.19, 0.68)
         shaft(brass, (x, -5.725, 1.91), (x, -5.408, 1.91), 0.031)

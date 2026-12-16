@@ -176,17 +176,29 @@ def slider(kind, a, b, head):
     name = kind.title() + "Door"
     slides[name] = [x, z, x1, z1, round(ex - x, 4), round(ez - z, 4)]
     with at(mid, name=name):
-        block(walnut, (0, 0, head / 2), (width + 0.01, 0.04, head - 0.008), mode="Door")
+        hand = (width / 2 - 0.062) * -POCKETS[kind]
+        edge = width / 2 + 0.005
+        # Two finger cups share a thin back. The brass lips overhang the opening.
+        for low, high in [(0.004, 0.95), (1.15, head - 0.004)]:
+            block(walnut, (0, 0, (low + high) / 2), (2 * edge, 0.04, high - low), mode="Door")
+        for left, right in [(-edge, hand - 0.026), (hand + 0.026, edge)]:
+            block(walnut, ((left + right) / 2, 0, 1.05), (right - left, 0.04, 0.2), mode="Door")
+        block(umber, (hand, 0, 1.05), (0.052, 0.004, 0.2), mode="Door")
         for side in [-1, 1]:
             for height, length in [(0.49, 0.71), (1.72, 1.35)]:
                 for depth, trim, mat in [(0.023, 0.205, cedar), (0.026, 0.288, pine)]:
                     block(mat, (0, side * depth, height), (width - trim, 0.005, length - trim + 0.205), mode="Door")
             for x in [-0.19, 0, 0.19]:
                 block(honey, (x, 0.031 * side, 1.72), (0.024, 0.006, 1.27), mode="Door")
-            hand = (width / 2 - 0.062) * (-1 if dx > 0 else 1)
-            for mat, depth, w, h in [(brass, 0.024, 0.054, 0.265), (umber, 0.029, 0.041, 0.205)]:
-                block(mat, (hand, depth * side, 1.05), (w, 0.007, h), mode="Door")
-            rod(brass, (hand, 0.04 * side, 0.966), (hand, 0.04 * side, 1.134), 0.009, mode="Door")
+            for sign in (-1, 1):
+                block(brass, (hand + sign * 0.026, side * 0.023, 1.05), (0.012, 0.006, 0.19), 0.001, mode="Door")
+                block(brass, (hand, side * 0.023, 1.05 + sign * 0.107), (0.064, 0.006, 0.024), 0.002, mode="Door")
+            if kind in ("bath", "powder"):
+                rod(brass, (hand, side * 0.02, 1.22), (hand, side * 0.026, 1.22), 0.029, 20, mode="Door")
+                inside = side == (1 if kind == "bath" else -1)
+                depth = 0.016 if inside else 0.001
+                size = (0.044, depth, 0.012) if inside else (0.019, depth, 0.003)
+                block(black, (hand, side * (0.026 + depth / 2), 1.22), size, 0.002, mode="Door")
 
 
 def front_door(a, b, head):
@@ -212,6 +224,13 @@ def front_door(a, b, head):
             block(umber, (x, 0, bottom - 0.0025), (r - 0.004, 0.054, 0.005), mode="Door")
             if name == "NorthDoor":
                 block(walnut, (r, -0.046, y), (0.036, 0.018, top - bottom), mode="Door")
+                for sign in (-1, 1):
+                    block(brass, (r - 0.0015, 0, 1.31 + sign * 0.047), (0.001, 0.054, 0.05), mode="Door")
+                    block(brass, (r - 0.0015, sign * 0.018, 1.31), (0.001, 0.018, 0.044), mode="Door")
+            for height in (0.28, 1.52, 2.76):
+                rod(brass, (0, 0, height - 0.069), (0, 0, height + 0.069), 0.013, mode="Door")
+                block(brass, (-side * 0.04, -0.039, height), (0.076, 0.004, 0.084), mode="Door")
+                block(brass, (-side * 0.002, -0.024, height), (0.004, 0.03, 0.084), mode="Door")
             for face in [-1, 1]:
                 for y, h in [(0.51, 0.75), (1.85, 1.68), (2.81, 0.15)]:
                     block(oak, (x, face * 0.047, y), (0.51, 0.022, h), mode="Door")
