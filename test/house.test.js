@@ -630,6 +630,44 @@ test('flames animate in sight of the hearth and pause away from the great room',
   assert.equal(time.value, 0.04);
 });
 
+test('the hall clock runs from 10:08 only while in view', async () => {
+  const { face, enter, room, camera, walk, step } = fixture();
+  await enter();
+  const tick = (seconds) => walk.flicker(seconds, camera.position);
+  face(-11.4, 3.62, -11.4, 1.2);
+  assert.ok(tick(0), 'clock in view');
+  const hour = room.getObjectByName('ClockHour');
+  const minute = room.getObjectByName('ClockMinute');
+  const pendulum = room.getObjectByName('ClockPendulum');
+  function angle(part) {
+    const center = new Box3().setFromObject(part, true).getCenter(new Vector3()).sub(part.position);
+    return Math.atan2(center.x, center.y) * 180 / Math.PI;
+  }
+  assert.ok(Math.abs(angle(hour) + 56) < 0.5);
+  assert.ok(Math.abs(angle(minute) - 48) < 0.5);
+  tick(0.3);
+  const swing = () => new Box3().setFromObject(pendulum, true).getCenter(new Vector3()).x - pendulum.position.x;
+  assert.ok(swing() > 0.02 && swing() < 0.04);
+  tick(0.65);
+  assert.ok(swing() < -0.02 && swing() > -0.04);
+  for (const [x, z] of [[-11.4, 0.5], [-13.85, 4.12], [-8, 4.7], [-16, 9]]) {
+    face(x, z, -11.4, 1.45);
+    assert.ok(!tick(60), 'occluded at ' + [x, z]);
+  }
+  face(-11.4, 3.62, -11.4, 6);
+  assert.ok(!tick(60), 'turned away');
+  face(-11.4, 8, -11.4, 1.45);
+  assert.ok(tick(359.05), 'visible through hall opening');
+  assert.ok(Math.abs(angle(hour) + 53) < 0.5);
+  assert.ok(Math.abs(angle(minute) - 84) < 0.5);
+
+  assert.equal(face(-11.4, 3.62, -13.2, 3.62), 'Open bathroom');
+  await walk.toggle();
+  step();
+  face(-13.85, 4.12, -11.4, 1.45);
+  assert.ok(tick(0.1), 'visible through open bathroom door');
+});
+
 test('the bedrooms have separate controls and each pocket door works from inside its room', async () => {
   const { face, step, walk, enter } = fixture();
   await enter();
