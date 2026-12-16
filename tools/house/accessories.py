@@ -159,9 +159,10 @@ def orrery():
     """A brass orbital model for the atlas drawers."""
     turn(umber, 0, 0, [(0, 0), (0.218, 0), (0.206, 0.036), (0.166, 0.068), (0.153, 0.073), (0, 0.073)])
     pin((0, 0, 0.068), (0, 0, 0.31), 0.069, 0.03)
-    globe(honey, (0, 0, 0.38), (0.094,) * 3, 14, 8)
+    globe(honey, (0, 0, 0.365), (0.065,) * 3, 14, 8)
     for i, mat in enumerate([rust, linen, malachite, leather]):
-        r = 0.144 + i * 0.073
+        # Keep the outer planet's full sweep inside the star frame and chest edge.
+        r = 0.095 + i * 0.038
         a = 2.38 * i + 0.31
 
         def orbit(t):
@@ -169,7 +170,7 @@ def orrery():
 
         tube(brass, [orbit(j * tau / 32) for j in range(32)], 0.006, 5, mode="Solid", closed=True)
         pin((0, 0, 0.335), orbit(a), 0.009)
-        globe(mat, orbit(a), (0.027 + i * 0.007,) * 3, 10, 6)
+        globe(mat, orbit(a), (0.014 + i * 0.004,) * 3, 10, 6)
 
 
 def turntable():

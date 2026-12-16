@@ -73,14 +73,20 @@ def console(w, d, h, desk=False):
             block(umber, (x, z, 0.565), (0.09, 0.083, 0.033))
         block(cedar, (x, 0, 0.179), (0.053, d - 0.144, 0.065))
         block(cedar, (x, 0, top - 0.073), (0.058, d - 0.14, 0.146))
-    block(umber, (0, 0, top - 0.075), (w - 0.225, d - 0.244, 0.15))
-    count = 3 if w > 1 else 1
-    width = (w - 0.284) / count
-    for i in range(count):
-        leaf((i - (count - 1) / 2) * width, d / 2 - 0.123, top - 0.076, width, 0.153, cedar)
     if desk:
+        opening = 0.74
+        width = (w - 0.284 - opening) / 2
+        for s in (-1, 1):
+            x = s * (opening + width) / 2
+            block(umber, (x + s * 0.015, 0, top - 0.075), (width + 0.03, d - 0.244, 0.15))
+            leaf(x, d / 2 - 0.123, top - 0.076, width, 0.153, cedar)
         block(walnut, (0, -d / 2 + 0.092, 0.221), (w - 0.192, 0.042, 0.087))
     else:
+        block(umber, (0, 0, top - 0.075), (w - 0.225, d - 0.244, 0.15))
+        count = 3 if w > 1 else 1
+        width = (w - 0.284) / count
+        for i in range(count):
+            leaf((i - (count - 1) / 2) * width, d / 2 - 0.123, top - 0.076, width, 0.153, cedar)
         block(cedar, (0, 0, 0.207), (w - 0.162, d - 0.173, 0.035))
     block(oak, (0, 0, h - 0.048), (w - 0.044, d - 0.02, 0.017))
     block(walnut, (0, 0, h - 0.021), (w, d, 0.042))
