@@ -19,6 +19,7 @@ from geometry import (
     plaster,
     panel,
     point,
+    quad,
     reed,
     rod,
     stone,
@@ -138,6 +139,31 @@ def tap(x, z, y, reach=0.225):
         pin((0, reach, 0.177), (0, reach, 0.203), 0.018)
 
 
+def rim(mat, outer, inner):
+    for i in range(len(outer)):
+        quad(mat, (outer[i - 1], outer[i], inner[i], inner[i - 1]))
+
+
+def waste(x, z, y, radius, edge, fall, *, rectangular=False, n=32):
+    """Pitch the bowl floor from its perimeter to a flanged brass strainer."""
+    cx, cz, rx, rz = edge
+    outer, inner = [], []
+    for i in range(n):
+        u, v = cos(tau * i / n), -sin(tau * i / n)
+        scale = max(abs(u), abs(v)) if rectangular else 1
+        outer.append((cx + rx * u / scale, cz + rz * v / scale, y))
+        inner.append((x + radius * u, z + radius * v, y - fall))
+    rim(chalk, outer, inner)
+
+    lip = y - fall
+    throat = radius * 0.7
+    turn(brass, x, z, [(radius, lip), (throat, lip - 0.001), (throat, lip - 0.007)], n, mode="Solid")
+    rod(black, (x, z, lip - 0.008), (x, z, lip - 0.007), throat, n, mode="Solid")
+    for i in range(3):
+        dx, dz = throat * cos(i * pi / 3), throat * sin(i * pi / 3)
+        pin((x - dx, z - dz, lip - 0.004), (x + dx, z + dz, lip - 0.004), radius * 0.065)
+
+
 def tub(w, d, h):
     # One continuous shell, rolled over at the rim and down into the well.
     r = w / 2
@@ -162,13 +188,12 @@ def tub(w, d, h):
             (0.754, 0.214),
             (0.684, 0.17),
             (0.585, 0.154),
-            (0, 0.154),
         ],
         48,
         stretch=0.52,
     )
     turn(umber, 0, 0.055, [(0, 0), (0.604, 0), (0.625, 0.052), (0, 0.052)], 32, stretch=0.52)
-    rod(brass, (0.4, 0.055, 0.153), (0.4, 0.055, 0.16), 0.043, 20, mode="Solid")
+    waste(0.4, 0.055, 0.154, 0.043, (0, 0.055, 0.585, 0.585 * 0.52), 0.009, n=48)
     post = -d / 2 + 0.064
     block(brass, (0.1, post, 0.037), (0.5, 0.124, 0.074), 0.006, mode="Solid")
     block(walnut, (0.1, post, (h + 0.04) / 2), (0.478, 0.103, h - 0.104))
@@ -244,12 +269,11 @@ def vanity(w, d, h, double):
                 (0.222, h - 0.069),
                 (0.186, top + 0.051),
                 (0.14, top + 0.038),
-                (0, top + 0.038),
             ],
             32,
             stretch=0.702,
         )
-        rod(brass, (x, 0.055, top + 0.037), (x, 0.055, top + 0.043), 0.026, 16, mode="Solid")
+        waste(x, 0.055, top + 0.038, 0.026, (x, 0.055, 0.14, 0.14 * 0.702), 0.004)
         tap(x, -0.22, top)
         looking_glass(x, back)
     bank = (pitch - 0.848) / 2 - 0.035
@@ -573,15 +597,23 @@ def laundry(w, d, h):
         cupboard(-0.286, front - 0.077, 0.251 + i * 0.247, 0.823, 0.247)
     # Farmhouse sink. The apron replaces the front edge of the slab.
     x = -1.151
+    inset = w / 2 - 0.005
     for a, b in ((-w / 2, x - 0.419), (x + 0.419, w / 2)):
-        block(plaster, ((a + b) / 2, (back + front) / 2, h - slab / 2), (b - a, front - back, slab))
+        ends = [(a, front), (b, front), (b, back), (a, back)]
+        bottom = [(u, v, opening) for u, v in ends]
+        edge = [(u, v, h - 0.005) for u, v in ends]
+        top = [(max(-inset, min(u, inset)), min(v, front - 0.005), h) for u, v in ends]
+        quad(plaster, bottom[::-1])
+        rim(plaster, bottom, edge)
+        rim(plaster, edge, top)
+        quad(plaster, top)
     block(plaster, (x, (back - 0.172) / 2, h - slab / 2), (0.838, -0.172 - back, slab))
-    block(chalk, (x, 0.109, h - 0.218), (0.838, 0.562, 0.04))
+    block(chalk, (x, 0.109, h - 0.228), (0.838, 0.562, 0.02))
     for s in (-1, 1):
-        block(chalk, (x + s * 0.396, 0.109, h - 0.093), (0.046, 0.562 - 2 * 0.046, 0.21))
+        block(chalk, (x + s * 0.396, 0.109, h - 0.103), (0.046, 0.562 - 2 * 0.046, 0.23))
     for z in (-0.149, front - 0.023):
-        block(chalk, (x, z, h - 0.093), (0.838, 0.046, 0.21))
-    rod(stone, (x, 0.07, h - 0.2), (x, 0.07, h - 0.194), 0.049, 18)
+        block(chalk, (x, z, h - 0.103), (0.838, 0.046, 0.23))
+    waste(x, 0.07, h - 0.198, 0.049, (x, 0.109, 0.373, 0.235), 0.008, rectangular=True)
     tap(x, -0.269, h, 0.285)
     block(celadon, (0, back + 0.023, h + 0.28), (w, 0.046, 0.56))
     # Drying rail and a folded hand towel above the work surface.
