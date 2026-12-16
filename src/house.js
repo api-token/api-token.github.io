@@ -73,7 +73,7 @@ export function createHouse(room, load, invalidate) {
   room.add(interior);
   const windows = [];
   const mirrors = [];
-  let house, loading, failed, nearby, fire, showerTray;
+  let house, loading, failed, nearby, fire, clock, showerTray;
   const projected = new Vector3();
   const raycaster = new Raycaster();
   const candidates = [], leaves = [], hits = [];
@@ -90,6 +90,21 @@ export function createHouse(room, load, invalidate) {
         const sliders = model.children.filter((obj) => obj.userData.slide).map(pocketDoor);
         fire = lightHearth(model);
         bounds.push(...layout.obstacles);
+        const hour = model.getObjectByName('ClockHour');
+        if (hour) {
+          const { x, z } = hour.position;
+          clock = {
+            hour,
+            minute: model.getObjectByName('ClockMinute'),
+            pendulum: model.getObjectByName('ClockPendulum'),
+            dial: new Box3(new Vector3(-0.21, -0.5, -0.09), new Vector3(0.21, 0.21, 0.04)).translate(hour.position),
+            // The clock hangs above the console, inside its collision footprint.
+            console: bounds.findIndex((left, i) => i % 4 === 0 && x > left && x < bounds[i + 2] &&
+              z > bounds[i + 1] && z < bounds[i + 3]),
+            sliders,
+            seconds: 0,
+          };
+        }
         showerTray = layout.showerTray;
         for (let i = 0; i < layout.windows.length; i += 6) {
           windows.push(new Box3(
@@ -133,9 +148,10 @@ export function createHouse(room, load, invalidate) {
     return true;
   }
 
-  function behindWall(x, z, center) {
+  function behindWall(x, z, center, ignore) {
     const dx = center.x - x || 1e-9, dz = center.z - z || 1e-9;
     for (let i = 0; i < bounds.length; i += 4) {
+      if (i === ignore) continue;
       const x1 = (bounds[i] - x) / dx, x2 = (bounds[i + 2] - x) / dx;
       const z1 = (bounds[i + 1] - z) / dz, z2 = (bounds[i + 3] - z) / dz;
       if (Math.max(0, Math.min(x1, x2), Math.min(z1, z2)) < Math.min(1, Math.max(x1, x2), Math.max(z1, z2)))
@@ -250,6 +266,20 @@ export function createHouse(room, load, invalidate) {
     return start < end && !behindWall(x, z, projected.set(door.center.x, 0, (start + end) / 2));
   }
 
+  function seesClock(camera) {
+    const { x, z } = camera.position;
+    const center = clock.hour.position;
+    if (z <= center.z || !frustum.intersectsBox(clock.dial) || behindWall(x, z, center, clock.console)) return false;
+    leaves.length = 0;
+    for (const { leaves: [leaf] } of clock.sliders) {
+      leaf.updateWorldMatrix(true, true);
+      leaves.push(leaf);
+    }
+    raycaster.ray.origin.copy(camera.position);
+    raycaster.ray.lookAt(center);
+    return !firstLeaf(center.distanceTo(camera.position));
+  }
+
   function update(camera, button, hint) {
     const { x, z } = camera.position;
     const inLab = x > -6 && z < 6;
@@ -261,6 +291,7 @@ export function createHouse(room, load, invalidate) {
       if (showingHint && seesEntrance) hint.hidden = true;
       if (house) house.visible = !inLab || (entrance.progress > 0 && seesEntrance);
       interior.visible = inLab || (z >= 6 && seesEntrance);
+      if (clock) clock.visible = !inLab && seesClock(camera);
       for (const vanity of mirrors) vanity.mirror.visible = !inLab && seesVanity(vanity, x, z);
     }
     const facing = facingDoor(camera, inLab);
@@ -276,7 +307,14 @@ export function createHouse(room, load, invalidate) {
   }
 
   function flicker(dt, position) {
-    return house?.visible && fire?.(dt, frustum, position);
+    if (!house?.visible) return false;
+    const burning = fire?.(dt, frustum, position);
+    if (!clock?.visible) return burning;
+    clock.seconds += dt;
+    clock.minute.rotation.z = -clock.seconds * Math.PI / 1800;
+    clock.hour.rotation.z = clock.minute.rotation.z / 12;
+    clock.pendulum.rotation.z = 0.08 * Math.sin(clock.seconds * Math.sqrt(9.81 / 0.41));
+    return true;
   }
 
   return { toggle, tap, blocked, floorHeight, animate, update, flicker };
