@@ -86,7 +86,6 @@ def rugs():
 
 def drape(side, width, top, bottom, mat):
     """Soft pleats open under the tieback and flare towards the hem."""
-    # Allow the walker's 25 cm radius to overlap soft folds behind the chair.
     obstacle(side * (width / 2 - 0.17), -0.105, 0.4, 0.07)
     bm, index = mesh("Soft", mat)
     rows, folds = 21, 24
@@ -141,7 +140,6 @@ def fabric():
     ]:
         with at(x, z, 0, angle, f"Curtains {x:g}, {z:g}"):
             if rollers:
-                # Conceal one roller per pane behind a common pelmet.
                 block(walnut, (0, 0.172, 3.068), (w + 0.08, 0.076, 0.088))
                 pitch = w / rollers
                 for i in range(rollers):
@@ -174,7 +172,6 @@ def fabric():
                 block(rust, (side * 0.586, 0.053, -0.218), (0.037, 0.009, 0.552))
             block(walnut, (0, 0.038, 0.06), (1.567, 0.117, 0.102))
 
-    # Bottom-up screens on the bath sill, with guides on the jambs and mullion.
     with at(-19.0765, 3.6, 1.4995, -90, "Bath shade"):
         for y in (0.018, 0.554):
             block(cedar, (0, 0, y), (3.036, 0.04, 0.036))

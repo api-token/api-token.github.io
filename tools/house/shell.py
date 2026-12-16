@@ -144,12 +144,10 @@ def window(a, b, sill, head, side, *, east_bay=False, fanlight=False):
 def door_casing(a, b, height, side, lab=False):
     mid = (a + b) / 2
     w = b - a + 0.30
-    # Lap the lab's 70 mm lining with a 1 mm reveal for the swinging leaves.
     back = 0.068 if lab else 0.077
     reveal = 0.001 if lab else 0.0075
     if lab:
         height += reveal
-    # The walnut stands just proud of the rail ends.
     jamb_size = (DOOR_CASING - reveal, 0.135 - back, height)
     for edge, direction in ((a, -1), (b, 1)):
         center = edge + direction * (DOOR_CASING + reveal) / 2
@@ -211,7 +209,6 @@ def front_door(a, b, head):
             y = (top + bottom) / 2
             block(cherry, (x, 0, y), (r - 0.004, 0.074, top - bottom), mode="Door")
             block(umber, (x, 0, bottom - 0.0025), (r - 0.004, 0.054, 0.005), mode="Door")
-            # Both leaves swing inward together, so the meeting strip goes on the inside.
             if side < 0:
                 block(walnut, (r, -0.046, y), (0.036, 0.018, top - bottom), mode="Door")
             for face in [-1, 1]:
@@ -302,7 +299,6 @@ def approach():
     block(stone, (0, 0.18, -0.29), (1.34, 0.36, 0.22))
     block(oak, (0, 0.19, -0.164), (1.38, 0.38, 0.032))
     block(stone, (0, 0.83, -0.39), (1.38, 0.94, 0.206))
-    # The west bank falls about 85 mm per flagstone beyond the landing.
     for i in range(8):
         block(stone, (0, 1.54 + i * 0.46, -0.47 - i * 0.085), (1.14, 0.444, 0.20))
 
@@ -326,7 +322,6 @@ def trim(a, b, side, top, mat, base=True, crown=True, face=0.08, return_face=Non
         return
 
     def strip(m, y, d, h):
-        # Bed each strip 1 mm into the wall and butt it against its matching return.
         end = b if return_face is None else b - (return_face - 0.001 + d)
         block(m, ((a + end) / 2, side * (face - 0.001 + d / 2), y), (end - a, d, h))
 
@@ -432,7 +427,6 @@ def wall(axis, q, start, end, openings):
                         trim(edge, end_trim, s, high, mat, crown=False)
                     if high == top and not eave_wall and not lake_wall:
                         height = CEILING if axis == "z" and q == -6 and s == 1 else top
-                        # Return the two cross-wall crowns into the thicker service lining.
                         face = SERVICE_FACE if mat == clay and axis == "z" and q == -6 else 0.08
                         end_face = SERVICE_FACE if mat == clay and axis == "x" and r == -6 else None
                         trim(l, r, s, height, mat, base=False, face=face, return_face=end_face)
@@ -463,7 +457,6 @@ def wall(axis, q, start, end, openings):
                         for s in (-1, 1):
                             block(walnut, (x, s * 0.066, high / 2), (0.032, 0.037, high))
                         if direction != POCKETS[kind]:
-                            # Recess the stop beyond the closed leaf's 5 mm overlap.
                             block(walnut, (x + direction * 0.012, 0, high / 2), (0.01, 0.095, high))
                     else:
                         block(walnut, (x, 0, high / 2), (0.036, 0.166, high))

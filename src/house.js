@@ -241,8 +241,6 @@ export function createHouse(room, load, invalidate) {
     if (x >= left && x <= right) return z >= back && z <= front;
     if (!door?.progress) return false;
 
-    // Project both ends of the glass onto the door plane. The bathroom
-    // leaves slide toward -Z, exposing the gap up to the fixed jamb.
     const leaf = door.leaves[0];
     const jamb = leaf.userData.slide[3];
     const dz = (mirror.position.z - z) * (door.center.x - x);

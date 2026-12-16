@@ -30,7 +30,6 @@ WALLS = [
             ("guest", -10.84, -9.78, 0, 2.56),
         ],
     ),
-    # End the return at the face of the powder room pocket.
     ("x", 3.72, -9.52, -6, []),
     ("x", 6, -19.2, -6, [("passage", -12.23, -10.57, 0, 2.95)]),
     ("x", 6, -6, 6, [("lab", -1.22, 1.22, 0, 3.09)]),
@@ -70,7 +69,6 @@ WALLS = [
         ],
     ),
     ("z", -18, 10.2, 17.8, [("window", 14.28, 16.97, 1.08, 3.02)]),
-    # Both hall partitions butt against the face of the bedroom door pockets.
     ("z", -13.2, 1.28, 6, [("bath", 3.05, 4.19, 0, 2.56)]),
     ("z", -12, 17.8, 19.5, []),
     ("z", -11.4, -6, 1.2, []),

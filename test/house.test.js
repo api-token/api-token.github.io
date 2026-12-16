@@ -191,7 +191,6 @@ test('the bath shade screens the shower from the porch and leaves the upper view
   const porch = new Vector3(-20.69, 1.73, 6.64);
   for (const y of [1.25, 1.73, 2.1, 2.3]) {
     const direction = new Vector3(-16.93, y, 1.96).sub(porch).normalize();
-    // Count only screening on the room side of the glass.
     const glass = (-19.2 - porch.x) / direction.x;
     const ray = new Raycaster(porch, direction, glass + 0.02, glass + 0.4);
     assert.ok(ray.intersectObject(house).length, 'clear sightline to stall at ' + y);
@@ -425,7 +424,6 @@ test('the lab lining meets the great room at the head and both jambs', () => {
 test('chair rails stop outside the door casing', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
-  // Both faces of the gallery passage and main bedroom, then the laundry in the hall.
   for (const [x, z, dx, dz] of [
     [-12.234, 6, 0, 1], [-10.566, 6, 0, -1],
     [-13.024, 1.2, 0, 1], [-11.956, 1.2, 0, -1], [-9.6, 1.476, 1, 0],
@@ -704,7 +702,6 @@ test('both porch leaves clear the oak saddle even at the hinges', () => {
     const { x, z } = leaf.position;
     const ray = new Raycaster(new Vector3(x, 0.1, z), new Vector3(0, -1, 0), 0, 0.12);
     const [saddle] = ray.intersectObject(walls);
-    // Rotation about the vertical hinge preserves the lowest point for the entire swing.
     assert.ok(new Box3().setFromObject(leaf, true).min.y > saddle.point.y, name);
   }
 });

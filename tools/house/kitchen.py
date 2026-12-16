@@ -73,7 +73,6 @@ def doors(x, z, w, top):
 
 def base(w, d, top, island=False, basin=None):
     """Continuous recessed plinth and stepped rails under the stone."""
-    # Leave the wall panelling and its oak rail behind the base.
     back = -d / 2 + (0.084 if island else 0.055)
     face = d / 2 - 0.06
     depth = face - 0.024 - back
@@ -147,7 +146,6 @@ def pantry(w, d, h):
     ):
         block(mat, (0, 0, y), (w - trim, d - trim, height))
 
-    # Leave a stone landing between the ovens and the refrigerator.
     widths = (0.78, 0.865, 1.014, w - 0.16 - 0.78 - 0.865 - 1.014)
     left = -w / 2 + 0.08
     a = left + widths[0] + 0.024
@@ -341,7 +339,6 @@ def kettle():
 
 def induction():
     block(glass, (0, 0, -0.014), (0.9, 0.52, 0.028), mode="Solid")
-    # Recess the downdraft behind the glass, on the panelled side of the drawer banks.
     with at(0, 0.31):
         block(black, (0, 0, -0.038), (0.9, 0.1, 0.008))
         for s in (-1, 1):

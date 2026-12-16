@@ -311,12 +311,10 @@ def curtain(cloth, x, y, side, *, jamb, behind_desk=False):
             face.normal_flip()
         face.smooth = True
 
-    # Clip each fold where the pinned top edge crosses the plane of the rod.
     top = max(z for _, _, z in points)
     edge = sorted((u, v) for u, v, z in points if z == top)
     rod = top + 0.078
     shaft(bronze, at(-0.515, 0, rod), at(0.515, 0, rod), 0.018)
-    # Keep both supports on the window head even where the rod overhangs the first jamb.
     first_jamb = -1.5 - y if side else -3 - x
     for u in (max(-0.4, first_jamb), 0.4):
         shaft(bronze, at(u, 0, rod), at(u, 0.28, rod), 0.013)
@@ -325,7 +323,6 @@ def curtain(cloth, x, y, side, *, jamb, behind_desk=False):
             u = a + (b - a) * va / (va - vb)
             shaft(brass, at(u, 0, top - 0.009), at(u, 0, rod), 0.009, 10)
 
-    # The flat inner facets must clear the 124 mm half-width of the gathered cloth.
     radius = 0.1246 + TIE_TUBE
     center = Vector((x, y, TIE_HEIGHT))
     mount = Vector((*jamb, TIE_HEIGHT))
@@ -643,7 +640,6 @@ def telescope():
     turn(black, [(0.806, 0.135), (0.602, 0.135), (0.602, 0.117), (0.593, 0.113)])
     turn(glass, [(0.592, 0.115), (0.599, 0.09), (0.604, 0.06), (0.607, 0.025)])
     shaft(glass, at(0.59), at(0.607), 0.025, 36)
-    # Slip the dust cap over the brass rim while the telescope is on display.
     turn(rubber, [(0.795, 0.151), (0.795, 0.156), (0.814, 0.156), (0.818, 0.152),
                   (0.818, 0.139), (0.815, 0.136)])
     shaft(rubber, at(0.809), at(0.815), 0.14, 36)
@@ -1453,7 +1449,6 @@ def entrance():
     torus(brass, center, 0.43, 0.027, True, 52)
     torus(bronze, center, 0.38, 0.022, count=48)
     for j in (-1, 1):
-        # Both tilted rings meet at the ends of the horizontal diameter.
         shaft(brass, (x + j * 0.31, y, center.z), (x + j * 0.43, y, center.z), 0.009)
 
         def point(a, slope=j):

@@ -52,7 +52,6 @@ def hoop(x, z, y, r, wire, count=36):
 
 def canopy(y, top, size):
     if top is None:
-        # The canopy follows the roof normal. A ball joint keeps the drop plumb.
         x = point((0, 0, 0)).x
         pitch = copysign((RIDGE - EAVES) / 6, x)
         top = RIDGE - x * pitch

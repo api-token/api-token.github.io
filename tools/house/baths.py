@@ -169,13 +169,11 @@ def tub(w, d, h):
     )
     turn(umber, 0, 0.055, [(0, 0), (0.604, 0), (0.625, 0.052), (0, 0.052)], 32, stretch=0.52)
     rod(brass, (0.4, 0.055, 0.153), (0.4, 0.055, 0.16), 0.043, 20, mode="Solid")
-    # Brass shoe and a stone cap overhanging the timber on all four sides.
     post = -d / 2 + 0.064
     block(brass, (0.1, post, 0.037), (0.5, 0.124, 0.074), 0.006, mode="Solid")
     block(walnut, (0.1, post, (h + 0.04) / 2), (0.478, 0.103, h - 0.104))
     block(stone, (0.1, post, h - 0.017), (0.51, 0.128, 0.034), 0.006)
     tap(0.1, post, h, 0.31)
-    # Land both feet on the flat of the rolled rim beside the mat.
     rail = []
     for angle in (-3 * pi / 8, -pi / 4):
         x, z = (r - 0.043) * cos(angle), 0.055 + 0.52 * (r - 0.043) * sin(angle)
@@ -481,9 +479,8 @@ def linen_press(w, d, h):
 
 
 def machine(x, front, dryer):
-    # Use the larger nominal envelope from the Bosch manuals and spec sheets.
     height, depth = (0.845, 0.661) if dryer else (0.848, 0.632)
-    hand = -1 if dryer else 1  # latch toward the other machine
+    hand = -1 if dryer else 1
     with at(x, front):
         block(black, (0, -depth / 2, 0.03), (0.544, depth - 0.128, 0.06))
         block(
@@ -492,7 +489,6 @@ def machine(x, front, dryer):
             (0.598, depth - 0.05, height - 0.04),
             0.019,
         )
-        # Set the dark drum back behind the gasket and a raised door ring.
         for mat, r, z, end in (
             (stone, 0.247, -0.052, -0.04),
             (chalk, 0.234, -0.041, -0.025),
@@ -533,7 +529,6 @@ def machine(x, front, dryer):
         for mark in (0.178, 0.222):
             block(celadon, (mark, -0.035, 0.762), (0.026, 0.004, 0.011))
         if dryer:
-            # Condensate drawer, sun symbol and lower air inlet.
             block(mist, (-0.169, -0.041, 0.73), (0.164, 0.013, 0.014), 0.005)
             rod(linen, (0.116, -0.037, 0.762), (0.116, -0.032, 0.762), 0.012)
             for i in range(8):
@@ -556,15 +551,13 @@ def machine(x, front, dryer):
 def laundry(w, d, h):
     back, front = -0.48, d / 2
     # Bosch WGA12400UC and WQB245B0UC, spec sheets p. 4, open under-counter
-    # minimum W/D/H 23⅞ × 28 × 34½ in. Two 640 mm bays under a continuous slab.
+    # minimum W/D/H 23⅞ × 28 × 34½ in.
     slab = 0.058
     opening = h - slab
     for x, width in ((0.941, 0.05), (w / 2 - 0.027, 0.054)):
         block(walnut, (x, -0.025, opening / 2), (width, d - 0.09, opening))
     machine(0.596, front - 0.01, False)
     machine(1.286, front - 0.01, True)
-    # Removable panel beside the washer. Assume shutoffs and a standpipe
-    # here, hoses through the rear chase, and the dryer's condensate tank.
     block(walnut, (0.206, 0.312, opening / 2), (0.14, 0.05, opening))
     block(cedar, (0.206, 0.34, 0.491), (0.11, 0.012, 0.728))
     for y in (0.156, 0.826):
@@ -646,7 +639,6 @@ def towel_rail(width, length, colors):
 
 
 def bath_details():
-    # Ceiling extracts and separate fan switches, clear of the lanterns.
     for room, x, z, sx, sz, angle in [
         ("Powder", -6.59, 4.24, -9.15, 5.92, 180),
         ("Laundry", -8.91, 2.68, -9.16, 1.28, 0),

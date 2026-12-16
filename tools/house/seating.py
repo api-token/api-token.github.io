@@ -50,7 +50,6 @@ def pad(fabric, cord, w, d, thickness, kind):
         if back:
             # Sweep the shoulders forward and let the top corners fall away.
             u = 2 * x / w
-            # Compress the rear face against the inside of the cap rail.
             depth = max(0.98 * t + 0.199 * z + 0.037 * u * u, -0.071)
             return x, depth, -0.98 * z + 0.199 * t - 0.026 * u * u
         if arm:
