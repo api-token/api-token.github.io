@@ -13,10 +13,13 @@ from geometry import (
     chalk,
     finish,
     globe,
+    mesh,
     oak,
     panel,
     pine,
     plaster,
+    point,
+    quad,
     reed,
     rod,
     stone,
@@ -30,6 +33,10 @@ field = finish("Spruce panels", "183d39")
 ivory = finish("Honed limestone", "f2e2c6")
 glaze = finish("Juniper glaze", "47817a")
 glass = finish("Smoked enamel", "151d21", 0.22, 0.19)
+oven_glass = finish("Oven glass", "27373f", 0.22, 0.15)
+oven_glass.surface_render_method = "BLENDED"
+oven_glass.diffuse_color[3] = 0.42
+oven_glass.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = 0.42
 copper = finish("Persimmon", "c05429")
 leaf = finish("Basil", "639043")
 lemon = finish("Meyer lemon", "f0b535")
@@ -45,7 +52,7 @@ def pull(x, z, y, length=0.13, vertical=False, *, recess=0):
     rod(brass, (x - dx, z + 0.031, y - dy), (x + dx, z + 0.031, y + dy), 0.011, 8, mode="Solid")
 
 
-def front(x, z, w, bottom, top, hand=0):
+def front(x, z, w, bottom, top, hand=0, *, knob=False):
     """Inset leaf or drawer, including the dark reveal between neighbours."""
     h, y = top - bottom - 0.009, (top + bottom) / 2
     w -= 0.009
@@ -55,7 +62,12 @@ def front(x, z, w, bottom, top, hand=0):
     for s in (-1, 1):
         block(pine, (x + s * (w - rail) / 2, z - 0.004, y), (rail, 0.013, h))
         block(pine, (x, z - 0.004, y + s * (h - rail) / 2), (w - 2 * rail, 0.013, rail))
-    if hand:
+    if knob:
+        grip = x + hand * (w - rail) / 2
+        low = bottom + 0.0045 + rail / 2
+        rod(brass, (grip, z, low), (grip, z + 0.026, low), 0.013, 10, 0.009, mode="Solid")
+        globe(brass, (grip, z + 0.03, low), (0.021, 0.014, 0.021), 10, 6, mode="Solid")
+    elif hand:
         pull(x + hand * (w / 2 - 0.046), z, min(top - 0.121, max(bottom + 0.12, 1.13)), min(h * 0.35, 0.21), True)
     else:
         pull(x, z, y, min(w * 0.48, 0.23), recess=recess)
@@ -71,14 +83,20 @@ def doors(x, z, w, top):
         front(x + s * w / 4, z, w / 2, 0.13, top, -s)
 
 
-def base(w, d, top, island=False, basin=None):
-    """Continuous recessed plinth and stepped rails under the stone."""
+def base(w, d, top, island=False, basin=None, dishwasher=None):
+    """Recessed plinth and stepped rails under the stone."""
     back = -d / 2 + (0.084 if island else 0.055)
     face = d / 2 - 0.06
     depth = face - 0.024 - back
     mid = back + depth / 2
-    block(umber, (0, mid, 0.054), (w - 0.18, depth - 0.105, 0.108))
-    block(walnut, (0, mid, 0.118), (w - 0.084, depth, 0.024))
+    for mat, inset, y, height, length in (
+        (umber, 0.09, 0.054, 0.108, depth - 0.105),
+        (walnut, 0.042, 0.118, 0.024, depth),
+    ):
+        end = w / 2 - inset
+        spans = [(-end, end)] if not dishwasher else [(-end, dishwasher[0]), (dishwasher[1], end)]
+        for a, b in spans:
+            block(mat, ((a + b) / 2, mid, y), (b - a, length, height))
     spans = [(-w / 2 + 0.052, w / 2 - 0.052)]
     if basin:
         left, right = basin
@@ -93,12 +111,34 @@ def base(w, d, top, island=False, basin=None):
     return face
 
 
+def rectangle(left, right, back, front, y):
+    return [(left, front, y), (right, front, y), (right, back, y), (left, back, y)]
+
+
+def rim(mat, outer, inner):
+    for i in range(4):
+        quad(mat, [outer[i - 1], outer[i], inner[i], inner[i - 1]])
+
+
 def worktop(w, d, h, opening=None):
-    """Leave a through-cut for the basin or flush induction glass."""
+    """Ease only the perimeter so the cutout stays flush with the fittings."""
 
     def slab(left, right, back, front):
-        if right > left and front > back:
-            block(ivory, ((left + right) / 2, (front + back) / 2, h - 0.021), (right - left, front - back, 0.042))
+        if right <= left or front <= back:
+            return
+        bottom = rectangle(left, right, back, front, h - 0.042)
+        edge = rectangle(left, right, back, front, h - 0.005)
+        top = rectangle(
+            max(left, -w / 2 + 0.005),
+            min(right, w / 2 - 0.005),
+            max(back, -d / 2 + 0.005),
+            min(front, d / 2 - 0.005),
+            h,
+        )
+        quad(ivory, bottom[::-1])
+        rim(ivory, bottom, edge)
+        rim(ivory, edge, top)
+        quad(ivory, top)
 
     if not opening:
         slab(-w / 2, w / 2, -d / 2, d / 2)
@@ -166,7 +206,7 @@ def pantry(w, d, h):
         x = left + width / 2
         block(pine, (left, z - 0.009, (h + 0.002) / 2), (0.048, 0.045, h - 0.282))
         for s in (-1, 1):
-            front(x + s * (width - 0.05) / 4, z, (width - 0.05) / 2, 2.238, h - 0.14, -s)
+            front(x + s * (width - 0.05) / 4, z, (width - 0.05) / 2, 2.238, h - 0.14, -s, knob=True)
         if i == 0:
             front(x, z, width - 0.05, 0.144, 0.537)
             for bottom in (0.54, 1.138):
@@ -191,15 +231,23 @@ def pantry(w, d, h):
 def oven(x, z, bottom):
     with at(x, z, bottom):
         block(black, (0, -0.009, 0.296), (0.723, 0.039, 0.593))
-        block(glass, (0, 0.017, 0.23), (0.68, 0.014, 0.407), mode="Solid")
-        block(stone, (0, 0.025, 0.208), (0.576, 0.004, 0.26))
-        block(glass, (0, 0.029, 0.208), (0.558, 0.006, 0.244), mode="Solid")
-        for y in (0.139, 0.211):
-            block(stone, (0, 0.033, y), (0.519, 0.002, 0.005))
-        pull(0, 0.024, 0.399, 0.53)
-        block(stone, (0, 0.013, 0.517), (0.69, 0.017, 0.107))
-        block(glass, (0, 0.023, 0.517), (0.2, 0.008, 0.067), mode="Solid")
         for s in (-1, 1):
+            block(glass, (s * 0.31, 0.017, 0.23), (0.06, 0.014, 0.407), mode="Solid")
+            block(stone, (s * 0.276, 0.021, 0.208), (0.008, 0.022, 0.244), mode="Solid")
+            block(stone, (0, 0.021, 0.208 + s * 0.118), (0.544, 0.022, 0.008), mode="Solid")
+        block(glass, (0, 0.017, 0.05625), (0.56, 0.014, 0.0595), mode="Solid")
+        block(glass, (0, 0.017, 0.38175), (0.56, 0.014, 0.1035), mode="Solid")
+        block(glass, (0, 0.012, 0.208), (0.544, 0.004, 0.228), mode="Solid")
+        for y in (0.139, 0.211):
+            rod(stone, (-0.272, 0.018, y), (0.272, 0.018, y), 0.0025, 8, mode="Solid")
+        bm, index = mesh("Solid", oven_glass)
+        pane = [(-0.272, 0.094), (0.272, 0.094), (0.272, 0.322), (-0.272, 0.322)]
+        bm.faces.new([bm.verts.new(point((u, 0.029, v))) for u, v in pane]).material_index = index
+        pull(0, 0.024, 0.399, 0.53)
+        block(glass, (0, 0.014, 0.517), (0.2, 0.008, 0.067), mode="Solid")
+        for s in (-1, 1):
+            block(stone, (s * 0.2225, 0.013, 0.517), (0.245, 0.017, 0.107))
+            block(stone, (0, 0.013, 0.517 + s * 0.0435), (0.2, 0.017, 0.02))
             rod(brass, (s * 0.26, 0.02, 0.517), (s * 0.26, 0.048, 0.517), 0.034, mode="Solid")
             block(black, (s * 0.26, 0.049, 0.533), (0.004, 0.003, 0.019))
 
@@ -223,10 +271,18 @@ def sink(d, h):
     block(chalk, (0, edge - 0.557, h - 0.13), (0.83, 0.036, 0.26))
     for s in (-1, 1):
         block(chalk, (s * 0.397, edge - 0.2915, h - 0.13), (0.036, 0.495, 0.26))
-    block(chalk, (0, edge - 0.2915, h - 0.239), (0.758, 0.495, 0.042))
     drain = edge - 0.402
-    rod(stone, (0, drain, h - 0.218), (0, drain, h - 0.215), 0.056, 20)
-    rod(black, (0, drain, h - 0.215), (0, drain, h - 0.214), 0.035)
+    floor = rectangle(-0.379, 0.379, edge - 0.539, edge - 0.044, h - 0.218)
+    flange = rectangle(-0.054, 0.054, drain - 0.054, drain + 0.054, h - 0.226)
+    basket = rectangle(-0.04, 0.04, drain - 0.04, drain + 0.04, h - 0.231)
+    rim(chalk, floor, flange)
+    rim(stone, flange, basket)
+    quad(chalk, rectangle(-0.379, 0.379, edge - 0.539, edge - 0.044, h - 0.26)[::-1])
+    well = rectangle(-0.04, 0.04, drain - 0.04, drain + 0.04, h - 0.24)
+    rim(stone, basket, well)
+    quad(black, well)
+    for i in range(-2, 3):
+        block(stone, (i * 0.016, drain, h - 0.2325), (0.008, 0.08, 0.003), mode="Solid")
     with at(0, edge - 0.648, h):
         for s in (-1, 1):
             x = s * 0.125
@@ -248,7 +304,9 @@ def sink(d, h):
 def sink_run(w, d, h):
     x = 1.05
     top = h - 0.062
-    z = base(w, d, top, basin=(x - 0.415, x + 0.415))
+    machine, width = 0.322, 0.613
+    bay = machine - width / 2, machine + width / 2
+    z = base(w, d, top, basin=(x - 0.415, x + 0.415), dishwasher=bay)
     worktop(w, d, h, (x, d / 2 - 0.2875, 0.83, 0.575))
     splash(w, -d / 2, h, corner=True)
     with at(x):
@@ -262,7 +320,11 @@ def sink_run(w, d, h):
     drawers(-2.39, z, 0.86, top)
     doors(-1.44, z, 1.04, top)
     drawers(-0.455, z, 0.93, top)
-    front(0.322, z, 0.613, 0.13, top, 1)
+    with at(machine, z):
+        block(black, (0, -0.152, 0.065), (width, 0.064, 0.13))
+        block(black, (0, -0.023, (top + 0.13) / 2), (width, 0.004, top - 0.13))
+        block(pine, (0, -0.0105, (top + 0.13) / 2), (0.596, 0.021, top - 0.146))
+        pull(0, 0, top - 0.085, 0.414)
     with at(-1.87, -0.103, h):
         herbs()
     with at(-1.5, 0.044, h, 7):
@@ -502,7 +564,7 @@ def coffee(w, d, h):
     # Tiled recess, oak shelf nosings and an overhanging walnut cornice.
     back = -d / 2
     block(plaster, (0, back + 0.028, (counter + h) / 2), (w - 0.1, 0.055, h - counter))
-    for row in range(7):
+    for row in range(6):
         for i in range(18):
             tile = (glaze, reed, glaze, field, pine)[(i * 3 + row * row) % 5]
             panel(tile, ((i - 9) * 0.166, back + 0.057, counter + 0.002 + row * 0.101), (0.162, 0, 0), (0, 0, 0.097))
@@ -515,20 +577,21 @@ def coffee(w, d, h):
         x = s * (w / 2 - 0.088)
         block(walnut, (x, back + 0.169, (h - 0.088 + counter) / 2), (0.087, 0.334, h - 0.088 - counter))
         block(oak, (x, back + 0.34, (h - 0.088 + counter) / 2), (0.033, 0.009, h - 0.088 - counter))
-    for shelf in (1.68, 2.036):
+    daily = 1.59
+    for shelf in (daily, 2.036):
         block(walnut, (0, back + 0.19, shelf - 0.027), (w - 0.264, 0.276, 0.054))
         block(oak, (0, back + 0.334, shelf - 0.019), (w - 0.264, 0.012, 0.027))
         for s in (-1, 1):
             with at(s * 1.33, back + 0.083, shelf, 90):
                 beam(walnut, (0, 0, -0.233), (0.195, 0, -0.045), 0.045, 0.058)
-    area((0, back + 0.26, 1.609), (0, 0.05, counter), 14, 1.98, length=0.065)
+    area((0, back + 0.26, daily - 0.071), (0, 0.05, counter), 14, 1.98, length=0.065)
     with at(-0.52, 0.018, counter):
         espresso()
     for i, mat in enumerate((glaze, chalk, copper, glaze, chalk)):
-        with at(-1.086 + i * 0.19, back + 0.195, 1.68, i * 13 - 26):
+        with at(-1.086 + i * 0.19, back + 0.195, daily, i * 13 - 26):
             mug(mat)
     for i, mat in enumerate((glaze, chalk, glaze)):
-        with at(0.467 + 0.245 * i, back + 0.201, 1.68):
+        with at(0.467 + 0.245 * i, back + 0.201, daily):
             jar(mat, 0.187 + 0.041 * (i % 2))
     for x, mat, height in ((-1.04, chalk, 0.209), (-0.814, glaze, 0.163), (0.84, copper, 0.192), (1.045, chalk, 0.241)):
         with at(x, back + 0.192, 2.036):
