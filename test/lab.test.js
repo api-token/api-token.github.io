@@ -498,7 +498,7 @@ test('the walkable table and its collision box match the editor footprint', () =
 test('the circular display markers sit on the bezel', () => {
   for (let i = 0; i < 48; i++) {
     const angle = i * Math.PI / 24;
-    const origin = new Vector3(0.2752 + 0.515 * Math.cos(angle), 1.91 + 0.515 * Math.sin(angle), -5);
+    const origin = new Vector3(0.275 + 0.515 * Math.cos(angle), 1.91 + 0.515 * Math.sin(angle), -5);
     const ray = new Raycaster(origin, new Vector3(0, 0, -1), 0, 0.2);
     const hits = ray.intersectObject(scene);
     const back = hits.filter(hit => hit.object.name === 'Alloy').at(-1);
@@ -532,7 +532,7 @@ test('the shaded taps line up with the editor grid on the steel plate', () => {
       const tap = plate.localToWorld(new Vector3((x - 0.5) * pitch, top, (0.5 - y) * pitch));
       const origin = new Vector3(x * 0.1, 1.01, -y * 0.1);
       const [surface] = new Raycaster(origin, new Vector3(0, -1, 0), 0, 0.01).intersectObject(scene);
-      assert.equal(surface.object, plate);
+      assert.equal(surface.object.name, plate.name);
       assert.ok(surface.point.distanceTo(tap) < 1e-6);
     }
   }

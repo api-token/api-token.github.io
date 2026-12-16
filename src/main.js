@@ -14,6 +14,7 @@ import { installLandscape } from './landscape.js';
 import { addChandelierDetails } from './chandelier.js';
 import { addSteam } from './steam.js';
 import './style.css';
+import { gridMaterial } from './mechanics/gridMaterial.js';
 import { connectLibrary } from './mechanics/library.js';
 import { createMechanics } from './mechanics/workspace.js';
 import { createEditor } from './bench/editor.js';
@@ -125,6 +126,7 @@ async function loadLab(scene, renderer, reflections, mobile, invalidate) {
   shell.material = walls;
   room.traverse((obj) => {
     if (obj.userData.labPanel) obj.material = walls;
+    if (obj.userData.tapGrid) obj.material = gridMaterial(obj.userData.tapGrid);
   });
   furnishings.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   scene.add(room);

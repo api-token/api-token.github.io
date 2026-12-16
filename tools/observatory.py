@@ -406,7 +406,13 @@ def bench():
         slab(walnut, x, 0.05, 0.39, 0.22, 1.57, 0.3)
     slab(green, 0.05, 0.05, 0.71, 4.62, 2.25, 0.09)
     slab(walnut, 0.05, 0.05, 0.85, 4.79, 2.39, 0.2)
-    block(steel, (0.05, 0.05, 0.966), (4.8, 2.4, 0.078), 0.016)
+    # The tapped-hole shader works in local millimeters, centered on the plate.
+    plate = steel.copy()
+    block(plate, (0, 0, -9.75), (1200, 600, 19.5), 4)
+    board = make_object("Breadboard", geometry.pop(plate), [plate])
+    board.location = (0.05, 0.05, 1.005)
+    board.scale = (0.004,) * 3
+    board["tapGrid"] = {"pitch": 25, "radius": 3, "top": 0}
     for side in (-1, 1):
         x, y = 0.05 + side * 2.4, 0.05 + side * 1.2
         # Run the long rails through the corners and fit the end rails between them.
@@ -419,16 +425,6 @@ def bench():
         for i in range(8):
             along = 0.05 + (i - 3.5) * 0.32
             shaft(brass, (x - 0.009, along, 0.84), (x + 0.009, along, 0.84), 0.012, 8)
-    bm = mesh(rubber)
-    for i in range(48):
-        for j in range(24):
-            x, y = (i - 23) * 0.1, (j - 11) * 0.1
-            bm.faces.new(
-                [
-                    bm.verts.new((x + 0.012 * cos(a * pi / 4), y + 0.012 * sin(a * pi / 4), 1.0055))
-                    for a in range(8)
-                ]
-            )
     return bounds
 
 
