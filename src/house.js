@@ -73,7 +73,7 @@ export function createHouse(room, load, invalidate) {
   room.add(interior);
   const windows = [];
   const mirrors = [];
-  let house, loading, failed, nearby, fire;
+  let house, loading, failed, nearby, fire, showerTray;
   const projected = new Vector3();
 
   async function toggle(door = nearby) {
@@ -88,6 +88,7 @@ export function createHouse(room, load, invalidate) {
         const sliders = model.children.filter((obj) => obj.userData.slide).map(pocketDoor);
         fire = lightHearth(model);
         bounds.push(...layout.obstacles);
+        showerTray = layout.showerTray;
         for (let i = 0; i < layout.windows.length; i += 6) {
           windows.push(new Box3(
             new Vector3().fromArray(layout.windows, i),
@@ -134,6 +135,13 @@ export function createHouse(room, load, invalidate) {
         return true;
     }
     return false;
+  }
+
+  function floorHeight(x, z) {
+    if (!showerTray) return 0;
+    const [left, back, right, front, rim, slope] = showerTray;
+    if (x < left || x > right || z < back || z > front) return 0;
+    return rim - (front - z) * slope;
   }
 
   function blocked(x, z) {
@@ -212,5 +220,5 @@ export function createHouse(room, load, invalidate) {
     return house?.visible && fire?.(dt, frustum, position);
   }
 
-  return { toggle, tap, blocked, animate, update, flicker };
+  return { toggle, tap, blocked, floorHeight, animate, update, flicker };
 }

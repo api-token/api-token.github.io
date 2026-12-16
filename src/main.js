@@ -177,6 +177,7 @@ function start() {
     }
   }
 
+  const eyeHeight = 1.73;
   const camera = new THREE.PerspectiveCamera(64, 1, 0.03, 150);
   camera.rotation.order = 'YXZ';
   const mechanics = createMechanics(invalidate);
@@ -206,7 +207,7 @@ function start() {
   }
   function reset() {
     invalidate();
-    camera.position.set(-1.54, 1.73, 4.81);
+    camera.position.set(-1.54, eyeHeight, 4.81);
     camera.lookAt(0, 1.49, 0);
   }
   function hardware(open) {
@@ -302,6 +303,7 @@ function start() {
       const z = p.z - speed * (forward * cos + right * sin);
       if (!lab.house.blocked(x, p.z)) p.x = x;
       if (!lab.house.blocked(p.x, z)) p.z = z;
+      p.y = eyeHeight + lab.house.floorHeight(p.x, p.z);
       const windows = lab.house.update(camera, doorButton);
       advanceLake = lab.updateLandscape(camera, windows);
       advanceSteam = lab.updateSteam(camera);
