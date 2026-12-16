@@ -213,7 +213,6 @@ def library(w, d, h):
     for y in [1.644, 2.486, 2.928]:
         area((0, 0.184, y - 0.008), (0, 0.036, y - 0.322), 12, 0.066, amber, w - 0.217)
 
-    # Portable steps park against the end panel, clear of the cupboard doors.
     with at(w / 2 + 0.39, 0.07):
         obstacle(0, 0, 0.69, 0.4)
         for s in (-1, 1):

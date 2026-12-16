@@ -82,7 +82,6 @@ def towels(x, z, y, w=0.34):
 
 
 def folded_towel(mat, width, length, radius):
-    """Wrap both sides around the rail and vary the drop along each hem."""
     phase = {mist: 0, linen: 2, chalk: 4}[mat]
     band = 0.045 + 0.009 * sin(phase)
     for side in (-1, 1):
@@ -190,7 +189,6 @@ def tap(x, z, y, reach=0.225):
 
 
 def waste(x, z, y, radius, edge, fall, *, rectangular=False, n=32):
-    """Pitch the bowl floor from its perimeter to a flanged brass strainer."""
     cx, cz, rx, rz = edge
     outer, inner = [], []
     for i in range(n):

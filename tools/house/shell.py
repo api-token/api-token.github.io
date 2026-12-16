@@ -156,7 +156,6 @@ def door_casing(a, b, height, side, *, lab=False, back=0.077, reveal=0.0075):
         block(honey, (x, side * 0.13, height / 2), (0.108, 0.018, height))
         for cy, size in ((0.12, 0.24), (height - 0.13, 0.092)):
             block(walnut, (x, side * 0.145, cy), (0.178, 0.058, size))
-    # Leave a 12 mm reveal under the west cornice in the gallery and dining room.
     if side == 1 and height + 0.194 > CEILING - 0.292:
         block(cedar, (mid, 0.1135, height + 0.033), (w, 0.067, 0.066))
         block(oak, (mid, 0.127, height + 0.081), (w + 0.094, 0.094, 0.03))
@@ -179,7 +178,6 @@ def slider(kind, a, b, head):
     with at(mid, name=name):
         hand = (width / 2 - 0.062) * -POCKETS[kind]
         edge = width / 2 + 0.005
-        # Two finger cups share a thin back. The brass lips overhang the opening.
         for low, high in [(0.004, 0.95), (1.15, head - 0.004)]:
             block(walnut, (0, 0, (low + high) / 2), (2 * edge, 0.04, high - low), mode="Door")
         for left, right in [(-edge, hand - 0.026), (hand + 0.026, edge)]:
@@ -258,7 +256,6 @@ def porch(entry):
         block(stone, (0, run / 2, -0.26), (span - 0.18, run, 0.254))
         block(umber, (0, front, -0.178), (span - 0.02, 0.26, 0.09))
 
-        # Keep the soffit level on the plates. Pitch the roof out to a folded drip edge.
         high = PORCH_SOFFIT + PORCH_ROOF
         low = high - 0.02 * (depth - 0.08)
         lip = depth + 0.05

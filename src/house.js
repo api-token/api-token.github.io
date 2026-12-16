@@ -98,7 +98,6 @@ export function createHouse(room, load, invalidate) {
             minute: model.getObjectByName('ClockMinute'),
             pendulum: model.getObjectByName('ClockPendulum'),
             dial: new Box3(new Vector3(-0.21, -0.5, -0.09), new Vector3(0.21, 0.21, 0.04)).translate(hour.position),
-            // The clock hangs above the console, inside its collision footprint.
             console: bounds.findIndex((left, i) => i % 4 === 0 && x > left && x < bounds[i + 2] &&
               z > bounds[i + 1] && z < bounds[i + 3]),
             sliders,

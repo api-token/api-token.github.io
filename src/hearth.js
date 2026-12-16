@@ -1,6 +1,5 @@
 import { AdditiveBlending, Box3, ShaderMaterial } from 'three';
 
-// UV.x measures height along each flame. UV.y sets the phase for the whole tongue.
 export function lightHearth(model) {
   const fire = model.getObjectByName('Fire')?.getObjectByProperty('isMesh', true);
   if (!fire) return;

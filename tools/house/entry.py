@@ -69,8 +69,6 @@ def hall_tree(w, d, h):
     drape(pegs)
     block(oak, (0, 0.064, 2.275), (clear, 0.42, 0.052))
     block(walnut, (0, -0.071, h - 0.049), (w, d - 0.193, 0.096))
-    # Seasonal bins above the five everyday drawers. Bake the linen on the
-    # light atlas so the weave casts shadows between the front corners.
     for i in range(4):
         with at((i - 1.5) * clear / 4, 0.055, 2.39):
             block(linen, (0, 0, 0), (0.669, 0.365, 0.178))

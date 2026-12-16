@@ -406,7 +406,6 @@ def bench():
         slab(walnut, x, 0.05, 0.39, 0.22, 1.57, 0.3)
     slab(green, 0.05, 0.05, 0.71, 4.62, 2.25, 0.09)
     slab(walnut, 0.05, 0.05, 0.85, 4.79, 2.39, 0.2)
-    # The tapped-hole shader works in local millimeters, centered on the plate.
     plate = steel.copy()
     block(plate, (0, 0, -9.75), (1200, 600, 19.5), 4)
     board = make_object("Breadboard", geometry.pop(plate), [plate])
@@ -1278,7 +1277,6 @@ def lounge():
         obstacle(x, y, 0.92, 0.92)
         for j in range(3):
             a = j * 2 * pi / 3
-            # Shear a vertical taper so both ends stay parallel to the floor.
             for v in shaft(walnut, (x, y, 0), (x, y, 0.49), 0.031, 12, 0.047):
                 radius = 0.39 + (0.255 - 0.39) * v.co.z / 0.49
                 v.co.x += radius * cos(a)
@@ -1448,7 +1446,6 @@ def entrance():
             post(brass, s * 1.212, -6.05, height - 0.069, 0.138, 0.007)
             block(bronze, (s * 1.172, -6.052, height), (0.08, 0.004, 0.084))
         if s < 0:
-            # Follow the 2 mm bevel across the 60 mm stile. Only 0.3 mm stands proud.
             bevel = 0.002 / 0.06
             for depth, z, width, height in (
                 (0.035, 1.263, 0.04, 0.05), (0.035, 1.357, 0.04, 0.05),

@@ -393,7 +393,7 @@ def music_desk():
 
 
 def undercarriage(r):
-    axle = 0.012 + 0.033  # The wheels compress 2 mm of the 14 mm rug.
+    axle = 0.012 + 0.033
     for x, z in [(-r + 0.135, 1.049), (r - 0.135, 1.049), (-0.403, -1.061)]:
         # Split brass casters below a fluted, tapered leg.
         for offset in (-0.017, 0.017):

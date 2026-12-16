@@ -87,7 +87,6 @@ def doors(x, z, w, top):
 
 
 def base(w, d, top, island=False, basin=None, dishwasher=None):
-    """Recessed plinth and stepped rails under the stone."""
     back = -d / 2 + (0.084 if island else 0.055)
     face = d / 2 - 0.06
     depth = face - 0.024 - back
@@ -115,8 +114,6 @@ def base(w, d, top, island=False, basin=None, dishwasher=None):
 
 
 def worktop(w, d, h, opening=None):
-    """Ease only the perimeter so the cutout stays flush with the fittings."""
-
     inset = (-w / 2 + 0.005, w / 2 - 0.005, -d / 2 + 0.005, d / 2 - 0.005)
 
     def slab(left, right, back, front):
