@@ -160,9 +160,11 @@ def orrery():
     turn(umber, 0, 0, [(0, 0), (0.218, 0), (0.206, 0.036), (0.166, 0.068), (0.153, 0.073), (0, 0.073)])
     pin((0, 0, 0.068), (0, 0, 0.31), 0.069, 0.03)
     globe(honey, (0, 0, 0.365), (0.065,) * 3, 14, 8)
-    for i, mat in enumerate([rust, linen, malachite, leather]):
-        # Keep the outer planet's full sweep inside the star frame and chest edge.
-        r = 0.095 + i * 0.038
+    planets = [rust, linen, malachite, leather]
+    inner, outer = 0.095, 0.209
+    spacing = (outer - inner) / (len(planets) - 1)
+    for i, mat in enumerate(planets):
+        r = inner + i * spacing
         a = 2.38 * i + 0.31
 
         def orbit(t):

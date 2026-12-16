@@ -322,7 +322,6 @@ shower_tray = []
 
 def shower(w, d, h):
     back, front = -d / 2, d / 2
-    # Level ledges carry the glass. Both slopes meet the full-width channel.
     rim, slope = 0.086, 0.02
     span = w - 0.08
     wall = back + 0.051
@@ -338,7 +337,6 @@ def shower(w, d, h):
     panel(mist, (-span / 2, front, rim), (span, 0, 0), (0, near - front, low - rim))
     panel(mist, (-span / 2, far, low), (span, 0, 0), (0, wall - far, slope * (far - wall)))
 
-    # Leave open slots between the bars, with the grate below the tray edges.
     panel(black, (-span / 2, near, base + 0.001), (span, 0, 0), (0, far - near, 0))
     for side in (-1, 1):
         panel(mist, (side * span / 2, drain + side * 0.019, low - 0.002), (-side * span, 0, 0), (0, 0, 0.002))

@@ -56,8 +56,8 @@ if stage not in ("shell", "mass", "finished"):
 
 def place(item):
     name, _, _, _, w, d, h = item
-    # The finished piano and shower supply their own collision bounds.
-    if stage == "mass" or name not in ("Grand piano", "Shower"):
+    custom_bounds = name in ("Grand piano", "Shower")
+    if stage == "mass" or not custom_bounds:
         obstacle(0, 0, w, d)
     if stage == "mass":
         mat = pine if "chair" in name or "bed" in name or name == "Sofa" else reed if h > 2 else walnut

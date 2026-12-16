@@ -129,8 +129,6 @@ export function createHouse(room, load, invalidate) {
     return true;
   }
 
-  // Test the line to the leaf or opening against the solid walls.
-  // This keeps the prompt out of adjacent rooms and around blind corners.
   function behindWall(x, z, center) {
     const dx = center.x - x || 1e-9, dz = center.z - z || 1e-9;
     for (let i = 0; i < bounds.length; i += 4) {
@@ -207,13 +205,15 @@ export function createHouse(room, load, invalidate) {
     }
     if (!candidates.length) return;
 
-    // Prefer the same visible leaf as a centre tap, even mid-swing.
     raycaster.ray.origin.copy(camera.position);
     camera.getWorldDirection(raycaster.ray.direction);
     const hit = firstLeaf();
     if (hit && !behindWall(x, z, hit.point)) return doorFor(hit.object);
+    return facingOpening(camera);
+  }
 
-    // Keep open doorways actionable, unless another leaf hides the opening.
+  function facingOpening(camera) {
+    const { x, z } = camera.position;
     let best, bestAim = Infinity;
     for (const door of candidates) {
       projected.copy(door.center).project(camera);
@@ -244,8 +244,6 @@ export function createHouse(room, load, invalidate) {
       for (const mirror of mirrors) mirror.visible = inside(x, z, ...mirror.userData.mirrorRoom);
     }
     const facing = facingDoor(camera, inLab);
-    // A walker between stalled leaves must be able to reverse them even
-    // after turning away from the opening.
     nearby = facing ?? doors.find((door) => door.waiting);
     button.hidden = !nearby;
     if (nearby) {

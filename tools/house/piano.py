@@ -134,7 +134,6 @@ def belly(contour):
     face(edge, reversed(contour(0.006, 0.611)), "Solid")
     face(spruce, contour(0.074, 0.828), cuts=3)
     moulding([(0.073, 0.83, None), (0.073, 0.868, plate), (0.11, 0.868, gilt), (0.11, 0.83, plate)], contour)
-    # The pinblock carries two bearing heights so the bass can cross the plain strings.
     block(plate, (0, 0.676, 0.856), (1.49, 0.11, 0.056), 0.008, mode="Solid")
     block(felt, (-0.51, 0.621, 0.896), (0.41, 0.02, 0.036), mode="Soft")
     block(felt, (0.205, 0.621, 0.884), (1.02, 0.02, 0.012), mode="Soft")
@@ -142,7 +141,6 @@ def belly(contour):
     def course(mat, count, front, x, z):
         bass = mat == copper
         height, radius, pitch = (0.914, 0.002, 0.006) if bass else (0.89, 0.001, 0.004)
-        # Stagger the pins along the fan so the strings stay parallel within a note.
         slope = (front - x) / (0.636 - z)
         for j in range(count):
             offset = (j - (count - 1) / 2) * pitch
@@ -150,13 +148,14 @@ def belly(contour):
             rod(gilt, (*pin, 0.88), (*pin, height + 0.008), 0.0025, 6, mode="Solid")
             rod(mat, (*pin, height), (x + offset, z, height), radius, 5 if bass else 4, mode="Solid")
 
-    # Ten single and fourteen paired bass notes, then 64 three-string unisons.
     bass_bridge = [(-0.57, -1.105, 0.871), (-0.17, -1.025, 0.871)]
     tube(plate, bass_bridge, 0.044, 8, mode="Solid")
-    for i in range(24):
-        t = (i + 0.5) / 24
+    single_bass, paired_bass = 10, 14
+    bass_notes = single_bass + paired_bass
+    for i in range(bass_notes):
+        t = (i + 0.5) / bass_notes
         x, z, _ = Vector(bass_bridge[0]).lerp(Vector(bass_bridge[1]), t)
-        course(copper, 1 if i < 10 else 2, -0.684 + 0.36 * t, x, z)
+        course(copper, 1 if i < single_bass else 2, -0.684 + 0.36 * t, x, z)
 
     bridge = [
         (-0.46, -0.95, 0.86),
@@ -167,12 +166,12 @@ def belly(contour):
         (0.655, 0.195, 0.86),
     ]
     tube(plate, bridge, 0.033, 8, mode="Solid")
-    for a, b, notes in zip(bridge, bridge[1:], (16, 8, 16, 16, 8)):
+    treble_notes = (16, 8, 16, 16, 8)
+    for a, b, notes in zip(bridge, bridge[1:], treble_notes):
         for i in range(notes):
             x, z, _ = Vector(a).lerp(Vector(b), (i + 0.5) / notes)
             course(wire, 3, 0.86 * x + 0.104, x, z)
 
-    # Carry the ribs above the tuning pins on bosses beyond the speaking lengths.
     for x, u, z in [
         (-0.699, -0.67, -1.015),
         (-0.319, -0.12, -0.962),

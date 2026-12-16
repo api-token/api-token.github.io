@@ -119,7 +119,6 @@ def window(a, b, sill, head, side, *, east_bay=False, fanlight=False):
         block(cedar, (mid, 0.101, sill - 0.017), (width + 2 * BAY_CASING, 0.04, 0.082))
         return
     if fanlight:
-        # The deeper casings close the ends of the crown against the wall.
         bottom, top = sill + 0.0795, head - 0.0425
         for x in (a - 0.066, b + 0.066):
             block(cedar, (x, side * 0.133, (bottom + top) / 2), (0.114, 0.106, top - bottom))
@@ -276,7 +275,6 @@ def trim(a, b, side, top, mat, base=True, crown=True):
 
 
 def exterior(a, b, low, high):
-    """Spruce board and batten on exposed west faces."""
     panel(pine, (a, 0.08, low), (b - a, 0, 0), (0, 0, high - low))
     n = round((b - a) / 0.412)
     for i in range(n):
@@ -306,7 +304,6 @@ def wall(axis, q, start, end, openings):
     lake_wall = LAKE_WINDOW in openings
     with at(*frame, name="Walls"):
         if lake_wall:
-            # A single timber caps the rectangular lights and carries the fanlight.
             _, left, right, _, head = LAKE_WINDOW
             top = head - 0.0425
             block(walnut, (0, -0.058, (EAVES + top) / 2), (11.84, 0.324, EAVES - top))
@@ -572,8 +569,6 @@ def structure():
         block(oak, (0, 0, CEILING - 0.29), (0.33, 0.39, 0.06))
         obstacle(0, 0, 0.26, 0.28)
 
-    # The kitchen window looks onto the west face of the dining return.
-    # Run the siding from the post to a corner board at the south plaster.
     with at(corner_x, corner_z, angle=90, name="Dining return"):
         span = front - corner_z
         exterior(0.14, span - 0.08, 0, CEILING)
