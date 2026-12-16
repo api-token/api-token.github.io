@@ -521,3 +521,19 @@ test('both edges of each splayed table foot rest on the floor', () => {
     }
   }
 });
+
+test('the shaded taps line up with the editor grid on the steel plate', () => {
+  const plate = scene.getObjectByName('Breadboard');
+  assert.ok(plate?.userData.tapGrid, 'missing tapped surface');
+  const { pitch, radius, top } = plate.userData.tapGrid;
+  assert.ok(Math.abs(radius * plate.scale.x - 0.012) < 1e-6);
+  for (const x of [-23, 0, 24]) {
+    for (const y of [-11, 0, 12]) {
+      const tap = plate.localToWorld(new Vector3((x - 0.5) * pitch, top, (0.5 - y) * pitch));
+      const origin = new Vector3(x * 0.1, 1.01, -y * 0.1);
+      const [surface] = new Raycaster(origin, new Vector3(0, -1, 0), 0, 0.01).intersectObject(scene);
+      assert.equal(surface.object, plate);
+      assert.ok(surface.point.distanceTo(tap) < 1e-6);
+    }
+  }
+});
