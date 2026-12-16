@@ -750,7 +750,7 @@ test('the porch steps descend to the island beyond the closed gate', () => {
   let top = 0;
   for (const x of [-21.4, -21.8, -22.74]) {
     ray.ray.origin.set(x, 0.25, 7.47);
-    const [hit] = ray.intersectObject(walls);
+    const [hit] = ray.intersectObject(house);
     assert.ok(hit && hit.point.y < top && top - hit.point.y < 0.2, 'missing step at ' + x);
     top = hit.point.y;
   }
