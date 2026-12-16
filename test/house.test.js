@@ -43,6 +43,20 @@ function fixture(prepare) {
   return { room, walk, camera, face, step, enter, loads: () => loads, updates: () => updates };
 }
 
+test('seeing the lab doors dismisses the hint even beyond interaction range', () => {
+  const { walk, camera, loads } = fixture();
+  const hint = { hidden: false }, button = { firstElementChild: {} };
+  camera.position.set(-1.54, 1.73, 4.81);
+  camera.lookAt(0, 1.49, 0);
+  walk.update(camera, button, hint);
+  assert.equal(hint.hidden, false);
+  camera.position.set(0, 1.73, -2);
+  camera.lookAt(0, 1.6, 6);
+  walk.update(camera, button, hint);
+  assert.ok(hint.hidden && button.hidden);
+  assert.equal(loads(), 0);
+});
+
 test('the closed lab stays self-contained until the doors are used', async () => {
   const { room, walk, camera, face, step, loads } = fixture();
   assert.equal(face(-1.54, 4.81, 0, 0), null);
@@ -398,7 +412,7 @@ test('the packed house preserves its two UV layers and baked upholstery colours'
   assert.ok(warm > 1000 && cool > 1000, 'furnishings have both warm and cool colours');
 });
 
-test('each vanity reflects only inside its room, with both arches sharing a pass', async () => {
+test('each vanity has its own reflection, with both arches sharing a pass', async () => {
   const { face, enter, room } = fixture((model) => addMirrors(model, true));
   await enter();
   const mirrors = room.getObjectsByProperty('isReflector', true);
@@ -418,6 +432,36 @@ test('each vanity reflects only inside its room, with both arches sharing a pass
   assert.equal(glassAt(-8.63, 5.43), visible()[0]);
   face(-11.4, 5, -11.4, 1.2);
   assert.deepEqual(visible(), []);
+  for (const mirror of mirrors) mirror.dispose();
+});
+
+test('the vanity still reflects through the open bathroom door on entry and exit', async () => {
+  const { face, enter, room, walk, step } = fixture((model) => addMirrors(model, true));
+  await enter();
+  const mirrors = room.getObjectsByProperty('isReflector', true);
+  const visible = () => mirrors.filter((obj) => obj.visible);
+  const look = (x) => face(x, 3.819, -15.43, 1.34);
+  assert.equal(face(-11.4, 3.62, -13.2, 3.62), 'Open bathroom');
+  await walk.toggle();
+  step();
+  look(-14);
+  const [vanity] = visible();
+  assert.ok(vanity);
+  for (const x of [-13.062, -12.885, -12.5, -12.885, -13.062]) {
+    look(x);
+    assert.ok(visible().length === 1 && visible()[0] === vanity, 'x = ' + x);
+  }
+  face(-12.885, 3.819, -11.4, 3.819);
+  assert.equal(visible().length, 0, 'looking away');
+  face(-12.885, 2.7, -15.43, 1.34);
+  assert.equal(visible().length, 0, 'behind the wall');
+  assert.equal(face(-12.6, 3.62, -13.2, 3.62), 'Close bathroom');
+  await walk.toggle();
+  step();
+  look(-12.885);
+  assert.equal(visible().length, 0, 'behind the closed door');
+  look(-14);
+  assert.equal(visible()[0], vanity, 'inside with the door closed');
   for (const mirror of mirrors) mirror.dispose();
 });
 
