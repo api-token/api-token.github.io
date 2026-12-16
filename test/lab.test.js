@@ -13,10 +13,18 @@ const { scene } = await new GLTFLoader().parseAsync(
 );
 const shell = scene.getObjectByName('Architecture');
 
-test('each picture light has a support between its housing and the trim', () => {
+test('each picture light connects continuously to the wall trim', () => {
   for (const z of [2.48, 3.69, 4.9]) {
-    const ray = new Raycaster(new Vector3(5.64, 4.3, z), new Vector3(0, -1, 0), 0, 0.25);
-    assert.ok(ray.intersectObject(scene).length, `unsupported light at z=${z}`);
+    const ray = new Raycaster(new Vector3(5.25, 4.202, z + 0.001), new Vector3(1, 0, 0), 0, 0.56);
+    const hits = ray.intersectObject(scene);
+    assert.ok(hits[0]?.point.x < 5.42, `missing housing at z=${z}`);
+    let layers = 0;
+    for (const { object, face, point } of hits) {
+      if (object === shell) break;
+      layers -= Math.sign(face.normal.x);
+      assert.ok(layers > 0, `gap after x=${point.x} at z=${z}`);
+    }
+    assert.ok(hits.some(hit => hit.object === shell), `missing trim at z=${z}`);
   }
 });
 

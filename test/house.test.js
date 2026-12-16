@@ -462,7 +462,7 @@ for (const [near, far, pose] of [
     step();
     assert.equal(face(...pose), 'Open ' + far);
     assert.ok(walk.blocked(pose[2], pose[3]));
-    await walk.toggle();
+    tapCenter();
     step();
     assert.equal(face(...pose), 'Close ' + far);
     assert.ok(!walk.blocked(pose[2], pose[3]));
