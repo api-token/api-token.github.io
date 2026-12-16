@@ -50,7 +50,9 @@ def pad(fabric, cord, w, d, thickness, kind):
         if back:
             # Sweep the shoulders forward and let the top corners fall away.
             u = 2 * x / w
-            return x, 0.98 * t + 0.199 * z + 0.037 * u * u, -0.98 * z + 0.199 * t - 0.026 * u * u
+            # Compress the rear face against the inside of the cap rail.
+            depth = max(0.98 * t + 0.199 * z + 0.037 * u * u, -0.071)
+            return x, depth, -0.98 * z + 0.199 * t - 0.026 * u * u
         if arm:
             rise = (0.5 - z / d) ** 3
             return x, z, t + (0.14 if w < 0.2 else 0.18) * rise * (0.5 + t / thickness)
@@ -203,8 +205,8 @@ def seating(name, w, d, h):
         return
 
     for side in (-1, 1):
-        with at(side * (w - arm) / 2, 0.041, 0.671):
-            pad(fabric, cord, arm - 0.009, d - 0.113, 0.142, "arm")
+        with at(side * (w - arm) / 2, 0.073, 0.671):
+            pad(fabric, cord, arm - 0.009, d - 0.177, 0.142, "arm")
 
     span = w - 2 * arm
     step = span / (3 if sofa else 1)

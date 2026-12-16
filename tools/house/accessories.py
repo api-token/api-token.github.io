@@ -22,7 +22,7 @@ from geometry import (
     umber,
     walnut,
 )
-from lighting import amber, hoop, pin, silk
+from lighting import amber, hoop, milk, pin, silk
 
 leather = finish("Cordovan binding", "642331")
 indigo = finish("Indigo cloth", "324163")
@@ -60,6 +60,13 @@ def lamp(x, z, y, scale=1, glaze=malachite):
         hoop(0, 0, 0.122 * s, 0.135 * s, 0.005, 18)
         pin((0, 0, 0.31 * s), (0, 0, 0.67 * s), 0.024 * s)
         pin((0, 0, 0.304 * s), (0, 0, 0.34 * s), 0.067 * s, 0.034 * s)
+        pin((0, 0, 0.395 * s), (0, 0, 0.452 * s), 0.031 * s, 0.042 * s)
+        globe(milk, (0, 0, 0.503 * s), (0.057 * s, 0.057 * s, 0.071 * s), 14, 8, mode="Solid")
+        pin((0, 0, 0.602 * s), (0, 0, 0.628 * s), 0.034 * s)
+        for i in range(3):
+            a = i * tau / 3
+            u, v = s * cos(a), s * sin(a)
+            pin((0.029 * u, 0.029 * v, 0.615 * s), (0.143 * u, 0.143 * v, 0.633 * s), 0.005 * s)
         globe(brass, (0, 0, 0.676 * s), (0.022 * s, 0.022 * s, 0.029 * s), 10, 5, mode="Solid")
         turn(silk, 0, 0, [(0.243 * s, 0.364 * s), (0.143 * s, 0.632 * s)], 32, mode="Solid")
         for r, h in [(0.243, 0.365), (0.143, 0.633)]:

@@ -100,9 +100,9 @@ def tea():
         0,
         [(0, 0), (0.333, 0), (0.351, 0.024), (0.351, 0.038), (0.341, 0.038), (0.322, 0.018), (0, 0.018)],
         32,
-        stretch=0.79,
+        stretch=0.66,
     )
-    with at(-0.104, -0.04, 0.018):
+    with at(0, -0.02, 0.018):
         turn(
             malachite,
             0,
@@ -127,8 +127,8 @@ def tea():
             rod(malachite, (0, z * 0.75, 0.111), (0, z * 1.2, 0.111), 0.019, 10)
         rod(malachite, (0.063, 0, 0.066), (0.156, 0, 0.162), 0.042, 12, 0.014)
         rod(velvet, (0.152, 0, 0.16), (0.158, 0, 0.164), 0.013, 12)
-    for z in [-0.109, 0.093]:
-        x = 0.134
+    for x in [-0.185, 0.185]:
+        z = -0.098
         turn(
             chalk,
             x,
@@ -187,10 +187,10 @@ def tables(name, w, d, h):
             greenery(0.351, 3)
     elif name == "Tea table":
         pedestal(w, d, h)
-        with at(-0.133, 0.062, h):
+        with at(0, -0.2, h):
             tea()
-        books(0.5, -0.049, h, 2, 0.347)
-        with at(-0.651, 0, h):
+        books(0.548, 0.033, h, 2, 0.347)
+        with at(-0.6, 0.01, h):
             greenery(0.279, 5)
     elif name.endswith(" lamp"):
         r = w / 2
