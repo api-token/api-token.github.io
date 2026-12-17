@@ -3,7 +3,7 @@
 <defs>
   <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M0 0V7" stroke="#67928b" stroke-width="1" opacity=".25"/></pattern>
   <pattern id="tile" width="19.8" height="19.8" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" fill="none" stroke="#8ca59f" stroke-width=".8"/></pattern>
-  <pattern id="checker" x="339.08" y="651.68" width="34.255" height="36.503" patternUnits="userSpaceOnUse" viewBox="0 0 2 2" preserveAspectRatio="none">
+  <pattern id="checker" x="395.6" y="651.68" width="37.68" height="36.503" patternUnits="userSpaceOnUse" viewBox="0 0 2 2" preserveAspectRatio="none">
     <path d="M0 0H1V1H0Z M1 1H2V2H1Z" fill="#213e40" opacity=".10"/>
   </pattern>
 </defs>
@@ -25,11 +25,11 @@
 <rect x="414.44" y="448.21" width="113.04" height="71.59" rx="0" fill="#e1eae4" stroke="none" stroke-width="1"/>
 <rect x="414.44" y="448.21" width="113.04" height="71.59" rx="0" fill="url(#tile)" stroke="none" stroke-width="1"/>
 <rect x="113.0" y="519.8" width="414.48" height="131.88" rx="0" fill="#f1e4ce" stroke="none" stroke-width="1"/>
-<rect x="150.68" y="651.68" width="188.4" height="238.64" rx="0" fill="#f1e4ce" stroke="none" stroke-width="1"/>
-<rect x="339.08" y="651.68" width="188.4" height="292.02" rx="0" fill="#f3ecdb" stroke="none" stroke-width="1"/>
-<rect x="339.08" y="651.68" width="188.4" height="292.02" fill="url(#checker)"/>
+<rect x="150.68" y="651.68" width="244.92" height="238.64" rx="0" fill="#f1e4ce" stroke="none" stroke-width="1"/>
+<path d="M395.6 651.68H527.48V943.7H339.08V890.32H395.6Z" fill="#f3ecdb"/>
+<path d="M395.6 651.68H527.48V943.7H339.08V890.32H395.6Z" fill="url(#checker)"/>
 <rect x="527.48" y="519.8" width="376.8" height="423.9" rx="0" fill="#f1e4ce" stroke="none" stroke-width="1"/>
-<path d="M182.08 651.68L339.08 651.68" stroke="#bfa579" stroke-width="1.7" stroke-dasharray="6 6"/>
+<path d="M182.08 651.68L395.6 651.68" stroke="#bfa579" stroke-width="1.7" stroke-dasharray="6 6"/>
 <path d="M113.0 102.46L113.0 114.46" stroke="#63736c" stroke-width="1" />
 <path d="M527.48 102.46L527.48 114.46" stroke="#63736c" stroke-width="1" />
 <path d="M113.0 108.46L527.48 108.46" stroke="#63736c" stroke-width="0.9" />
@@ -121,7 +121,7 @@
 <path d="M715.88 519.8 A38.31 38.31 0 0 0 754.19 558.11" stroke="#b66537" stroke-width="1.4" fill="none" stroke-dasharray="4 3"/>
 <path d="M754.19 519.8L904.28 519.8" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
 <path d="M113.0 651.68L182.08 651.68" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
-<path d="M339.08 651.68L459.03 651.68" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
+<path d="M395.6 651.68L459.03 651.68" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
 <path d="M513.04 651.68L527.48 651.68" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
 <path d="M150.68 890.32L175.17 890.32" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
 <path d="M175.17 888.84L314.59 888.84" stroke="#197e7c" stroke-width="1.45" stroke-linecap="square"/>
@@ -129,7 +129,7 @@
 <path d="M209.55 890.32L210.5 890.32" stroke="#197e7c" stroke-width="5" stroke-linecap="butt"/>
 <path d="M244.41 890.32L245.35 890.32" stroke="#197e7c" stroke-width="5" stroke-linecap="butt"/>
 <path d="M279.26 890.32L280.21 890.32" stroke="#197e7c" stroke-width="5" stroke-linecap="butt"/>
-<path d="M314.59 890.32L339.08 890.32" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
+<path d="M314.59 890.32L395.6 890.32" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
 <path d="M339.08 943.7L351.33 943.7" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
 <path d="M351.33 942.22L386.49 942.22" stroke="#197e7c" stroke-width="1.45" stroke-linecap="square"/>
 <path d="M351.33 945.18L386.49 945.18" stroke="#197e7c" stroke-width="1.45" stroke-linecap="square"/>
@@ -188,7 +188,7 @@
 <path d="M297.95 431.88L301.4 427.17" stroke="#b66537" stroke-width="2" />
 <path d="M304.85 431.88L301.4 427.17" stroke="#b66537" stroke-width="2" />
 <path d="M301.4 462.97L301.4 519.8" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
-<path d="M339.08 651.68L339.08 794.24 M339.08 851.38L339.08 943.7" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
+<path d="M395.6 651.68L395.6 794.24 M395.6 851.38L395.6 890.32 M339.08 890.32L339.08 943.7" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
 <path d="M357.92 143.0L357.92 369.08" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
 <path d="M414.44 369.08L414.44 377.87" stroke="#213e40" stroke-width="7" stroke-linecap="square"/>
 <path d="M414.44 377.87L414.44 410.84" stroke="#b66537" stroke-width="2" stroke-linecap="butt"/>
@@ -231,10 +231,10 @@
 <text x="470.96" y="502.0" font-size="11.5" class="sub" text-anchor="middle">3.6 × 2.28</text>
 <text x="320.24" y="582.74" font-size="20" class="name" text-anchor="middle">Dining</text>
 <text x="320.24" y="603.74" font-size="13" class="sub" text-anchor="middle">13.2 × 4.2</text>
-<text x="244.88" y="768.0" font-size="20" class="name" text-anchor="middle">Kitchen</text>
-<text x="244.88" y="789.0" font-size="13" class="sub" text-anchor="middle">6 × 7.6</text>
-<text x="433.28" y="794.69" font-size="20" class="name" text-anchor="middle">Entry gallery</text>
-<text x="433.28" y="815.69" font-size="13" class="sub" text-anchor="middle">6 × 9.3</text>
+<text x="273.14" y="768.0" font-size="20" class="name" text-anchor="middle">Kitchen</text>
+<text x="273.14" y="789.0" font-size="13" class="sub" text-anchor="middle">7.8 × 7.6</text>
+<text x="461.54" y="768.0" font-size="17" class="name" text-anchor="middle">Entry gallery</text>
+<text x="461.54" y="789.0" font-size="13" class="sub" text-anchor="middle">4.2 × 9.3</text>
 <text x="715.88" y="704.75" font-size="14" class="warm" text-anchor="middle">LIVING  /  MUSIC</text>
 <text x="715.88" y="739.6" font-size="34" class="name" text-anchor="middle">Great room</text>
 <text x="715.88" y="770.69" font-size="17" class="sub" text-anchor="middle">12 × 13.5 m</text>

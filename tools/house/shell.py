@@ -33,7 +33,7 @@ from geometry import (
     woods,
 )
 from layout import BEDROOMS, KITCHEN, SERVICE
-from plan import ENTRY_SPAN, LAKE_WINDOW, POCKETS, PORCH, ROOMS, WALLS, room_at
+from plan import ENTRY_SPAN, GALLERY_RETURN, LAKE_WINDOW, POCKETS, PORCH, ROOMS, WALLS, room_at
 
 EAVES = 4.23
 RIDGE = 6.35
@@ -73,10 +73,18 @@ def floor(name, left, back, right, front):
         n = round((right - left) / 0.57)
         m = round((front - back) / 0.57)
         w, d = (right - left) / n, (front - back) / m
-        for i in range(n):
-            for j in range(m):
+        for j in range(m):
+            # Continue the same check pattern into the recess by the porch.
+            first = 0
+            if name == "Entry gallery" and back + (j + 0.5) * d > ROOMS["Kitchen"][3]:
+                first = round((GALLERY_RETURN - left) / w)
+            for i in range(first, n):
                 mat = (sandstone if (i + j) % 2 else slate) if name == "Entry gallery" else tile
-                panel(mat, (left + i * w, back + (j + 1) * d, 0), (w - 0.005, 0, 0), (0, -d + 0.005, 0))
+                start = back + j * d
+                if i < 0:
+                    start = max(start, ROOMS["Kitchen"][3])
+                end = back + (j + 1) * d
+                panel(mat, (left + i * w, end, 0), (w - 0.005, 0, 0), (0, start - end + 0.005, 0))
         return
     hardwood(left, back, right, front)
 
@@ -731,14 +739,16 @@ def structure():
     roof()
 
     # Cap both open ends of the dining span and the projecting corner by the sink.
-    for x, z in [(-16.95, back), (corner_x, back), (corner_x + 0.03, corner_z)]:
+    for x, z in [(-16.95, back), (corner_x, back), (corner_x, corner_z)]:
         with at(x, z, name="Kitchen post"):
             block(walnut, (0, 0, CEILING / 2), (0.26, 0.28, CEILING))
             block(umber, (0, 0, 0.085), (0.29, 0.31, 0.17))
             block(oak, (0, 0, CEILING - 0.29), (0.33, 0.39, 0.06))
             obstacle(0, 0, 0.26, 0.28)
 
-    with at(corner_x, corner_z, angle=90, name="Gallery return"):
+    with at(GALLERY_RETURN, corner_z, angle=90, name="Gallery return"):
+        # Close the siding corner flush with the back of the sink counter.
+        block(walnut, (0.04, 0, CEILING / 2), (0.20, 0.26, CEILING))
         span = front - corner_z
         exterior(0.14, span - 0.08, 0, CEILING)
         block(cedar, (span, 0.06, CEILING / 2), (0.16, 0.12, CEILING))

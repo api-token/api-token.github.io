@@ -58,8 +58,8 @@ def wall_art():
         # The music and atlas cabinets flank the lab doors.
         (STARS, -3.83, 6.08, 2.22, 0, 1.57, True),
         (CRANE, 3.72, 6.08, 2.25, 0, 1.38, True),
-        (BLOOM, -10.1, 10.28, 2.084, 0, 1.71, True),
-        (SIERRA, -11.92, 12.8, 1.94, -90, 1.83, False),
+        (BLOOM, -10.12, 12.83, 2.084, -90, 1.71, True),
+        (SIERRA, -9.2, 10.28, 1.94, 0, 1.32, False),
         (CEDARS, -15.25, 6.08, 1.94, 0, 0.98, False),
         (MORNING, -8.685, 6.08, 2.129, 0, 1.96, True),
         (medallion, -15.6, -5.92, 2.26, 0, 1.38, False),
