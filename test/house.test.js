@@ -275,6 +275,8 @@ test('the house has continuous walkable routes through every room and back to th
   assert.ok(walk.blocked(-19.2, 8.1), 'former entrance is now a window');
   assert.ok(walk.blocked(-15.25, 8.1), 'dining table');
   assert.ok(walk.blocked(-6.48, 13.25), 'hall tree');
+  assert.ok(walk.blocked(-6, 16.3), 'narrowed gallery opening to the great room');
+  assert.ok(walk.blocked(-9, 10.2), 'north gallery wall');
   assert.ok(walk.blocked(-9, 19.5));
   assert.equal(face(-9, 18, -9, 19.5), 'Open porch doors');
   await walk.toggle();
@@ -300,7 +302,8 @@ test('the house has continuous walkable routes through every room and back to th
     ['lab threshold', 0, 6], ['great room', 0, 8], ['record player', 3.4, 7.65],
     ['lake seat', 0, 18], ['lake windows', -2.8, 18.85],
     ['covered porch', -9, 20.6], ['gallery center', -9, 14.1], ['gallery passage', -6, 17.3],
-    ['entrance', -9, 18], ['dining passage', -6, 9.1], ['hall turn', -11.4, 8],
+    ['entrance', -9, 18], ['dining passage', -6, 7.95], ['hall turn', -11.4, 8],
+    ['gallery to dining', -7.32, 10.2], ['gallery to kitchen', -12, 15.65],
     ['dining window seat', -18, 8.1], ['dining', -12, 8.1], ['kitchen', -15.6, 11.3], ['hall', -11.4, 3.62],
     ['main', -12.44, 0], ['guest', -10.28, 0], ['bathroom', -14, 3.62],
     ['laundry', -8.8, 2], ['powder room', -8.8, 5.29],
@@ -313,9 +316,9 @@ test('the house has continuous walkable routes through every room and back to th
       if (sign < 0) assert.ok(Math.abs(hit.point.y) < 0.09, name + ' floor level');
     }
   }
-  // Keep the full gallery aisle clear from the dining opening to the doors.
+  // Keep the gallery aisle clear between the print cabinet and the porch doors.
   for (let x = -9.5; x <= -7.7; x += spacing) {
-    for (let z = 10.2; z <= 18.4; z += spacing) {
+    for (let z = 11.2; z <= 18.4; z += spacing) {
       assert.ok(!walk.blocked(x, z), 'gallery obstruction at ' + [x, z]);
     }
   }
@@ -471,6 +474,32 @@ test('the powder room crown stands proud of the service lining up to the ceiling
   }
 });
 
+test('the kitchen opens into dining and the gallery partition screens the island', async () => {
+  const { enter, walk } = fixture();
+  await enter();
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const south = new Raycaster(new Vector3(), new Vector3(0, 0, 1), 0, 0.7);
+  for (let x = -16.5; x <= -12.5; x += 0.25) {
+    assert.ok(!walk.blocked(x, 10.2), 'dining opening at ' + x);
+    for (const y of [0.2, 1.73, 3.1]) {
+      south.ray.origin.set(x, y, 9.85);
+      assert.equal(south.intersectObject(walls).length, 0, 'partition at ' + [x, y]);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const across = new Raycaster(new Vector3(), new Vector3(side, 0, 0), 0, 0.6);
+    for (const z of [11, 13.66, 15.65, 17.25]) {
+      const solid = z !== 15.65;
+      assert.equal(walk.blocked(-12, z), solid, 'gallery collision at ' + z);
+      for (const y of [0.4, 1.73, 2.86]) {
+        across.ray.origin.set(-12 - side * 0.3, y, z);
+        assert.equal(across.intersectObject(walls).length > 0, solid, 'gallery wall at ' + [z, y]);
+      }
+    }
+  }
+});
+
 test('the kitchen wall meets the gallery return from both sides', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
@@ -511,11 +540,11 @@ test('hardwood continues into dining and the checkerboard stays inside the galle
   }
   let crossings = 0;
   for (let i = 0; i < 11; i++) {
-    const span = floorSpan(-6, 8.23 + (i + 0.5) * 1.75 / 11);
+    const span = floorSpan(-6, 7.37 + (i + 0.5) * 2.51 / 11);
     if (span && span[0] < -6.01 && span[1] > -5.99) crossings++;
   }
   assert.ok(crossings >= 9, 'expected continuous boards into dining');
-  for (const z of [10.5, 14.2, 17.4, 19.2]) {
+  for (const z of [11.15, 14.2, 17.4, 19.2]) {
     for (const x of [-10.75, -9, -7.1]) {
       const [left, right] = floorSpan(x, z);
       assert.ok(left >= -12.001 && right <= -5.999 && Math.abs(right - left - 0.54) < 0.002);

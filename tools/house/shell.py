@@ -667,7 +667,6 @@ def roof():
             block(cedar, ((-19.14 + end) / 2, z, 3.469), (end + 19.14, 0.218, 0.357))
         for z in (10.46, 11.75, 16.95):
             block(walnut, (-12, z, 3.51), (11.9, 0.201, 0.28))
-        block(walnut, (-12.02, 14, 3.455), (0.206, 7.51, 0.371))
 
 
 def outlet():
@@ -731,13 +730,13 @@ def structure():
     gable(19.42)
     roof()
 
-    # At the projecting corner the two plaster faces stop short of each
-    # other. Set the post just clear of the sink counter and lap both trims.
-    with at(corner_x + 0.03, corner_z, name="Kitchen post"):
-        block(walnut, (0, 0, CEILING / 2), (0.26, 0.28, CEILING))
-        block(umber, (0, 0, 0.085), (0.29, 0.31, 0.17))
-        block(oak, (0, 0, CEILING - 0.29), (0.33, 0.39, 0.06))
-        obstacle(0, 0, 0.26, 0.28)
+    # Cap both open ends of the dining span and the projecting corner by the sink.
+    for x, z in [(-16.95, back), (corner_x, back), (corner_x + 0.03, corner_z)]:
+        with at(x, z, name="Kitchen post"):
+            block(walnut, (0, 0, CEILING / 2), (0.26, 0.28, CEILING))
+            block(umber, (0, 0, 0.085), (0.29, 0.31, 0.17))
+            block(oak, (0, 0, CEILING - 0.29), (0.33, 0.39, 0.06))
+            obstacle(0, 0, 0.26, 0.28)
 
     with at(corner_x, corner_z, angle=90, name="Gallery return"):
         span = front - corner_z

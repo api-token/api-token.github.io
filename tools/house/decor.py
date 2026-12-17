@@ -22,7 +22,7 @@ from geometry import (
 from layout import TABLE_CENTER
 from lighting import pin
 from plan import room_at
-from prints import ASPEN, MEADOW, PHASES, POND, RIDGE, BLOOM, CEDARS, CRANE, KILIM, MORNING, RUG, RUNNER, STARS
+from prints import ASPEN, MEADOW, PHASES, POND, RIDGE, SIERRA, BLOOM, CEDARS, CRANE, KILIM, MORNING, RUG, RUNNER, STARS
 
 rust = finish("Sumac", "a54530")
 honey = finish("Straw", "f3bb69")
@@ -58,9 +58,10 @@ def wall_art():
         # The music and atlas cabinets flank the lab doors.
         (STARS, -3.83, 6.08, 2.22, 0, 1.57, True),
         (CRANE, 3.72, 6.08, 2.25, 0, 1.38, True),
-        (BLOOM, -8.58, 6.08, 2.084, 0, 1.71, True),
+        (BLOOM, -10.1, 10.28, 2.084, 0, 1.71, True),
+        (SIERRA, -11.92, 12.8, 1.94, -90, 1.83, False),
         (CEDARS, -15.25, 6.08, 1.94, 0, 0.98, False),
-        (MORNING, -11.98, 10.12, 2.129, 180, 1.96, True),
+        (MORNING, -8.685, 6.08, 2.129, 0, 1.96, True),
         (medallion, -15.6, -5.92, 2.26, 0, 1.38, False),
         (ASPEN, -11.48, -3.91, 1.976, 90, 1.079, False),
         (RIDGE, -6.08, -3.38, 2.179, 90, 1.78, False),
