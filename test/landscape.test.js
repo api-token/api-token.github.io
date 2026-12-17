@@ -69,10 +69,10 @@ test('house windows enable the exterior only while supplied and in view', async 
 
 test('glazing spans the lab and house windows and leaves the porch open', async () => {
   const { scene, camera, update, ready } = fixture();
-  const side = new Box3(new Vector3(-19.325, 0.31, 6.38), new Vector3(-19.075, 3.04, 6.685));
-  const porch = new Box3(new Vector3(-21.2, 0, 6.1), new Vector3(-19.2, 3.54, 10.1));
-  camera.position.set(-17, 1.73, 7.47);
-  camera.lookAt(-21, 1.73, 7.47);
+  const side = new Box3(new Vector3(-10.09, 0.31, 19.375), new Vector3(-9.785, 3.04, 19.625));
+  const porch = new Box3(new Vector3(-11, 0, 19.5), new Vector3(-7, 3.54, 21.5));
+  camera.position.set(-9, 1.73, 17.3);
+  camera.lookAt(-9, 1.73, 21);
   update(camera, [side, porch]);
   await ready;
   scene.updateMatrixWorld();
@@ -84,8 +84,8 @@ test('glazing spans the lab and house windows and leaves the porch open', async 
   }
   assert.deepEqual(hits(1, 0, 0, -1).map(d => d.toFixed(2)), ['5.85']);
   assert.deepEqual(hits(0, -1, 1, 0).map(d => d.toFixed(2)), ['5.85']);
-  assert.deepEqual(hits(-17, 6.5, -1, 0).map(d => d.toFixed(2)), ['2.20']);
-  assert.deepEqual(hits(-17, 7.47, -1, 0), []);
+  assert.deepEqual(hits(-9.9, 17.3, 0, 1).map(d => d.toFixed(2)), ['2.20']);
+  assert.deepEqual(hits(-9, 17.3, 0, 1), []);
 });
 
 const { scene, camera, update, ready } = fixture();
@@ -94,12 +94,12 @@ camera.lookAt(0, 1.49, 0);
 update(camera);
 await ready;
 
-// Include the entire foundation, vaulted roof and west stoop.
+// Include the entire foundation, vaulted roof and south porch.
 const wings = [
   new Box3(new Vector3(-19.2, -4, -6), new Vector3(6, 6.5, 10.2)),
   new Box3(new Vector3(-18, -4, 10.2), new Vector3(6, 6.5, 17.8)),
   new Box3(new Vector3(-12, -4, 17.8), new Vector3(6, 6.5, 19.5)),
-  new Box3(new Vector3(-21.2, -4, 6.1), new Vector3(-19.2, 6.5, 10.1)),
+  new Box3(new Vector3(-11, -4, 19.5), new Vector3(-7, 6.5, 21.5)),
 ];
 
 test('trunks, branches, fine shoots and rocks clear the house by 30 cm', () => {
@@ -170,8 +170,8 @@ test('the new stands have roots in the ground on both wings', () => {
     ray.ray.origin.set(root.x, 1, root.z);
     const ground = ray.intersectObject(shore)[0].point.y;
     assert.ok(root.y <= ground && ground - root.y < 0.25);
-    if (root.x < -21.2) west++;
-    if (root.z > 19.5) south++;
+    if (root.x < -19.2) west++;
+    if (root.z > 21.5) south++;
   }
   assert.ok(west > 0 && south > 0);
 });

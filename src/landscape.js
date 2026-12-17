@@ -101,7 +101,7 @@ function houseDistance(x, z) {
     hypot(Math.max(-19.2 - x, 0, x - 6), Math.max(-6 - z, 0, z - 10.2)),
     hypot(Math.max(-18 - x, 0, x - 6), Math.max(10.2 - z, 0, z - 17.8)),
     hypot(Math.max(-12 - x, 0, x - 6), Math.max(17.8 - z, 0, z - 19.5)),
-    hypot(Math.max(-21.2 - x, 0, x + 19.2), Math.max(6.1 - z, 0, z - 10.1)),
+    hypot(Math.max(-11 - x, 0, x + 7), Math.max(19.5 - z, 0, z - 21.5)),
   );
 }
 

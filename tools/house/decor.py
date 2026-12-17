@@ -19,9 +19,10 @@ from geometry import (
     tube,
     walnut,
 )
+from layout import TABLE_CENTER
 from lighting import pin
 from plan import room_at
-from prints import ASPEN, MEADOW, PHASES, POND, RIDGE, BLOOM, CEDARS, CRANE, KILIM, MORNING, RUG, RUNNER, STARS
+from prints import ASPEN, MEADOW, PHASES, POND, RIDGE, SIERRA, BLOOM, CEDARS, CRANE, KILIM, MORNING, RUG, RUNNER, STARS
 
 rust = finish("Sumac", "a54530")
 honey = finish("Straw", "f3bb69")
@@ -57,9 +58,10 @@ def wall_art():
         # The music and atlas cabinets flank the lab doors.
         (STARS, -3.83, 6.08, 2.22, 0, 1.57, True),
         (CRANE, 3.72, 6.08, 2.25, 0, 1.38, True),
-        (BLOOM, -11.97, 10.12, 2.084, 180, 1.71, True),
-        (CEDARS, -7.83, 6.08, 1.94, 0, 0.98, False),
-        (MORNING, -6.08, 13.09, 2.129, 90, 1.96, True),
+        (BLOOM, -10.12, 12.83, 2.084, -90, 1.71, True),
+        (SIERRA, -9.2, 10.28, 1.94, 0, 1.32, False),
+        (CEDARS, -15.25, 6.08, 1.94, 0, 0.98, False),
+        (MORNING, -8.685, 6.08, 2.129, 0, 1.96, True),
         (medallion, -15.6, -5.92, 2.26, 0, 1.38, False),
         (ASPEN, -11.48, -3.91, 1.976, 90, 1.079, False),
         (RIDGE, -6.08, -3.38, 2.179, 90, 1.78, False),
@@ -76,7 +78,7 @@ def rugs():
     for art, x, z, width, depth, rotation in [
         (RUG, -2.34, 12.94, 6.12, 4.84, 90),
         (KILIM, 3.9, 8.94, 3.58, 3.87, 0),
-        (RUNNER, -9.47, 14.28, 3.71, 5.38, 0),
+        (RUNNER, *TABLE_CENTER, 3.51, 5.38, 90),
         (KILIM, -15.6, -3.72, 4.58, 3.38, 0),
         (RUG, -8.02, -3.38, 3.86, 3.47, 90),
     ]:
@@ -137,7 +139,7 @@ def fabric():
     for x, z, angle, w, top, sill, mat, sides, rollers in [
         (-19.2, -2.58, -90, 5.08, 3.2, 0.72, rust, [-1, 1], 5),
         (-8.7, -6, 0, 3.88, 3.2, 0.81, rust, [-1, 1], 3),
-        (-9, 19.5, 180, 4.76, 3.26, 0.69, velvet, [-1, 1], 0),
+        (-19.2, 8.1, -90, 3.12, 3.2, 0.81, velvet, [-1, 1], 0),
         (-3.945, 19.5, 180, 3.03, 3.69, 0.68, rust, [1], 0),
         (3.945, 19.5, 180, 3.03, 3.69, 0.68, rust, [-1], 0),
     ]:

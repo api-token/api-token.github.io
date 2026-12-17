@@ -136,10 +136,10 @@ async function loadLab(scene, renderer, reflections, mobile, invalidate) {
   const updateSteam = addSteam(scene, shell.userData.steam, mobile.matches);
   const house = createHouse(room, async () => {
     const packed = import('three/addons/libs/meshopt_decoder.module.js').then(({ MeshoptDecoder }) =>
-      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + 'house.glb'),
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(base + 'house.glb?porch=south'),
     );
     const [{ scene: model }, light, detail, mirrors] = await Promise.all([
-      packed, textures.loadAsync('house-light.webp'), textures.loadAsync('house-finishes.webp'),
+      packed, textures.loadAsync('house-light.webp?porch=south'), textures.loadAsync('house-finishes.webp'),
       reflections && import('./mirrors.js'),
     ]);
     const structure = model.getObjectByName('Walls');

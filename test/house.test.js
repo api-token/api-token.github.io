@@ -186,13 +186,13 @@ test('tied drapes stop the walker but leave a path behind the reading chair', as
   assert.ok(!walk.blocked(-18.85, -4.25), 'beside the bedroom drape');
 });
 
-test('the bath shade screens the shower from the porch and leaves the upper view open', () => {
+test('the bath shade screens the shower from the west bank and leaves the upper view open', () => {
   house.updateMatrixWorld();
-  const porch = new Vector3(-20.69, 1.73, 6.64);
+  const bank = new Vector3(-20.69, 1.73, 6.64);
   for (const y of [1.25, 1.73, 2.1, 2.3]) {
-    const direction = new Vector3(-16.93, y, 1.96).sub(porch).normalize();
-    const glass = (-19.2 - porch.x) / direction.x;
-    const ray = new Raycaster(porch, direction, glass + 0.02, glass + 0.4);
+    const direction = new Vector3(-16.93, y, 1.96).sub(bank).normalize();
+    const glass = (-19.2 - bank.x) / direction.x;
+    const ray = new Raycaster(bank, direction, glass + 0.02, glass + 0.4);
     assert.ok(ray.intersectObject(house).length, 'clear sightline to stall at ' + y);
   }
   const upper = new Raycaster(new Vector3(-18.7, 2.32, 4.3), new Vector3(-1, 0, 0), 0, 0.48);
@@ -272,11 +272,16 @@ test('the house has continuous walkable routes through every room and back to th
     step();
     assert.ok(!walk.blocked(x, z));
   }
-  assert.ok(walk.blocked(-19.2, 7.47));
-  assert.equal(face(-17.7, 7.47, -19.2, 7.47), 'Open porch doors');
+  assert.ok(walk.blocked(-19.2, 8.1), 'former entrance is now a window');
+  assert.ok(walk.blocked(-15.25, 8.1), 'dining table');
+  assert.ok(walk.blocked(-6.48, 13.25), 'hall tree');
+  assert.ok(walk.blocked(-6, 16.3), 'narrowed gallery opening to the great room');
+  assert.ok(walk.blocked(-9, 10.2), 'north gallery wall');
+  assert.ok(walk.blocked(-9, 19.5));
+  assert.equal(face(-9, 18, -9, 19.5), 'Open porch doors');
   await walk.toggle();
   step();
-  assert.ok(!walk.blocked(-19.2, 7.47));
+  assert.ok(!walk.blocked(-9, 19.5));
   room.updateMatrixWorld();
   // Flood the same collision model used for WASD and the touch stick.
   const cells = new Set();
@@ -288,7 +293,7 @@ test('the house has continuous walkable routes through every room and back to th
     if (cells.has(key(u, v)) || walk.blocked(u * spacing, v * spacing)) continue;
     const x = u * spacing, z = v * spacing;
     const inside = x > -19.2 && x < 6 && z > -6 && z < 19.5;
-    const porch = x > -21.2 && x <= -19.2 && z > 6.1 && z < 10.1;
+    const porch = x > -11 && x < -7 && z >= 19.5 && z < 21.5;
     assert.ok(inside || porch, 'escaped at ' + [x, z]);
     cells.add(key(u, v));
     queue.push([u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]);
@@ -296,9 +301,11 @@ test('the house has continuous walkable routes through every room and back to th
   for (const [name, x, z] of [
     ['lab threshold', 0, 6], ['great room', 0, 8], ['record player', 3.4, 7.65],
     ['lake seat', 0, 18], ['lake windows', -2.8, 18.85],
-    ['covered porch', -20.5, 7.47], ['gallery center', -13.43, 8.13], ['gallery turn', -11.4, 8],
-    ['entrance', -18.2, 7.5], ['dining passage', -6, 17.3],
-    ['dining', -7.1, 16.2], ['kitchen', -15.6, 11.3], ['hall', -11.4, 3.62],
+    ['covered porch', -9, 20.6], ['gallery center', -8.1, 14.1], ['gallery passage', -6, 17.3],
+    ['entrance', -9, 18], ['dining passage', -6, 7.95], ['hall turn', -11.4, 8],
+    ['gallery to dining', -7.32, 10.2], ['gallery to kitchen', -10.2, 15.65],
+    ['coffee bar aisle', -11.8, 13.6], ['porch recess', -10.55, 18.5],
+    ['dining window seat', -18, 8.1], ['dining', -12, 8.1], ['kitchen', -15.6, 11.3], ['hall', -11.4, 3.62],
     ['main', -12.44, 0], ['guest', -10.28, 0], ['bathroom', -14, 3.62],
     ['laundry', -8.8, 2], ['powder room', -8.8, 5.29],
   ]) {
@@ -310,12 +317,18 @@ test('the house has continuous walkable routes through every room and back to th
       if (sign < 0) assert.ok(Math.abs(hit.point.y) < 0.09, name + ' floor level');
     }
   }
-  // The gallery is a through route. Keep a broad, uninterrupted path between
-  // the entrance and the great room, including the turn into the private hall.
-  for (let x = -18; x < -6.4; x += spacing) {
-    for (let z = 7.7; z <= 9.3; z += spacing) {
+  // Keep the aisle between the print cabinet and hall tree clear up to the bench.
+  for (let x = -9.15; x <= -7.2; x += spacing) {
+    for (let z = 11.4; z <= 18.4; z += spacing) {
       assert.ok(!walk.blocked(x, z), 'gallery obstruction at ' + [x, z]);
     }
+  }
+  // Walk from the gallery to dining past the coffee bar, clear of the cook.
+  for (let x = -11.8; x <= -8.55; x += spacing) {
+    assert.ok(!walk.blocked(x, 15.65), 'kitchen entry at ' + x);
+  }
+  for (let z = 15.65; z >= 8.1; z -= spacing) {
+    assert.ok(!walk.blocked(-11.8, z), 'coffee bar aisle at ' + z);
   }
 });
 
@@ -367,6 +380,16 @@ test('the oven handles have a two-cook aisle to the island', () => {
   assert.ok(handle && Math.abs(handle.point.x + 17.122) < 0.005, 'lower oven pull');
   assert.ok(island && island.point.x < -15, 'west end of island');
   assert.ok(island.distance + handle.distance >= 1.22);
+});
+
+test('the coffee bar faces the island across a clear working aisle', () => {
+  house.updateMatrixWorld();
+  const origin = new Vector3(-11.8, 0.93, 13.58);
+  const [island] = new Raycaster(origin, new Vector3(-1, 0, 0)).intersectObject(house);
+  const [counter] = new Raycaster(origin, new Vector3(1, 0, 0)).intersectObject(house);
+  assert.ok(island && Math.abs(island.point.x + 12.54) < 0.005, 'east end of island');
+  assert.ok(counter && Math.abs(counter.point.x + 11.06) < 0.005, 'coffee counter');
+  assert.ok(counter.distance + island.distance >= 1.22);
 });
 
 test('both ovens show the rack rails behind glass and in front of the enamel', () => {
@@ -469,18 +492,46 @@ test('the powder room crown stands proud of the service lining up to the ceiling
   }
 });
 
-test('the kitchen wall meets the dining return from both sides', () => {
+test('the kitchen opens into dining and the gallery partition screens the island', async () => {
+  const { enter, walk } = fixture();
+  await enter();
+  house.updateMatrixWorld();
+  const walls = house.getObjectByName('Walls');
+  const south = new Raycaster(new Vector3(), new Vector3(0, 0, 1), 0, 0.7);
+  for (let x = -16.5; x <= -10.75; x += 0.25) {
+    assert.ok(!walk.blocked(x, 10.2), 'dining opening at ' + x);
+    for (const y of [0.2, 1.73, 3.1]) {
+      south.ray.origin.set(x, y, 9.85);
+      assert.equal(south.intersectObject(walls).length, 0, 'partition at ' + [x, y]);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const across = new Raycaster(new Vector3(), new Vector3(side, 0, 0), 0, 0.6);
+    for (const z of [11, 13.66, 15.65, 17.25]) {
+      const solid = z !== 15.65;
+      assert.equal(walk.blocked(-10.2, z), solid, 'gallery collision at ' + z);
+      for (const y of [0.4, 1.73, 2.86]) {
+        across.ray.origin.set(-10.2 - side * 0.3, y, z);
+        assert.equal(across.intersectObject(walls).length > 0, solid, 'gallery wall at ' + [z, y]);
+      }
+    }
+  }
+});
+
+test('the kitchen wall meets the gallery return from both sides', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
   for (const y of [0.5, 1.73, 3.1]) {
     const south = new Raycaster(new Vector3(-11.96, y, 17), new Vector3(0, 0, 1), 0, 0.8);
-    const west = new Raycaster(new Vector3(-11, y, 17.76), new Vector3(-1, 0, 0), 0, 1);
+    const west = new Raycaster(new Vector3(-11, y, 18.12), new Vector3(-1, 0, 0), 0, 1);
     assert.ok(south.intersectObject(walls).length, 'kitchen side at ' + y);
-    assert.ok(west.intersectObject(walls).length, 'dining side at ' + y);
+    assert.ok(west.intersectObject(walls).length, 'gallery side at ' + y);
+    const north = new Raycaster(new Vector3(-11, y, 18.12), new Vector3(0, 0, -1), 0, 0.4);
+    assert.ok(north.intersectObject(walls).length, 'back of the porch recess at ' + y);
   }
 });
 
-test('the dining return has an exterior face along the kitchen window view', () => {
+test('the gallery return has an exterior face along the kitchen window view', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
   const ray = new Raycaster(new Vector3(), new Vector3(1, 0, 0), 0, 0.5);
@@ -488,28 +539,38 @@ test('the dining return has an exterior face along the kitchen window view', () 
     for (const y of [0.5, 1.73, 3.1]) {
       ray.ray.origin.set(-12.5, y, z);
       const [hit] = ray.intersectObject(walls);
-      assert.ok(hit && hit.point.x < -12, `exposed dining room at y=${y}, z=${z}`);
+      assert.ok(hit && hit.point.x < -12, `exposed gallery at y=${y}, z=${z}`);
     }
   }
 });
 
-test('hardwood boards run through both openings into the dining room', () => {
+test('hardwood continues into dining and the checkerboard stays inside the gallery', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
   const caster = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 0.06);
-  for (const [name, x, start, end] of [['kitchen', -12, 10.2, 17.8], ['great room', -6, 15.95, 18.71]]) {
-    let crossings = 0;
-    for (let i = 0; i < 11; i++) {
-      caster.ray.origin.set(x, 0.05, start + (i + 0.5) * (end - start) / 11);
-      const [hit] = caster.intersectObject(walls);
-      if (!hit) continue; // A sample can land in a joint.
-      const { a, b, c } = hit.face;
-      const { geometry, matrixWorld } = hit.object;
-      const xs = [a, b, c].map((j) =>
-        new Vector3().fromBufferAttribute(geometry.attributes.position, j).applyMatrix4(matrixWorld).x);
-      if (Math.min(...xs) < x - 0.01 && Math.max(...xs) > x + 0.01) crossings++;
+  function floorSpan(x, z) {
+    caster.ray.origin.set(x, 0.05, z);
+    const [hit] = caster.intersectObject(walls);
+    if (!hit) return; // A sample can land in a joint.
+    const { a, b, c } = hit.face;
+    const { geometry, matrixWorld } = hit.object;
+    const xs = [a, b, c].map((j) =>
+      new Vector3().fromBufferAttribute(geometry.attributes.position, j).applyMatrix4(matrixWorld).x);
+    return [Math.min(...xs), Math.max(...xs)];
+  }
+  let crossings = 0;
+  for (let i = 0; i < 11; i++) {
+    const span = floorSpan(-6, 7.37 + (i + 0.5) * 2.51 / 11);
+    if (span && span[0] < -6.01 && span[1] > -5.99) crossings++;
+  }
+  assert.ok(crossings >= 9, 'expected continuous boards into dining');
+  for (const z of [11.15, 14.2, 17.4, 19.2]) {
+    const edge = z > 17.8 ? -12 : -10.2;
+    for (const x of [edge + 0.3, -8.7, -7.1]) {
+      const [left, right] = floorSpan(x, z);
+      assert.ok(left >= edge - 0.001 && right <= -5.999 && Math.abs(right - left - 0.595) < 0.002);
     }
-    assert.ok(crossings >= 9, 'expected continuous boards into the ' + name);
+    if (z < 17.8) assert.ok(floorSpan(-10.25, z)[1] <= -10.2, 'kitchen boards end at the partition');
   }
 });
 
@@ -623,7 +684,7 @@ test('flames animate in sight of the hearth and pause away from the great room',
   face(-0.6, 15, -5.5, 12.85);
   assert.ok(walk.flicker(0.04, camera.position));
   assert.equal(time.value, 0.04);
-  for (const pose of [[0, 13, 6, 13], [0, 4, -5, 13], [-20, 7.5, -5, 13], [-9, 14, -5, 13]]) {
+  for (const pose of [[0, 13, 6, 13], [0, 4, -5, 13], [-9, 20.6, -5, 13], [-9, 14, -5, 13]]) {
     face(...pose);
     assert.ok(!walk.flicker(0.05, camera.position));
   }
@@ -650,7 +711,7 @@ test('the hall clock runs from 10:08 only while in view', async () => {
   assert.ok(swing() > 0.02 && swing() < 0.04);
   tick(0.65);
   assert.ok(swing() < -0.02 && swing() > -0.04);
-  for (const [x, z] of [[-11.4, 0.5], [-13.85, 4.12], [-8, 4.7], [-16, 9]]) {
+  for (const [x, z] of [[-11.4, 0.5], [-13.85, 4.12], [-8, 4.7], [-17.9, 8.1]]) {
     face(x, z, -11.4, 1.45);
     assert.ok(!tick(60), 'occluded at ' + [x, z]);
   }
@@ -752,7 +813,7 @@ test('an interrupted swing refreshes the step-clear prompt once while the walker
 test('both porch leaves clear the oak saddle even at the hinges', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
-  for (const name of ['NorthDoor', 'SouthDoor']) {
+  for (const name of ['PorchWestDoor', 'PorchEastDoor']) {
     const leaf = house.getObjectByName(name);
     const { x, z } = leaf.position;
     const ray = new Raycaster(new Vector3(x, 0.1, z), new Vector3(0, -1, 0), 0, 0.12);
@@ -763,11 +824,11 @@ test('both porch leaves clear the oak saddle even at the hinges', () => {
 
 test('the closed porch doors seal the meeting line from either side', () => {
   house.updateMatrixWorld();
-  const leaves = ['NorthDoor', 'SouthDoor'].map((name) => house.getObjectByName(name));
+  const leaves = ['PorchWestDoor', 'PorchEastDoor'].map((name) => house.getObjectByName(name));
   for (const side of [-1, 1]) {
-    const ray = new Raycaster(new Vector3(), new Vector3(-side, 0, 0), 0, 0.4);
+    const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -side), 0, 0.4);
     for (const y of [0.12, 1.73, 2.98]) {
-      ray.ray.origin.set(-19.2 + side * 0.2, y, 7.47);
+      ray.ray.origin.set(-9, y, 19.5 + side * 0.2);
       assert.ok(ray.intersectObjects(leaves).length, 'daylight at ' + y);
     }
   }
@@ -776,11 +837,11 @@ test('the closed porch doors seal the meeting line from either side', () => {
 test('the porch beams bear against the roof on all three sides', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
-  for (const [x, z, dx, dz] of [[-20.2, 6.6, 0, -1], [-20.2, 9.6, 0, 1], [-20.7, 8.1, -1, 0]]) {
+  for (const [x, z, dx, dz] of [[-10.5, 20.5, -1, 0], [-7.5, 20.5, 1, 0], [-9, 21, 0, 1]]) {
     const ray = new Raycaster(new Vector3(x, 3.42, z), new Vector3(dx, 0, dz), 0, 0.5);
     assert.ok(ray.intersectObject(walls).length, 'air under the roof at ' + [x, z]);
   }
-  const ledger = new Raycaster(new Vector3(-19.55, 3.34, 7.47), new Vector3(1, 0, 0), 0, 0.2);
+  const ledger = new Raycaster(new Vector3(-9, 3.34, 19.85), new Vector3(0, 0, -1), 0, 0.2);
   assert.ok(ledger.intersectObject(walls).length, 'missing ledger over the doors');
 });
 
@@ -788,10 +849,10 @@ test('the porch rail returns have full posts clear of the door casing', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
   for (const side of [-1, 1]) {
-    const ray = new Raycaster(new Vector3(), new Vector3(0, 0, side), 0, 0.5);
-    for (const x of [-19.42, -19.53]) {
-      ray.ray.origin.set(x, 0.65, 8.1 + side * 1.5);
-      assert.ok(ray.intersectObject(walls).length, 'missing post at ' + [x, side]);
+    const ray = new Raycaster(new Vector3(), new Vector3(side, 0, 0), 0, 0.5);
+    for (const z of [19.72, 19.83]) {
+      ray.ray.origin.set(-9 + side * 1.5, 0.65, z);
+      assert.ok(ray.intersectObject(walls).length, 'missing post at ' + [z, side]);
     }
   }
 });
@@ -799,36 +860,55 @@ test('the porch rail returns have full posts clear of the door casing', () => {
 test('the porch steps descend to the island beyond the closed gate', () => {
   house.updateMatrixWorld();
   const walls = house.getObjectByName('Walls');
-  const gate = new Raycaster(new Vector3(-20.7, 0.59, 7.47), new Vector3(-1, 0, 0), 0, 0.5);
+  const gate = new Raycaster(new Vector3(-9, 0.59, 21), new Vector3(0, 0, 1), 0, 0.5);
   assert.ok(gate.intersectObject(walls).length, 'missing gate at the walk limit');
   const fittings = house.getObjectByName('Fittings');
-  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1.3);
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1.5);
   let top = 0;
-  const stones = Array.from({ length: 8 }, (_, i) => -22.74 - i * 0.46);
-  for (const x of [-21.4, -21.8, ...stones]) {
-    ray.ray.origin.set(x, 0.25, 7.47);
+  const stones = Array.from({ length: 8 }, (_, i) => 23.04 + i * 0.46);
+  for (const z of [21.7, 22.1, ...stones]) {
+    ray.ray.origin.set(-9, 0.25, z);
     const [hit] = ray.intersectObject(fittings);
-    assert.ok(hit && hit.point.y < top && top - hit.point.y < 0.2, 'missing step at ' + x);
-    if (x === -21.4) assert.equal(hit.object.material.name, 'White oak');
+    assert.ok(hit && hit.point.y < top && top - hit.point.y < 0.2, 'missing step at ' + z);
+    if (z === 21.7) assert.equal(hit.object.material.name, 'White oak');
     else assert.match(hit.object.material.name, /^(Slate|Granite)$/);
     top = hit.point.y;
+  }
+});
+
+test('the porch doors swing into the gallery and wait for someone in their path', async () => {
+  const { face, step, walk, room, enter } = fixture();
+  await enter();
+  assert.equal(face(-9.35, 18.96, -9, 19.5), 'Open porch doors');
+  await walk.toggle();
+  step();
+  assert.equal(face(-9.35, 18.96, -9, 19.5), 'Step clear of door');
+  face(-9, 18, -9, 19.5);
+  assert.ok(step());
+  room.updateMatrixWorld();
+  for (const name of ['PorchWestDoor', 'PorchEastDoor']) {
+    const leaf = room.getObjectByName(name);
+    const box = new Box3().setFromObject(leaf, true);
+    assert.ok(box.min.z < 18.84 && box.max.z < 19.53);
+    assert.ok(walk.blocked(leaf.position.x, 19.05));
+    assert.ok(!walk.blocked(leaf.position.x, 19.95));
   }
 });
 
 test('the porch can be closed and reopened from the lookout without walking through the rails', async () => {
   const { face, step, walk, enter } = fixture();
   await enter();
-  face(-17.7, 7.47, -19.2, 7.47);
+  face(-9, 18, -9, 19.5);
   await walk.toggle();
   step();
-  assert.equal(face(-20.3, 7.47, -19.2, 7.47), 'Close porch doors');
+  assert.equal(face(-9, 20.6, -9, 19.5), 'Close porch doors');
   await walk.toggle();
   step();
-  assert.ok(walk.blocked(-19.2, 7.47));
-  assert.ok(walk.blocked(-21, 7.47));
-  assert.ok(walk.blocked(-20.3, 6.25));
-  assert.ok(walk.blocked(-20.3, 10));
+  assert.ok(walk.blocked(-9, 19.5));
+  assert.ok(walk.blocked(-9, 21.3));
+  assert.ok(walk.blocked(-10.85, 20.6));
+  assert.ok(walk.blocked(-7.1, 20.6));
   await walk.toggle();
   step();
-  assert.ok(!walk.blocked(-19.2, 7.47));
+  assert.ok(!walk.blocked(-9, 19.5));
 });

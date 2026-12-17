@@ -281,9 +281,10 @@ def sink(d, h):
 
 
 def sink_run(w, d, h):
-    x = 1.05
+    # Keep the sink and dishwasher under the window as the run extends east.
+    x = w / 2 - 1.8575
     top = h - 0.062
-    machine, width = 0.322, 0.613
+    machine, width = x - 0.728, 0.613
     bay = machine - width / 2, machine + width / 2
     z = base(w, d, top, basin=(x - 0.415, x + 0.415), dishwasher=bay)
     worktop(w, d, h, (x, d / 2 - 0.2875, 0.83, 0.575))
@@ -295,20 +296,21 @@ def sink_run(w, d, h):
     with at(w / 2, SPLASH_DEPTH / 2, 0, 90):
         splash(d - SPLASH_DEPTH, 0, h)
     block(pine, (w / 2 - 0.424, z - 0.012, (top + 0.13) / 2), (0.68, 0.024, top - 0.13))
-    doors(1.79, z, 0.65, top)
-    drawers(-2.39, z, 0.86, top)
-    doors(-1.44, z, 1.04, top)
-    drawers(-0.455, z, 0.93, top)
+    doors(x + 0.74, z, 0.65, top)
+    drawers(x - 1.505, z, 0.93, top)
+    doors(x - 2.49, z, 1.04, top)
+    for i in range(3):
+        drawers(x - 3.44 - i * 0.86, z, 0.86, top)
     with at(machine, z):
         block(black, (0, -0.152, 0.065), (width, 0.064, 0.13))
         block(black, (0, -0.023, (top + 0.13) / 2), (width, 0.004, top - 0.13))
         block(pine, (0, -0.0105, (top + 0.13) / 2), (0.596, 0.021, top - 0.146))
         pull(0, 0, top - 0.085, 0.414)
-    with at(-1.87, -0.103, h):
+    with at(x - 2.92, -0.103, h):
         herbs()
-    with at(-1.5, 0.044, h, 7):
+    with at(x - 2.55, 0.044, h, 7):
         board()
-    with at(0.45, -0.19, h):
+    with at(x - 0.6, -0.19, h):
         bottle(glaze, 0.175)
 
 
@@ -465,7 +467,7 @@ def island(w, d, h):
         induction()
     with at(0.86, 0.103, h):
         fruit()
-    # Gallery side is furniture. The cook works from the opposite side.
+    # Dining side is furniture. The cook works from the opposite side.
     inlay(w - 0.2, z, top, 3)
     post_inset = 0.091
     foot = 0.103

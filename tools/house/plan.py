@@ -2,6 +2,9 @@
 An opening is (kind, start, end, sill, head) measured along its wall.
 """
 
+# The gallery widens at the porch doors beyond the end of the kitchen.
+GALLERY_WALL = -10.2
+GALLERY_RETURN = -12
 LAKE_WINDOW = ("window", -2.05, 2.05, 0.43, 4.15)
 
 # The lab's door lining ends 7 cm past the centre line. The back of each
@@ -33,18 +36,22 @@ WALLS = [
     ("x", 3.72, -9.52, -6, []),
     ("x", 6, -19.2, -6, [("passage", -12.23, -10.57, 0, 2.95)]),
     ("x", 6, -6, 6, [("lab", -1.22, 1.22, 0, 3.09)]),
+    # Leave the full span between the pantry and the entry corner open to dining.
+    ("x", 10.2, -19.2, -17, []),
+    ("x", 10.2, GALLERY_WALL, -6, [("passage", -8.18, -6.46, 0, 2.95)]),
+    ("x", 17.8, -18, GALLERY_RETURN, [("window", -17.22, -12.78, 1.08, 3.02)]),
+    ("x", 17.8, GALLERY_RETURN, GALLERY_WALL, []),
     (
         "x",
-        10.2,
-        -19.2,
+        19.5,
+        GALLERY_RETURN,
         -6,
         [
-            ("passage", -16.88, -14.32, 0, 2.95),
-            ("passage", -9.84, -7.28, 0, 2.95),
+            ("window", -11.61, -10.49, 1.28, 3.04),
+            ("entry", -10.09, -7.91, 0, 3.04),
+            ("window", -7.51, -6.39, 1.28, 3.04),
         ],
     ),
-    ("x", 17.8, -18, -12, [("window", -17.22, -12.78, 1.08, 3.02)]),
-    ("x", 19.5, -12, -6, [("window", -11.38, -6.62, 0.57, 3.12)]),
     (
         "x",
         19.5,
@@ -65,12 +72,13 @@ WALLS = [
         [
             ("window", -5.12, -0.04, 0.59, 3.02),
             ("window", 2.09, 5.11, 1.42, 3.02),
-            ("entry", 6.38, 8.56, 0, 3.04),
+            ("window", 6.54, 9.66, 0.68, 3.02),
         ],
     ),
     ("z", -18, 10.2, 17.8, [("window", 14.28, 16.97, 1.08, 3.02)]),
     ("z", -13.2, 1.28, 6, [("bath", 3.05, 4.19, 0, 2.56)]),
-    ("z", -12, 17.8, 19.5, []),
+    ("z", GALLERY_RETURN, 17.8, 19.5, []),
+    ("z", GALLERY_WALL, 10.2, 17.8, [("passage", 14.74, 16.56, 0, 2.95)]),
     ("z", -11.4, -6, 1.2, []),
     (
         "z",
@@ -88,8 +96,8 @@ WALLS = [
         -6,
         19.5,
         [
-            ("passage", 8.23, 9.98, 0, 3.24),
-            ("passage", 15.95, 18.71, 0, 3.24),
+            ("passage", 7.37, 9.88, 0, 3.24),
+            ("passage", 16.33, 18.35, 0, 3.24),
         ],
     ),
     (
@@ -112,9 +120,9 @@ ROOMS = {
     "Hall": (-13.2, 1.2, -9.6, 6),
     "Laundry": (-9.6, 1.2, -6, 3.72),
     "Powder room": (-9.6, 3.72, -6, 6),
-    "Entry gallery": (-19.2, 6, -6, 10.2),
-    "Kitchen": (-18, 10.2, -12, 17.8),
-    "Dining": (-12, 10.2, -6, 19.5),
+    "Dining": (-19.2, 6, -6, 10.2),
+    "Kitchen": (-18, 10.2, GALLERY_WALL, 17.8),
+    "Entry gallery": (GALLERY_WALL, 10.2, -6, 19.5),
     "Great room": (-6, 6, 6, 19.5),
 }
 
@@ -122,11 +130,13 @@ ROOMS = {
 POCKETS = {"main": -1, "guest": 1, "bath": -1, "laundry": 1, "powder": -1}
 
 # A roofed lookout, enclosed by a balustrade along all three open edges.
-PORCH = (-21.2, 6.1, -19.2, 10.1)
+PORCH = (-11, 19.5, -7, 21.5)
 ENTRY_SPAN = 1.36
 
 
 def room_at(x, z):
+    if GALLERY_RETURN < x <= GALLERY_WALL and ROOMS["Kitchen"][3] < z < PORCH[1]:
+        return "Entry gallery"
     for name, (left, back, right, front) in ROOMS.items():
         if left < x < right and back < z < front:
             return name

@@ -16,9 +16,9 @@ Turn around at the entrance to find the double doors. Tap a door, use the on-scr
 :---:|:---:
 Walls, windows and door swings | Furnishings and circulation
 
-The single level measures **621.24 m²** to the wall centerlines, including the lab. The covered west porch adds 8 m². The existing 12 × 12 m optics lab occupies the northeast corner. Its double doors open into a **12 × 13.5 m great room** with a 6.35 m ridge and a fanlight overlooking the south shore.
+The single level measures **621.24 m²** to the wall centerlines, including the lab. The covered south porch adds 8 m². The existing 12 × 12 m optics lab occupies the northeast corner. Its double doors open into a **12 × 13.5 m great room** with a 6.35 m ridge and a fanlight overlooking the south shore.
 
-Two wide openings on either side of the hearth let visitors make a circuit through the dining room, kitchen and gallery. The bedrooms and utility rooms open onto a separate hall. The walk ends at the closed porch gate. The steps and flagstone path beyond it are scenery. See [the lakeshore notes](../lakeshore.md) for the island extension and the views from the lab.
+Openings on either side of the hearth let visitors make a circuit through the dining room, kitchen and gallery. The route past the coffee bar keeps foot traffic out of the space between the island and sink. The bedrooms and utility rooms open onto a separate hall. The walk ends at the closed porch gate. The steps and flagstone path beyond it are scenery. See [the lakeshore notes](../lakeshore.md) for the island extension and the views from the lab.
 
 ## Great room framing
 
@@ -34,13 +34,13 @@ The [American Wood Council explains why low ties matter](https://awc.org/faq/wha
 
 The layout follows Form School feng shui, with attention to shelter, sightlines and the paths people take.
 
-- **Entrance and gallery.** The porch doors sit north of the opening into the great room. The tile runs uninterrupted between them. The coat hooks, benches, plant and print cabinet stay along the walls, leaving the turn to the bedroom hall open.
+- **Entrance and gallery.** The checkerboard floor spans the full 6 m at the porch doors, then narrows to 4.2 m between the paneled walls. The print cabinet faces the coat hooks, with a bench at the far end. From the porch, turn left for the kitchen, right for the great room or continue past the print cabinet to dining.
 - **Great room.** A low console backs the sofa. Two angled chairs turn toward the fire and each other. The path to the windows runs behind the sofa, clear of the tea table. The grand piano sits diagonally near the lab entrance, with the reading chair in the quieter lake corner.
-- **Kitchen and dining.** The cook faces the gallery from the island. The hob is offset from the sink and the doorway. The oval table seats eight, with space beyond the end chairs for the route to the great room.
+- **Kitchen and dining.** The kitchen and dining room share an open span between two timber posts. From the island, the cook looks across the oval table toward the north wall. The 3.12 m island sits between the ovens and the coffee bar, with about 1.5 m of clearance on either side. Two banks of drawers extend the prep counter along the south wall.
 - **Bedrooms and study.** Both beds have solid walls behind the headboards, paired bedside tables and space to approach from either side. The beds sit off the door axes. The desk faces diagonally toward the guest room entrance with a wall behind the chair.
 - **Bath, powder room and laundry.** These doors start closed and slide into the walls. A short wall screens the main toilet. The powder room toilet sits to the side of the opening.
 
-![The gallery looking west toward the covered porch, with the kitchen on the left and the bedroom hall on the right](views/gallery.webp)
+![The checkered gallery looking in from the porch doors, with the print cabinet on the left and the hall tree on the right](views/gallery.webp)
 
 ## From the plan to the model
 
@@ -54,9 +54,9 @@ The empty shell established the room proportions and window views. Simple volume
 
 ## Edit and rebuild
 
-Open [house.blend](../../artwork/house.blend) in Blender 5.2 with [observatory.blend](../../artwork/observatory.blend) in the same folder. The house links the lab and packs its own surface and sky textures. In the Outliner, expand a room and select a parent such as **Sofa pivot** to move a piece and its fittings together. Changes to the generated web model belong in the [Blender scripts](../../tools/house/build.py). Rebuilding replaces edits made directly in the generated file.
+Open [house.blend](../../artwork/house.blend) in Blender 5.3 with [observatory.blend](../../artwork/observatory.blend) in the same folder. The house links the lab and packs its own surface and sky textures. In the Outliner, expand a room and select a parent such as **Sofa pivot** to move a piece and its fittings together. Changes to the generated web model belong in the [Blender scripts](../../tools/house/build.py). Rebuilding replaces edits made directly in the generated file.
 
-The checked-in site assets are ready to use. To regenerate them, run these commands from the repository root with Blender 5.2, Node.js, Python, NumPy and Pillow available. The first command installs the project dependencies, including gltfpack. The second redraws the prints and rugs and reuses the lab's existing wood grain. It can be skipped if the finishes are unchanged.
+The checked-in site assets are ready to use. To regenerate them, run these commands from the repository root with Blender 5.3, Node.js, Python, NumPy and Pillow available. The first command installs the project dependencies, including gltfpack. The second redraws the prints and rugs and reuses the lab's existing wood grain. It can be skipped if the finishes are unchanged.
 
 ```sh
 npm ci

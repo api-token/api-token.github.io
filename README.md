@@ -162,7 +162,7 @@ To reduce local transfer and decompression costs, run `node tools/step/boards.js
 
 Choose **Walk lab** or open `/#lab` directly to enter the observatory at twilight. Walk with WASD, turn with the left and right arrows, or drag to look around. On a phone, use the stick to walk while dragging elsewhere to look. Press R to return to the entrance.
 
-Turn around at the entrance and tap the double doors or face them and press **E**. Follow the windows around the great room to the dining room and kitchen. The open gallery connects the porch to the bedroom hall and leads back to the lab. The same controls work on the sliding doors. See the [floor plans and room views](docs/house/README.md).
+Turn around at the entrance and tap the double doors or face them and press **E**. The passage by the lake windows leads to the checkered entry gallery and south porch. Take the passage on the other side of the hearth for the dining room, kitchen and bedroom hall. The same controls work on the sliding doors. See the [floor plans and room views](docs/house/README.md).
 
 Tap the optical table or press B to edit the experiment. Both desk screens show the selected detector image using the workbench’s color scale. The monitor plots irradiance across its center row as a fraction of the image peak. Tap either screen, use **Detector** or press Space to cycle through the detectors on the board. The screens go dark when the board has no detectors.
 
