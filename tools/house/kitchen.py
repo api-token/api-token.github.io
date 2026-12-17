@@ -465,7 +465,7 @@ def island(w, d, h):
         induction()
     with at(0.86, 0.103, h):
         fruit()
-    # Gallery side is furniture. The cook works from the opposite side.
+    # Dining side is furniture. The cook works from the opposite side.
     inlay(w - 0.2, z, top, 3)
     post_inset = 0.091
     foot = 0.103

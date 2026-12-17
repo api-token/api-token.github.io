@@ -31,7 +31,7 @@ Grade is vertical rise divided by horizontal run. A 10% grade rises 0.5 m over 5
 
 ## Applied design and checks
 
-The model now measures distance to a pair of irregular shorelines. The first 3 m underwater follow a 6.5% grade, then deepen. On land the nominal grade is 11.8%, with small variations along the shore. The grade changes gradually between 4 and 6 m inland. Above the beach the slope follows the stepped foundation and west stoop, reaching a nominal 24 cm below floor level. The rounded grade remains under the lab’s corner windows. Pine litter fades out within 10.5 m of the lab center and also appears on high ground by the west wing. The beach stays clear. Wet gravel darkens at the water and larger cobbles cluster higher up.
+The model now measures distance to a pair of irregular shorelines. The first 3 m underwater follow a 6.5% grade, then deepen. On land the nominal grade is 11.8%, with small variations along the shore. The grade changes gradually between 4 and 6 m inland. Above the beach the slope follows the stepped foundation and south porch, reaching a nominal 24 cm below floor level. The rounded grade remains under the lab’s corner windows. Pine litter fades out within 10.5 m of the lab center and also appears on high ground by the west wing. The beach stays clear. Wet gravel darkens at the water and larger cobbles cluster higher up.
 
 The island extends up to 18 m farther toward the west and south wings. The extra space comes from stretching the existing mesh rings and narrowing them again underwater. The closest points of the two shores remain 13.35 m apart.
 

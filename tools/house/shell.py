@@ -206,7 +206,7 @@ def front_door(a, b, head):
     r = ENTRY_SPAN / 2
     saddle = 0.021
     bottom, top = saddle + 0.006, head - 0.01
-    for side, name in [(-1, "NorthDoor"), (1, "SouthDoor")]:
+    for side, name in [(-1, "PorchWestDoor"), (1, "PorchEastDoor")]:
         hinge = mid + side * r
         end = a if side < 0 else b
         left, right = sorted((end, hinge + side * 0.105))
@@ -222,7 +222,7 @@ def front_door(a, b, head):
             y = (top + bottom) / 2
             block(cherry, (x, 0, y), (r - 0.004, 0.074, top - bottom), mode="Door")
             block(umber, (x, 0, bottom - 0.0025), (r - 0.004, 0.054, 0.005), mode="Door")
-            if name == "NorthDoor":
+            if name == "PorchWestDoor":
                 block(walnut, (r, -0.046, y), (0.036, 0.018, top - bottom), mode="Door")
                 for sign in (-1, 1):
                     block(brass, (r - 0.0015, 0, 1.31 + sign * 0.047), (0.001, 0.054, 0.05), mode="Door")
@@ -244,10 +244,9 @@ def front_door(a, b, head):
 
 
 def porch(entry):
-    # The wall's local x follows the gallery from north to south. The open
-    # sides, like the glazed bays, keep the lake visible to the web camera.
+    # The open sides, like glazed bays, keep the lake visible to the web camera.
     west, north, east, south = PORCH
-    mid, span, depth = (north + south) / 2, south - north, east - west
+    mid, span, depth = (west + east) / 2, east - west, south - north
     windows.extend([west, 0, north, east, 3.54, south])
     with at(mid, name="Porch"):
         for i in range(10):
@@ -337,11 +336,12 @@ def porch_gate():
 def approach():
     block(stone, (0, 0.18, -0.29), (1.34, 0.36, 0.22), 0.008, mode="Solid")
     block(oak, (0, 0.19, -0.164), (1.38, 0.38, 0.032), 0.006, mode="Solid")
-    block(stone, (0, 0.83, -0.39), (1.38, 0.94, 0.206), 0.012, mode="Solid")
+    block(stone, (0, 0.83, -0.45), (1.38, 0.94, 0.326), 0.012, mode="Solid")
+    # Follow the south bank down from the landing, bedding each slab in the slope.
     granite = finish("Granite", "56697a")
     for i in range(8):
         slab = granite if i % 2 == 0 else stone
-        block(slab, (0, 1.54 + i * 0.46, -0.47 - i * 0.085), (1.14, 0.444, 0.20), 0.008, mode="Solid")
+        block(slab, (0, 1.54 + i * 0.46, -0.58 - i * 0.095), (1.14, 0.444, 0.25), 0.008, mode="Solid")
 
 
 wall_finishes = {
@@ -385,7 +385,7 @@ def exterior(a, b, low, high, *, porch_wall=False):
     n = round((b - a) / 0.412)
     for i in range(n):
         x = a + (b - a) * (i + 0.5) / n
-        top = PORCH_PLATE if porch_wall and PORCH[1] < x < PORCH[3] else high
+        top = min(high, PORCH_PLATE) if porch_wall and PORCH[0] < x < PORCH[2] else high
         block(lodge, (x, 0.097, (top + low) / 2), (0.045, 0.04, top - low))
 
 
@@ -419,8 +419,11 @@ def wall(axis, q, start, end, openings):
             for l, r in [(start + 0.30, left - 0.123), (right + 0.123, end - 0.30)]:
                 trim(l, r, side, top, lodge, base=False)
         west_face = axis == "z" and q in (-19.2, -18)
+        porch_wall = any(kind == "entry" for kind, *_ in openings)
+        # Both wings are visible from the open sides of the south porch.
+        outside = west_face or axis == "x" and q >= 17.8
         if west_face:
-            eaves(start, PORCH[1] if q == -19.2 else end)
+            eaves(start, end)
         # Break long spans at returns so finishes can change between rooms.
         joints = sorted({p for bounds in ROOMS.values() for p in (bounds[::2] if axis == "x" else bounds[1::2])})
         door_edges = {x for kind, a, b, *_ in openings if kind != "window" for x in (a, b)}
@@ -435,8 +438,8 @@ def wall(axis, q, start, end, openings):
                     room = room_at(x, z)
                     mat = wall_finishes.get(room)
                     if not mat:
-                        if west_face and s == 1:
-                            exterior(l, r, low, high, porch_wall=q == PORCH[2])
+                        if outside and s == 1:
+                            exterior(l, r, low, high, porch_wall=porch_wall)
                         continue
                     eave_wall = axis == "z" and mat == lodge
                     # The roof has already risen above the eave at the inner face.
@@ -480,7 +483,7 @@ def wall(axis, q, start, end, openings):
                 obstacle((a + b) / 2, 0, b - a, 0.16)
             if kind == "window":
                 window(a, b, low, high, side, east_bay=east_bay, fanlight=opening == LAKE_WINDOW)
-                if west_face:
+                if outside:
                     for x in (a - 0.054, b + 0.054):
                         block(cedar, (x, 0.125, (low + high) / 2), (0.144, 0.09, high - low))
                     for y in (low, high):
@@ -526,6 +529,8 @@ def gable(z, rear=False):
         pts = [(-6, 0), (0, 0), (6, 0)] if rear else [(-6, 0)] + [arch(i) for i in range(33)] + [(6, 0)]
         for (l, low), (r, high) in zip(pts, pts[1:]):
             quad(lodge, [(l, 0, low), (r, 0, high), upper(r), upper(l)])
+            if not rear:
+                quad(lodge, [upper(l), upper(r), (r, 0, high), (l, 0, low)])
         if not rear:
             windows.extend([-radius, EAVES, z - 0.15, radius, EAVES + radius, z + 0.15])
             for scale, size, mat in [(1, 0.091, walnut), (0.936, 0.022, honey), (0.38, 0.042, cedar)]:
@@ -655,8 +660,8 @@ def roof():
         for x, z, w, d in WEST:
             panel(chalk, (x - w / 2, z - d / 2, CEILING), (w, 0, 0), (0, d, 0))
     great_room_frame()
-    with at(name="Gallery beams"):
-        for x in (-19, -17.24, -14.0, -11.4, -8.86, -6.18):
+    with at(name="West wing beams"):
+        for x in (-19, -17.24, -13.75, -11.4, -8.86, -6.18):
             block(walnut, (x, 8.1, 3.512), (0.17, 4.1, 0.278))
         for z, end in ((6.21, -6.06), (9.99, -6.19)):
             block(cedar, ((-19.14 + end) / 2, z, 3.469), (end + 19.14, 0.218, 0.357))
@@ -677,7 +682,7 @@ def outlet():
 
 
 def electrics():
-    for x, z, angle in [(-11.69, 1.12, 180), (-11.11, 1.12, 180), (-19.12, 8.86, -90), (-1.54, 6.08, 0)]:
+    for x, z, angle in [(-11.69, 1.12, 180), (-11.11, 1.12, 180), (-7.71, 19.42, 180), (-1.54, 6.08, 0)]:
         with at(x, z, 1.18, angle, room_at(x, z) + " switch"):
             block(brass, (0, 0.006, 0), (0.082, 0.014, 0.126), 0.005, mode="Solid")
             block(chalk, (0, 0.018, 0), (0.042, 0.019, 0.059), 0.005, mode="Solid")
@@ -710,11 +715,10 @@ def structure():
         for name, bounds in ROOMS.items():
             if name not in ("Optics lab", "Kitchen", "Dining", "Great room"):
                 floor(name, *bounds)
-        # Change the length of the rows only where the footprint steps in
-        # or out, so the boards run through both openings into Dining.
-        hardwood(great_left, great_back, right, back)
-        hardwood(kitchen_left, back, right, corner_z)
-        hardwood(corner_x, corner_z, right, front)
+        # The great room boards continue through the northern opening into dining.
+        hardwood(ROOMS["Dining"][0], great_back, right, back)
+        hardwood(great_left, back, right, front)
+        hardwood(kitchen_left, back, corner_x, corner_z)
     # Give the shared service wall a deeper lining than the other partitions.
     with at(name="Service wall"):
         center = SERVICE_WALL - SERVICE_FACE + 0.054
@@ -735,7 +739,7 @@ def structure():
         block(oak, (0, 0, CEILING - 0.29), (0.33, 0.39, 0.06))
         obstacle(0, 0, 0.26, 0.28)
 
-    with at(corner_x, corner_z, angle=90, name="Dining return"):
+    with at(corner_x, corner_z, angle=90, name="Gallery return"):
         span = front - corner_z
         exterior(0.14, span - 0.08, 0, CEILING)
         block(cedar, (span, 0.06, CEILING / 2), (0.16, 0.12, CEILING))

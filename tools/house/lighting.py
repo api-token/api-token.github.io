@@ -19,8 +19,8 @@ from geometry import (
     walnut,
 )
 
-from layout import ISLAND_CENTER
-from plan import room_at
+from layout import ISLAND_CENTER, TABLE_CENTER
+from plan import PORCH, room_at
 from shell import EAVES, RIDGE
 
 amber = (1, 0.53, 0.25)
@@ -184,23 +184,26 @@ def lighting():
         sconce(x, 6.08, y=2.45)
     lantern(3.47, 8.44, 3.18, None, 0.36, 148)
     lantern(3.56, 17.23, 3.13, None, 0.36, 127)
-    lantern(-20.15, 7.48, 2.84, 3.43, 0.232, 64)
-    for x in (-16.23, -12.82, -7.76):
-        lantern(x, 8.1, r=0.29, watts=152)
-    for x in (-13.58, -9.19):
-        sconce(x, 6.08)
+    entry_x = (PORCH[0] + PORCH[2]) / 2
+    lantern(entry_x, (PORCH[1] + PORCH[3]) / 2, 2.84, 3.43, 0.232, 64)
+    for z in (11.11, 14.36, 17.94):
+        lantern(entry_x, z, r=0.29, watts=152)
+    for z in (11.11, 15.35):
+        sconce(-6.08, z, 90)
+    lantern(-8.1, 8.1, r=0.29, watts=142)
     x, z = ISLAND_CENTER
     for offset in (-0.94, 0, 0.94):
         pendant(x + offset, z, 2.04, 0.325, 54)
-    for z in (13.17, 14.29, 15.41):
-        pendant(-9.47, z, 1.98, 0.385, 37, shade=walnut)
-    for x, z in [(-15.65, 11.82), (-11.91, 11.6), (-15.31, 16.43), (-6.91, 12.61), (-9.1, 17.92)]:
+    x, z = TABLE_CENTER
+    for offset in (-1.12, 0, 1.12):
+        pendant(x + offset, z, 1.98, 0.385, 37, shade=walnut)
+    for x, z in [(-15.65, 11.82), (-11.91, 11.6), (-15.31, 16.43), (-15.25, 8.1), (-11.35, 8.1)]:
         area((x, z, 3.23), (x, z, 0), 96, 1.35, warm)
     lantern(-15.6, -1.43, 2.89, r=0.393, watts=128)
     lantern(-8.71, -0.53, 2.89, r=0.36, watts=119)
     lantern(-11.4, 3.55, 2.82, r=0.246, watts=92)
     area((-11.42, 3.06, 2.48), (-11.4, 1.28, 2.25), 36, 1.18, warm)
-    area((-17.52, 8.39, 2.53), (-19.2, 9.26, 1.81), 39, 1.38, warm)
+    area((-8.04, 13.25, 2.83), (-6.48, 13.25, 1.47), 51, 1.38, warm)
     lantern(-7.81, 2.15, 2.93, r=0.24, watts=83)
     lantern(-7.65, 5.01, 2.9, r=0.226, watts=69)
     lantern(-16.19, 3.77, 2.89, r=0.293, watts=111)

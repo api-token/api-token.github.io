@@ -25,33 +25,34 @@ GREAT = [
     ("East palm", 5.28, 7.11, 0, 0.69, 0.69, 1.97),
 ]
 GALLERY = [
-    ("Hall tree", -16.72, 6.48, 0, 3.16, 0.65, 2.62),
-    ("Print cabinet", -11.98, 9.84, 180, 3.27, 0.50, 0.91),
-    ("Gallery bench", -8.37, 6.49, 0, 2.57, 0.74, 0.76),
-    ("Gallery palm", -6.65, 7.02, 0, 0.78, 0.78, 2.28),
-    ("Umbrellas", -18.57, 9.51, 0, 0.45, 0.45, 1.01),
+    ("Hall tree", -6.48, 13.25, 90, 3.16, 0.65, 2.62),
+    ("Gallery bench", -11.54, 14.15, -90, 2.57, 0.74, 0.76),
+    ("Gallery palm", -11.32, 18.55, 0, 0.78, 0.78, 2.28),
+    ("Umbrellas", -6.66, 19.01, 0, 0.45, 0.45, 1.01),
     ("Hall console", -11.4, 1.49, 0, 0.84, 0.38, 0.98),
 ]
+TABLE_CENTER = (-15.25, 8.1)
 DINING = [
-    ("Dining table", -9.47, 14.29, 0, 1.64, 3.74, 0.79),
-    ("Buffet", -6.43, 13.09, 90, 3.35, 0.62, 1),
-    ("Dining seat", -9, 19.02, 180, 4.19, 0.76, 0.52),
-    ("Dining palm", -11.48, 18.67, 0, 0.63, 0.63, 2),
+    ("Dining table", *TABLE_CENTER, 90, 1.64, 3.74, 0.79),
+    ("Buffet", -11.98, 9.75, 180, 3.35, 0.62, 1),
+    ("Print cabinet", -8.58, 6.4, 0, 3.27, 0.50, 0.91),
+    ("Dining seat", -18.67, 8.1, -90, 2.82, 0.76, 0.52),
+    ("Dining palm", -6.66, 7.21, 0, 0.63, 0.63, 2),
 ]
 for sign in (-1, 1):
     for i in (-1, 0, 1):
         DINING.append(
             (
                 "Dining chair",
-                -9.47 + sign * (1.06 - 0.1 * abs(i)),
-                14.29 + i * 1.04,
-                sign * (90 + i * 19),
+                TABLE_CENTER[0] - i * 1.04,
+                TABLE_CENTER[1] + sign * (1.06 - 0.1 * abs(i)),
+                90 + sign * (90 + i * 19),
                 0.53,
                 0.58,
                 0.98,
             )
         )
-    DINING.append(("Dining chair", -9.47, 14.29 + sign * 2.07, 90 + 90 * sign, 0.56, 0.58, 0.98))
+    DINING.append(("Dining chair", TABLE_CENTER[0] - sign * 2.07, TABLE_CENTER[1], 180 + 90 * sign, 0.56, 0.58, 0.98))
 
 ISLAND_CENTER = (-14.48, 13.66)
 KITCHEN = [

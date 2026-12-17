@@ -5,7 +5,7 @@ const radius = 0.25;
 const inside = (x, z, left, back, right, front) =>
   x > left - radius && x < right + radius && z > back - radius && z < front + radius;
 
-function doubleDoors(model, label, names, alongX) {
+function doubleDoors(model, label, names, swingZ) {
   const leaves = names.map((name) => model.getObjectByName(name));
   const [left, right] = leaves;
   if (!left || !right) throw new Error('The model is missing the ' + label + '. Reload to get the latest model.');
@@ -17,7 +17,7 @@ function doubleDoors(model, label, names, alongX) {
     progress: 0,
     target: 0,
     apply(t) {
-      const angle = (alongX ? -1 : 1) * t * Math.PI / 2;
+      const angle = -swingZ * t * Math.PI / 2;
       left.rotation.y = angle;
       right.rotation.y = -angle;
     },
@@ -25,8 +25,8 @@ function doubleDoors(model, label, names, alongX) {
       // Reflect across the centre seam and rotate the walker into the nearer
       // leaf's local frame. Include the grip, which projects beyond the panels.
       const c = Math.cos(t * Math.PI / 2), s = Math.sin(t * Math.PI / 2);
-      const dx = reach - Math.abs(alongX ? x - center.x : z - center.z);
-      const dz = alongX ? z - center.z : x - center.x;
+      const dx = reach - Math.abs(x - center.x);
+      const dz = swingZ * (z - center.z);
       const u = dx * c + dz * s, v = dz * c - dx * s;
       return inside(u, v, 0, -0.104, reach, 0.07) ||
         inside(u, v, reach - 0.12, -0.168, reach - 0.03, 0.14);
@@ -61,7 +61,7 @@ const ease = (t) => t * t * (3 - 2 * t);
 
 export function createHouse(room, load, invalidate) {
   const bounds = room.getObjectByName('Architecture').userData.obstacles.slice();
-  const entrance = doubleDoors(room, 'lab doors', ['WestDoor', 'EastDoor'], true);
+  const entrance = doubleDoors(room, 'lab doors', ['WestDoor', 'EastDoor'], 1);
   const doors = [entrance];
   // The two wings meet the lab at this opening. Keep the leaves available on
   // either side of it and skip the far interior when the viewer turns away.
@@ -86,7 +86,7 @@ export function createHouse(room, load, invalidate) {
       try {
         const model = await load();
         const layout = model.getObjectByName('Walls').userData;
-        const porch = doubleDoors(model, 'porch doors', ['NorthDoor', 'SouthDoor'], false);
+        const porch = doubleDoors(model, 'porch doors', ['PorchWestDoor', 'PorchEastDoor'], -1);
         const sliders = model.children.filter((obj) => obj.userData.slide).map(pocketDoor);
         fire = lightHearth(model);
         bounds.push(...layout.obstacles);
